@@ -107,6 +107,16 @@ service cloud.firestore {
       allow write: if isFuelEditor();
     }
 
+    // معالجة المياه (فلاتر / ملح / مواد كيميائية / إضافات): الحركات والنوعيات
+    match /water_entries/{documentId} {
+      allow read: if true;
+      allow write: if isSignedIn();
+    }
+    match /water_options/{documentId} {
+      allow read: if true;
+      allow write: if isSignedIn();
+    }
+
     // مواقع الأجهزة الطبية (Location) — تُنشأ تلقائياً عند أول حفظ
     match /medical_locations/{documentId} {
       allow read: if true;

@@ -35,6 +35,11 @@ content="default"
     href="style.css"
   >
 
+  <link
+    rel="stylesheet"
+    href="water.css"
+  >
+
   <!-- تنسيقات قسم المهام -->
 
   <style>
@@ -2389,6 +2394,31 @@ content="default"
       <h3>خزانات الكاز</h3>
 
       <p>متابعة مستوى الكاز والكميات المطلوبة</p>
+
+    </div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="main-card"
+    onclick="openWater()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon gray">💧</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>معالجة المياه</h3>
+
+      <p>الفلاتر والملح والمواد الكيميائية والإضافات</p>
 
     </div>
 
@@ -5781,6 +5811,42 @@ content="default"
 
   </main>
 
+  <!-- WATER TREATMENT (معالجة المياه) -->
+
+  <main
+    id="waterPage"
+    class="page"
+  >
+
+<div class="navigation">
+
+  <button
+    type="button"
+    onclick="goHome()"
+  >
+    → الرئيسية
+  </button>
+
+</div>
+
+<section class="intro">
+
+  <div class="intro-icon">💧</div>
+
+  <div>
+
+    <h2>معالجة المياه</h2>
+
+    <p>المخزون والمشتريات والصرف: فلاتر، ملح، مواد كيميائية، إضافات</p>
+
+  </div>
+
+</section>
+
+<div id="waterContent"></div>
+
+  </main>
+
   <!-- FUEL TANKS (خزانات الكاز) -->
 
   <main
@@ -5904,6 +5970,12 @@ FIREBASE
 <script src="fuel-calc.js"></script>
 
 <script src="mechanics-calc.js"></script>
+
+<script src="water-calc.js"></script>
+
+<script src="water-seed.js"></script>
+
+<script src="water.js"></script>
 
 <script type="module">
 
