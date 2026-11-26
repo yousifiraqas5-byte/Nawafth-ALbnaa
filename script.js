@@ -11468,11 +11468,12 @@ const HB_COUNT_FIELDS = [
     { key: "toilets", label: "التواليت", en: "Toilets" }
 ];
 // أعداد الكابينات والطفايات المستخرجة من مخططات الإطفاء (FF.FP) — طفايات البودرة 6كغ وCO2 5كغ.
-// القيمة المحفوظة يدوياً تتغلّب عليها. بنايات 2 و3 و14 و17 لم تُستخرج بعد فتبقى فارغة.
+// القيمة المحفوظة يدوياً تتغلّب عليها. بنايات 2 و14 و17 لم تُستخرج بعد فتبقى فارغة (بناية 3 الأرضي: طفايات 8 بإدخال المستخدم، وكابيناتها فارغة).
 const HB_FF_COUNTS = {
     "ground_b_1A": { hoseCabinets: 3, extinguishers: 8 },
     "ground_b_1B": { hoseCabinets: 3, extinguishers: 5 },
     "ground_b_1C": { hoseCabinets: 5, extinguishers: 14 },
+    "ground_b_3": { extinguishers: 8 },   // بناية 3 (الممر الرئيسي) — الطابق الأرضي: 8 طفايات (بإدخال المستخدم)
     "ground_b_4": { hoseCabinets: 1, extinguishers: 5 },
     "ground_b_5": { hoseCabinets: 2, extinguishers: 3 },
     "ground_b_6": { hoseCabinets: 1, extinguishers: 11 },
