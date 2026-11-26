@@ -14,7 +14,7 @@
     var OPTIONS = "water_options";
     var W = window.WaterCalc;
 
-    var state = { cat: "filters", options: {}, entries: [], loaded: false, loading: false, error: false };
+    var state = { cat: "filters", options: {}, entries: [], loaded: false, loading: false, error: false, errorText: "" };
 
     // ---------- أدوات ----------
     function esc(t) {
@@ -73,6 +73,7 @@
         } catch (e) {
             console.error("water load:", e);
             state.error = true;
+            state.errorText = (e && (e.code || e.message)) || "";
             msg("تعذر تحميل بيانات معالجة المياه. تحقق من الاتصال ومن نشر قواعد Firestore.", "error");
         } finally { state.loading = false; }
     }
@@ -106,7 +107,7 @@
 
         if (!state.loaded) {
             host.innerHTML = '<div class="water-tabs">' + tabs + "</div>" +
-                '<p class="water-muted">' + (state.loading ? "جارٍ التحميل…" : (state.error ? "تعذر تحميل البيانات." : "")) + "</p>" +
+                '<p class="water-muted">' + (state.loading ? "جارٍ التحميل…" : (state.error ? "تعذر تحميل البيانات." + (/permission/i.test(state.errorText) ? " السبب: قواعد Firestore لم تُنشر بعد لمجموعتي water_entries و water_options (الصق firestore.rules المحدّث في Firebase Console ثم اضغط نشر)." : (state.errorText ? " (" + esc(state.errorText) + ")" : "")) : "")) + "</p>" +
                 (state.error ? '<button type="button" class="water-btn is-secondary" onclick="openWater()">إعادة المحاولة</button>' : "");
             return;
         }
