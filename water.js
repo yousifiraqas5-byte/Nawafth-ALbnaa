@@ -117,28 +117,34 @@
         var rows = W.summarize(state.cat, types, entries, new Date());
 
         var actions = '<div class="water-actions">' +
-            '<button type="button" class="water-btn" onclick="waterOpenForm(\'purchase\')">＋ إضافة شراء</button>' +
-            '<button type="button" class="water-btn is-warn" onclick="waterOpenForm(\'usage\')">− تسجيل ' + esc(c.usageLabel) + "</button>" +
-            '<button type="button" class="water-btn is-secondary" onclick="waterOpenTypes()">⚙️ النوعيات والكمية المطلوبة</button>' +
-            (!state.entries.length && window.WATER_SEED ? '<button type="button" class="water-btn is-secondary" onclick="waterImportSeed()">📥 استيراد بيانات الإكسل (' + window.WATER_SEED.length + " حركة)</button>" : "") +
+            '<button type="button" class="water-btn is-secondary" onclick="waterOpenTypes(true)">＋ نوعية جديدة</button>' +
+            '<button type="button" class="water-btn is-secondary" onclick="waterOpenTypes()">⚙️ تعديل النوعيات</button>' +
+            (!state.entries.length && window.WATER_SEED ? '<button type="button" class="water-btn" onclick="waterImportSeed()">📥 استيراد بيانات الإكسل (' + window.WATER_SEED.length + " حركة)</button>" : "") +
             "</div>";
 
         var cards = rows.map(function (r, i) {
             var short = r.required > 0 && r.shortage > 0;
-            var badge = r.required <= 0 ? '<span class="water-badge none">لم تُحدَّد الكمية المطلوبة</span>'
+            var badge = r.required <= 0 ? '<span class="water-badge none">المطلوب غير محدد</span>'
                 : (short ? '<span class="water-badge short">ناقص ' + fmt(r.shortage) + " " + esc(r.unit) + "</span>" : '<span class="water-badge ok">مكتمل</span>');
-            var rate = r.dailyRate !== null ? fmt(r.dailyRate) + " " + esc(r.unit) + "/يوم" : "—";
-            var left = r.daysLeft !== null ? fmt(r.daysLeft) + " يوم" : "—";
+            var u = " " + esc(r.unit);
+            // نعرض الأسطر التي لها قيمة فقط
+            var stats = [["المشتريات", fmt(r.purchased) + u], ["المصروف", fmt(r.used) + u]];
+            if (r.lastPurchaseDate) stats.push(["آخر شراء", fd(r.lastPurchaseDate) + (r.lastPurchaseQty ? " (" + fmt(r.lastPurchaseQty) + ")" : "")]);
+            if (r.lastUnitPrice !== null) stats.push(["آخر سعر مفرد", fmt(r.lastUnitPrice)]);
+            if (r.spent > 0) stats.push(["إجمالي الشراء", fmt(r.spent)]);
+            if (c.trackRate) {
+                stats.push(["الصرف اليومي", r.dailyRate !== null ? fmt(r.dailyRate) + u + "/يوم" : "—"]);
+                stats.push(["تكفي لمدة", r.daysLeft !== null ? fmt(r.daysLeft) + " يوم" : "—"]);
+            }
+            var statsHtml = stats.map(function (x) { return '<div class="water-row"><span>' + x[0] + "</span><b>" + x[1] + "</b></div>"; }).join("");
             return '<div class="water-card' + (short ? " is-short" : "") + '">' +
-                '<div class="water-card-name">' + esc(r.name) + "</div>" +
-                '<div class="water-stock">' + fmt(r.stock) + " <small>" + esc(r.unit) + " متوفر</small></div>" + badge +
-                '<div class="water-req"><label>المطلوب فعلياً:</label><input type="number" min="0" step="any" value="' + (r.required || "") + '" placeholder="0" onchange="waterSetRequired(' + i + ', this.value)"> ' + esc(r.unit) + "</div>" +
-                '<div class="water-grid2">' +
-                "<span>المشتريات: <b>" + fmt(r.purchased) + "</b></span><span>المصروف: <b>" + fmt(r.used) + "</b></span>" +
-                "<span>آخر شراء: <b>" + fd(r.lastPurchaseDate) + "</b></span><span>الكمية: <b>" + fmt(r.lastPurchaseQty) + "</b></span>" +
-                "<span>آخر سعر مفرد: <b>" + fmt(r.lastUnitPrice) + "</b></span><span>إجمالي الشراء: <b>" + fmt(r.spent) + "</b></span>" +
-                (c.trackRate ? "<span>الصرف اليومي: <b>" + rate + "</b></span><span>تكفي لـ: <b>" + left + "</b></span>" : "") +
-                "</div></div>";
+                '<div class="water-card-head"><div class="water-card-name">' + esc(r.name) + "</div>" + badge + "</div>" +
+                '<div class="water-stock">' + fmt(r.stock) + " <small>" + esc(r.unit) + " متوفر</small></div>" +
+                '<div class="water-card-btns"><button type="button" class="water-btn" onclick="waterOpenForm(\'purchase\',' + i + ')">＋ شراء</button>' +
+                '<button type="button" class="water-btn is-warn" onclick="waterOpenForm(\'usage\',' + i + ')">− ' + esc(c.usageLabel) + "</button></div>" +
+                '<details class="water-more"><summary>التفاصيل والكمية المطلوبة</summary><div class="water-stats">' + statsHtml + "</div>" +
+                '<div class="water-req"><label>المطلوب فعلياً</label><span><input type="number" min="0" step="any" value="' + (r.required || "") + '" placeholder="0" onchange="waterSetRequired(' + i + ', this.value)"> ' + esc(r.unit) + "</span></div></details>" +
+                "</div>";
         }).join("");
 
         host.innerHTML = '<div class="water-tabs">' + tabs + "</div>" + actions +
@@ -147,39 +153,46 @@
             (c.trackRate ? '<p class="water-muted">الصرف اليومي مُقدَّر من الفاصل بين الشراءات (كمية الشراء السابق ÷ الأيام حتى الشراء التالي، متوسط آخر 3 فواصل).</p>' : "");
     }
 
+    var logLimit = 12;
+    window.waterShowAll = function () { logLimit = 100000; renderWater(); };
     function entriesTable(entries) {
-        if (!entries.length) return '<p class="water-muted">لا توجد حركات بعد.</p>';
+        if (!entries.length) return '<p class="water-muted">لا توجد حركات بعد. استخدم زر «شراء» أو «' + esc(cat().usageLabel) + '» في أي بطاقة.</p>';
         var sorted = entries.slice().sort(function (a, b) {
             var da = a.date || "", db = b.date || "";
             return da < db ? 1 : da > db ? -1 : 0;
         });
         var totalSpent = 0, totalTransport = 0;
-        var trs = sorted.map(function (e) {
+        entries.forEach(function (e) { if (e.kind === "purchase") { totalSpent += W.purchaseTotal(e); totalTransport += Number(e.transport) || 0; } });
+        var shown = sorted.slice(0, logLimit);
+        var items = shown.map(function (e) {
             var isP = e.kind === "purchase";
             var t = W.findType(typesOf(e.category), e.type) || {};
             var unit = t.unit || "عدد";
-            var qtyTxt, detail = "";
+            var amount, sub = [];
             if (isP) {
-                qtyTxt = fmt(e.qty) + (e.sizeL ? " × " + fmt(e.sizeL) + " لتر" : "");
-                totalSpent += W.purchaseTotal(e); totalTransport += Number(e.transport) || 0;
-                detail = esc(e.supplier || "");
+                amount = "+ " + fmt(e.qty) + (e.sizeL ? " × " + fmt(e.sizeL) + " لتر" : "");
+                if (W.purchaseTotal(e)) sub.push("المبلغ " + fmt(W.purchaseTotal(e)));
+                if (e.unitPrice) sub.push("المفرد " + fmt(e.unitPrice));
+                if (e.transport) sub.push("نقل " + fmt(e.transport));
+                if (e.supplier) sub.push(e.supplier);
             } else if (e.ml !== undefined && e.ml !== null && e.ml !== "") {
-                qtyTxt = fmt(e.ml) + " مل";
-                var conc = W.concentration(e.ml, e.roLiters);
-                detail = (e.roLiters ? "ماء RO: " + fmt(e.roLiters) + " لتر" : "") + (conc !== null ? " · التركيز " + fmt(conc) + " مل/لتر" : "");
+                amount = "− " + fmt(e.ml) + " مل";
+                if (e.roLiters) sub.push("ماء RO " + fmt(e.roLiters) + " لتر");
+                var conc = W.concentration(e.ml, e.roLiters); if (conc !== null) sub.push("التركيز " + fmt(conc) + " مل/لتر");
             } else {
-                qtyTxt = fmt(e.qty) + " " + esc(unit);
-                detail = esc([e.section, e.condition ? "الحالة: " + e.condition : ""].filter(Boolean).join(" · "));
+                amount = "− " + fmt(e.qty) + " " + unit;
+                if (e.section) sub.push(e.section);
+                if (e.condition) sub.push("الحالة: " + e.condition);
             }
-            return "<tr><td>" + fd(e.date) + '</td><td class="' + (isP ? "water-kind-p" : "water-kind-u") + '">' + (isP ? "شراء" : esc(cat().usageLabel)) + "</td>" +
-                '<td class="wrap">' + esc(e.type) + "</td><td>" + qtyTxt + "</td>" +
-                "<td>" + (isP ? fmt(e.unitPrice) : "—") + "</td><td>" + (isP ? fmt(W.purchaseTotal(e)) : "—") + "</td><td>" + (isP ? fmt(e.transport) : "—") + "</td>" +
-                '<td class="wrap">' + detail + '</td><td class="wrap">' + esc(e.notes || "") + "</td>" +
-                '<td><button type="button" class="water-del" title="حذف" onclick="waterDeleteEntry(\'' + esc(e.id) + '\')">🗑</button></td></tr>';
+            if (e.notes) sub.push(e.notes);
+            return '<div class="water-log-item"><div class="water-log-main"><div class="water-log-title">' + esc(e.type) + '</div>' +
+                '<div class="water-log-sub">' + fd(e.date) + " · " + (isP ? "شراء" : esc(cat().usageLabel)) + (sub.length ? " · " + esc(sub.join(" · ")) : "") + "</div></div>" +
+                '<div class="water-log-amt ' + (isP ? "water-kind-p" : "water-kind-u") + '">' + esc(amount) + "</div>" +
+                '<button type="button" class="water-del" title="حذف" onclick="waterDeleteEntry(\'' + esc(e.id) + '\')">🗑</button></div>';
         }).join("");
-        return '<div class="water-wrap"><table class="water-table"><thead><tr><th>التاريخ</th><th>الحركة</th><th>النوعية</th><th>العدد / الكمية</th><th>سعر المفرد</th><th>السعر الكلي</th><th>أجور النقل</th><th>المجهز / التفاصيل</th><th>ملاحظات</th><th></th></tr></thead><tbody>' +
-            trs + "</tbody></table></div>" +
-            '<div class="water-total">مجموع المشتريات: <b>' + fmt(totalSpent) + "</b> · مجموع أجور النقل: <b>" + fmt(totalTransport) + "</b></div>";
+        return '<div class="water-log">' + items + "</div>" +
+            (sorted.length > shown.length ? '<button type="button" class="water-btn is-secondary" onclick="waterShowAll()">عرض كل الحركات (' + sorted.length + ")</button>" : "") +
+            '<div class="water-total">مجموع المشتريات: <b>' + fmt(totalSpent) + "</b>" + (totalTransport ? " · أجور النقل: <b>" + fmt(totalTransport) + "</b>" : "") + "</div>";
     }
 
     // ---------- النوافذ ----------
@@ -199,57 +212,50 @@
 
     var formKind = "purchase";
 
-    window.waterOpenForm = function (kind) {
-        if (!guard(function () { window.waterOpenForm(kind); })) return;
+    window.waterOpenForm = function (kind, idx) {
+        if (!guard(function () { window.waterOpenForm(kind, idx); })) return;
         formKind = kind;
-        var c = cat(), types = typesOf(state.cat);
-        var typeOpts = types.map(function (t, i) { return '<option value="' + i + '">' + esc(t.name) + "</option>"; }).join("") + '<option value="new">➕ نوعية جديدة…</option>';
-        var html = '<div class="waterx-row"><label>التاريخ</label><input type="date" id="wxDate" value="' + todayISO() + '"></div>' +
-            '<div class="waterx-row"><label>النوعية</label><select id="wxType" onchange="waterOnTypeChange()">' + typeOpts + "</select></div>" +
-            '<div id="wxNewType" hidden><div class="waterx-two"><div class="waterx-row"><label>اسم النوعية الجديدة</label><input type="text" id="wxNewName" placeholder="مثال: فلتر 20 بوصة"></div>' +
-            '<div class="waterx-row"><label>الوحدة</label><select id="wxNewUnit"><option value="عدد">عدد</option><option value="لتر">لتر</option></select></div></div></div>';
+        var c = cat(), t = typesOf(state.cat)[idx];
+        if (!t) return;
+        var unit = t.unit || "عدد";
+        var html = '<input type="hidden" id="wxIdx" value="' + idx + '">' +
+            '<div class="waterx-row"><label>التاريخ</label><input type="date" id="wxDate" value="' + todayISO() + '"></div>';
         if (kind === "purchase") {
-            html += '<div class="waterx-two"><div class="waterx-row"><label>العدد</label><input type="number" id="wxQty" min="0" step="any" oninput="waterOnPriceInput()"></div>' +
-                '<div class="waterx-row" id="wxSizeRow" hidden><label>حجم الوحدة (لتر)</label><input type="number" id="wxSize" min="0" step="any"></div></div>' +
-                '<div class="waterx-two"><div class="waterx-row"><label>سعر المفرد</label><input type="number" id="wxPrice" min="0" step="any" oninput="waterOnPriceInput()"></div>' +
-                '<div class="waterx-row"><label>السعر الكلي</label><input type="number" id="wxTotal" min="0" step="any" oninput="this.dataset.manual=1"></div></div>' +
-                '<div class="waterx-two"><div class="waterx-row"><label>أجور النقل</label><input type="number" id="wxTransport" min="0" step="any"></div>' +
-                '<div class="waterx-row"><label>المجهز</label><input type="text" id="wxSupplier"></div></div>';
+            html += '<div class="waterx-row"><label>العدد</label><input type="number" id="wxQty" min="0" step="any" inputmode="decimal" oninput="waterOnPriceInput()"></div>' +
+                (unit === "لتر" ? '<div class="waterx-row"><label>حجم الوحدة الواحدة (لتر)</label><input type="number" id="wxSize" min="0" step="any" inputmode="decimal"></div>' : "") +
+                '<div class="waterx-two"><div class="waterx-row"><label>سعر المفرد</label><input type="number" id="wxPrice" min="0" step="any" inputmode="decimal" oninput="waterOnPriceInput()"></div>' +
+                '<div class="waterx-row"><label>السعر الكلي</label><input type="number" id="wxTotal" min="0" step="any" inputmode="decimal" oninput="this.dataset.manual=1"></div></div>' +
+                '<details class="waterx-more"><summary>تفاصيل إضافية (النقل، المجهز، ملاحظات)</summary>' +
+                '<div class="waterx-row"><label>أجور النقل</label><input type="number" id="wxTransport" min="0" step="any" inputmode="decimal"></div>' +
+                '<div class="waterx-row"><label>المجهز</label><input type="text" id="wxSupplier"></div>' +
+                '<div class="waterx-row"><label>ملاحظات</label><textarea id="wxNotes" rows="2"></textarea></div></details>';
         } else if (state.cat === "additives") {
-            html += '<div class="waterx-two"><div class="waterx-row"><label>الكمية المستخدمة (مل)</label><input type="number" id="wxMl" min="0" step="any" oninput="waterOnPriceInput()"></div>' +
-                '<div class="waterx-row"><label>ماء RO (لتر)</label><input type="number" id="wxRo" min="0" step="any" oninput="waterOnPriceInput()"></div></div>' +
-                '<p class="waterx-hint" id="wxConc"></p>';
+            html += '<div class="waterx-two"><div class="waterx-row"><label>الكمية المستخدمة (مل)</label><input type="number" id="wxMl" min="0" step="any" inputmode="decimal" oninput="waterOnPriceInput()"></div>' +
+                '<div class="waterx-row"><label>ماء RO (لتر)</label><input type="number" id="wxRo" min="0" step="any" inputmode="decimal" oninput="waterOnPriceInput()"></div></div>' +
+                '<p class="waterx-hint" id="wxConc"></p>' +
+                '<details class="waterx-more"><summary>ملاحظات</summary><div class="waterx-row"><textarea id="wxNotes" rows="2"></textarea></div></details>';
         } else {
-            html += '<div class="waterx-row"><label id="wxQtyLabel">الكمية</label><input type="number" id="wxQty" min="0" step="any"></div>';
+            html += '<div class="waterx-row"><label>الكمية (' + esc(unit) + ')</label><input type="number" id="wxQty" min="0" step="any" inputmode="decimal"></div>';
             if (state.cat === "filters") {
                 var secs = {};
                 entriesOf("filters").forEach(function (e) { if (e.section) secs[e.section] = 1; });
                 html += '<div class="waterx-row"><label>القسم / المكان</label><input type="text" id="wxSection" list="wxSecList" placeholder="مثال: فلاتر مطبخ"><datalist id="wxSecList">' +
-                    Object.keys(secs).map(function (s) { return '<option value="' + esc(s) + '">'; }).join("") + "</datalist></div>" +
-                    '<div class="waterx-row"><label>حالة الفلتر أثناء التبديل</label><select id="wxCond"><option value="">—</option>' +
-                    W.CONDITIONS.map(function (x) { return "<option>" + esc(x) + "</option>"; }).join("") + "</select></div>";
+                    Object.keys(secs).map(function (x) { return '<option value="' + esc(x) + '">'; }).join("") + "</datalist></div>" +
+                    '<div class="waterx-row"><label>حالة الفلتر القديم</label><div class="waterx-chips">' +
+                    W.CONDITIONS.map(function (x) { return '<button type="button" class="waterx-chip" onclick="waterPickCond(this)">' + esc(x) + "</button>"; }).join("") + '</div><input type="hidden" id="wxCond"></div>';
             }
+            html += '<details class="waterx-more"><summary>ملاحظات</summary><div class="waterx-row"><textarea id="wxNotes" rows="2"></textarea></div></details>';
         }
-        html += '<div class="waterx-row"><label>ملاحظات</label><textarea id="wxNotes" rows="2"></textarea></div>';
-        openModal((kind === "purchase" ? "إضافة شراء — " : "تسجيل " + c.usageLabel + " — ") + c.name, html,
+        openModal((kind === "purchase" ? "＋ شراء" : "− " + c.usageLabel) + " — " + t.name, html,
             '<button type="button" onclick="waterSaveEntry()">حفظ</button><button type="button" class="is-secondary" onclick="waterCloseModal()">إلغاء</button>');
-        window.waterOnTypeChange();
+        var first = $("wxQty") || $("wxMl"); if (first) first.focus();
     };
 
-    function selectedType() {
-        var v = $("wxType").value;
-        if (v === "new") return null;
-        return typesOf(state.cat)[Number(v)] || null;
-    }
-
-    window.waterOnTypeChange = function () {
-        var isNew = $("wxType").value === "new";
-        $("wxNewType").hidden = !isNew;
-        var t = selectedType();
-        var unit = isNew ? ($("wxNewUnit") ? $("wxNewUnit").value : "عدد") : (t ? t.unit : "عدد");
-        var size = $("wxSizeRow"); if (size) size.hidden = !(unit === "لتر");
-        var ql = $("wxQtyLabel"); if (ql) ql.textContent = "الكمية (" + unit + ")";
-        var nu = $("wxNewUnit"); if (nu && !nu.dataset.bound) { nu.dataset.bound = 1; nu.addEventListener("change", window.waterOnTypeChange); }
+    window.waterPickCond = function (btn) {
+        var on = btn.classList.contains("is-on");
+        document.querySelectorAll(".waterx-chip").forEach(function (b) { b.classList.remove("is-on"); });
+        if (!on) btn.classList.add("is-on");
+        $("wxCond").value = on ? "" : btn.textContent;
     };
 
     window.waterOnPriceInput = function () {
@@ -268,13 +274,8 @@
     window.waterSaveEntry = async function () {
         if (!guard(function () { window.waterSaveEntry(); })) return;
         var types = typesOf(state.cat);
-        var typeName, newType = null;
-        if ($("wxType").value === "new") {
-            typeName = val("wxNewName");
-            if (!typeName) return msg("اكتب اسم النوعية الجديدة", "error");
-            if (W.findType(types, typeName)) return msg("هذه النوعية موجودة مسبقاً", "error");
-            newType = { name: typeName, unit: val("wxNewUnit") || "عدد", required: 0 };
-        } else { typeName = selectedType().name; }
+        var typeName = (types[Number($("wxIdx").value)] || {}).name;
+        if (!typeName) return msg("النوعية غير صالحة", "error");
 
         var date = val("wxDate");
         if (!date) return msg("اختر التاريخ", "error");
@@ -300,11 +301,6 @@
 
         var api = await fsApi(); if (!api) return;
         try {
-            if (newType) {
-                var list = clone(state.options[state.cat] || W.DEFAULT_OPTIONS[state.cat] || []);
-                list.push(newType);
-                if (!(await saveOptions(state.cat, list))) return;
-            }
             e.createdBy = userName(); e.createdAt = api.fs.serverTimestamp();
             var ref = await api.fs.addDoc(api.fs.collection(api.db, ENTRIES), e);
             state.entries.push(Object.assign({ id: ref.id }, e, { createdAt: null }));
@@ -341,8 +337,8 @@
             (locked ? "<span></span>" : '<button type="button" title="حذف" onclick="this.parentNode.remove()">🗑</button>') + "</div>";
     }
 
-    window.waterOpenTypes = function () {
-        if (!guard(function () { window.waterOpenTypes(); })) return;
+    window.waterOpenTypes = function (addNew) {
+        if (!guard(function () { window.waterOpenTypes(addNew); })) return;
         var types = typesOf(state.cat);
         var html = '<p class="waterx-hint">النوعيات المتاحة لهذه الفئة، مع الكمية المطلوبة فعلياً لكل نوعية. اسم النوعية المسجَّلة لا يُعدَّل حتى لا تنفصل عن حركاتها.</p>' +
             '<div class="waterx-type-row waterx-hint"><span>النوعية</span><span>الوحدة</span><span>المطلوب</span><span></span></div>' +
@@ -350,6 +346,7 @@
             '<button type="button" class="water-btn is-secondary" onclick="waterAddTypeRow()">＋ نوعية جديدة</button>';
         openModal("النوعيات المتاحة — " + cat().name, html,
             '<button type="button" onclick="waterSaveTypes()">حفظ</button><button type="button" class="is-secondary" onclick="waterCloseModal()">إلغاء</button>');
+        if (addNew) { window.waterAddTypeRow(); var ins = document.querySelectorAll("#wtList .wt-name"); if (ins.length) ins[ins.length - 1].focus(); }
     };
     window.waterAddTypeRow = function () { $("wtList").insertAdjacentHTML("beforeend", typeRowHtml({ name: "", unit: "عدد", required: 0 }, false)); };
 
