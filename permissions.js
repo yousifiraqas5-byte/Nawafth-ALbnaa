@@ -16,7 +16,7 @@
 
     // أزرار الصفحة الرئيسية -> القسم
     var OPENERS = {
-        openStorage: "storage", openKitchen: "kitchen", openFuelTanks: "fuel", openWater: "water",
+        openStorage: "storage", openKitchen: "kitchen", openFuelTanks: "fuel", openWater: "water", openOxygen: "oxygen",
         openEms: "ems", openMedWaste: "medwaste", openMedicalDevices: "medical", openMechanics: "mechanics",
         openHospitalBuildings: "buildings", openReports: "reports", openPurchases: "purchases", openTasks: "tasks"
     };

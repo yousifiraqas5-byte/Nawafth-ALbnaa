@@ -1,15 +1,38 @@
-/* عداد الأوكسجين (الهيدر) */
-.ox-counter{position:absolute;top:72px;left:18px;z-index:19;min-width:62px;padding:6px 8px;border:none;border-radius:14px;background:rgba(255,255,255,.16);color:#fff;font-family:inherit;text-align:center;line-height:1.15;backdrop-filter:blur(4px);cursor:default}
-.ox-counter.is-admin{cursor:pointer}
-.ox-counter .ox-ic{display:block;font-size:11px;opacity:.85}
-.ox-counter .ox-val{display:block;font-size:17px;font-weight:800}
-.ox-counter .ox-unit{display:block;font-size:10px;opacity:.8}
-.ox-counter .ox-date{display:block;font-size:9px;opacity:.7;margin-top:1px}
+/* قسم الأوكسجين */
+#oxygenPage{--o-green:#176b45;--o-border:#e2e8f0;--o-text:#0f172a;--o-muted:#64748b}
+#oxygenPage .ox-now{background:#fff;border:1px solid var(--o-border);border-top:4px solid var(--o-green);border-radius:14px;padding:16px;margin:6px 0 14px;text-align:center}
+#oxygenPage .ox-now small{display:block;color:var(--o-muted);font-weight:600}
+#oxygenPage .ox-big{font-size:42px;font-weight:800;color:var(--o-text);line-height:1.2;direction:ltr;unicode-bidi:isolate}
+#oxygenPage .ox-big span{font-size:16px;color:var(--o-muted);font-weight:600;margin-inline-start:6px}
+#oxygenPage .ox-btn{border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer;background:var(--o-green);color:#fff}
+#oxygenPage .ox-btn.is-secondary{background:#f1f5f9;color:#334155}
+#oxygenPage .ox-btn.is-del{background:#fef2f2;color:#b91c1c;padding:5px 10px}
+#oxygenPage .ox-h{margin:18px 0 8px;font-size:16px;font-weight:800;color:var(--o-text)}
+#oxygenPage .ox-wrap{overflow-x:auto;border:1px solid var(--o-border);border-radius:12px;background:#fff}
+#oxygenPage .ox-table{width:100%;border-collapse:collapse;font-size:13px}
+#oxygenPage .ox-table th,#oxygenPage .ox-table td{padding:9px 10px;text-align:right;border-bottom:1px solid #eef2f7;white-space:nowrap}
+#oxygenPage .ox-table th{background:#f8fafc;color:var(--o-muted)}
+#oxygenPage .ox-up{color:#166534;font-weight:700;direction:ltr;unicode-bidi:isolate}
+#oxygenPage .ox-down{color:#9a3412;font-weight:700;direction:ltr;unicode-bidi:isolate}
+#oxygenPage .ox-muted{color:var(--o-muted)}
+#oxygenPage .ox-range{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:10px}
+#oxygenPage .ox-range label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--o-muted)}
+#oxygenPage .ox-range input{padding:8px;border:1px solid var(--o-border);border-radius:8px;font:inherit}
+#oxygenPage .ox-res{background:#fff;border:1px solid var(--o-border);border-right:4px solid var(--o-green);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+#oxygenPage .ox-line{display:flex;justify-content:space-between;gap:12px;font-size:14px;border-bottom:1px solid #f1f5f9;padding:5px 0}
+#oxygenPage .ox-line b{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+#oxygenPage .ox-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:10px}
+#oxygenPage .ox-tile{background:#fff;border:1px solid var(--o-border);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+#oxygenPage .ox-tile small{color:var(--o-muted);font-size:12px}
+#oxygenPage .ox-tile b{font-size:15px;color:var(--o-text)}
+#oxygenPage .ox-bar{background:#eef2f7;border-radius:6px;height:10px;overflow:hidden;direction:ltr}
+#oxygenPage .ox-bar i{display:block;height:100%;background:var(--o-green)}
 .ox-modal{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
-.ox-box{background:#fff;color:#123;border-radius:16px;padding:18px;width:100%;max-width:320px;direction:rtl;font-family:inherit}
+.ox-box{background:#fff;color:#123;border-radius:16px;padding:18px;width:100%;max-width:340px;direction:rtl;font-family:inherit}
 .ox-box h3{margin:0 0 10px;font-size:16px}
-.ox-box input{width:100%;box-sizing:border-box;padding:10px;font-size:18px;border:1px solid #bbb;border-radius:10px;font-family:inherit}
-.ox-box .ox-row{display:flex;gap:8px;margin-top:12px}
+.ox-box label{display:block;font-size:13px;color:#475569;margin:8px 0 4px}
+.ox-box input{width:100%;box-sizing:border-box;padding:10px;font-size:16px;border:1px solid #bbb;border-radius:10px;font-family:inherit}
+.ox-box .ox-row{display:flex;gap:8px;margin-top:14px}
 .ox-box button{flex:1;padding:10px;border:none;border-radius:10px;font-family:inherit;font-size:15px;cursor:pointer}
 .ox-box .ox-save{background:#176b45;color:#fff}
 .ox-box .ox-cancel{background:#e5e7eb}

@@ -224,6 +224,12 @@ service cloud.firestore {
       allow update: if canWrite('water', 'edit');
       allow delete: if canWrite('water', 'delete');
     }
+    match /oxygen_readings/{documentId} {
+      allow read: if canRead('oxygen');
+      allow create: if canWrite('oxygen', 'add');
+      allow update: if canWrite('oxygen', 'edit');
+      allow delete: if canWrite('oxygen', 'delete');
+    }
     match /water_options/{documentId} {
       allow read: if canRead('water');
       allow create: if canWrite('water', 'add');

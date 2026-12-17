@@ -2500,6 +2500,31 @@ content="default"
   <button
     type="button"
     class="main-card"
+    onclick="openOxygen()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon gray">🫧</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>الأوكسجين</h3>
+
+      <p>قراءات مستوى الأوكسجين السائل باللتر</p>
+
+    </div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="main-card"
     onclick="openMedWaste()"
   >
 
@@ -5938,6 +5963,42 @@ content="default"
 
   </main>
 
+  <!-- OXYGEN (الأوكسجين) -->
+
+  <main
+    id="oxygenPage"
+    class="page"
+  >
+
+<div class="navigation">
+
+  <button
+    type="button"
+    onclick="goHome()"
+  >
+    → الرئيسية
+  </button>
+
+</div>
+
+<section class="intro">
+
+  <div class="intro-icon">🫧</div>
+
+  <div>
+
+    <h2>الأوكسجين</h2>
+
+    <p>تسجيل قراءات مستوى الأوكسجين السائل باللتر</p>
+
+  </div>
+
+</section>
+
+<div id="oxygenContent"></div>
+
+  </main>
+
   <!-- PERMISSIONS (إدارة الصلاحيات — للمدير فقط) -->
 
   <main
@@ -6170,6 +6231,8 @@ FIREBASE
 
 <script src="perm-calc.js"></script>
 <script src="permissions.js"></script>
+<script src="oxygen-calc.js"></script>
+<script src="oxygen-seed.js"></script>
 <script src="oxygen.js"></script>
 <script src="app-version.js"></script>
 <script src="container-export.js"></script>
