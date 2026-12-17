@@ -425,6 +425,18 @@ function openStorage() {
 
 }
 
+// تصدير سجل الحاوية الحالية إلى Excel (الرصيد + كل الحركات)
+async function exportContainerExcel() {
+    if (!window.ContainerExport) { showMessage("ملف التصدير غير محمّل", "error"); return; }
+    const movements = materialsCache.filter(m => m.location === currentLocation);
+    if (movements.length === 0) { showMessage("لا توجد حركات لتصديرها", "error"); return; }
+    try {
+        await window.ContainerExport.exportExcel(currentLocation, movements);
+    } catch (error) {
+        showMessage("تعذر إنشاء ملف Excel: " + (error.message || error), "error");
+    }
+}
+
 // قائمة الحاويات المرقمة (1–6)
 async function openContainers() {
     showPage("containersPage");
@@ -1395,6 +1407,10 @@ function showInventory(locationKey) {
             backButton.setAttribute("onclick", "openStorage()");
         }
     }
+
+    // زر تصدير Excel يظهر لمخازن الحاويات فقط
+    const cexBtn = document.getElementById("cexBtn");
+    if (cexBtn) cexBtn.style.display = location.group === "containers" ? "inline-flex" : "none";
 
     closeMaterialForm();
 
