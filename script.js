@@ -2609,7 +2609,10 @@ function startNotificationsListener() {
                 limit(50)
             );
 
+            let firstNotifSnapshot = true;
             notificationsUnsubscribe = onSnapshot(q, snapshot => {
+                const isFirstLoad = firstNotifSnapshot;
+                firstNotifSnapshot = false;
                 const docs = [];
 
                 snapshot.forEach(doc => {
@@ -2626,7 +2629,8 @@ function startNotificationsListener() {
                 renderNotifications();
                 updateNotificationBadge();
 
-                newItems.forEach(d => {
+                // أول تحميل = الإشعارات القديمة، لا تُظهر نافذة منبثقة لها
+                if (!isFirstLoad) newItems.forEach(d => {
                     if (!localNotifiedIds.has(d.id)) {
                         showToast(d.title || "إشعار جديد", d.body || "");
                     }

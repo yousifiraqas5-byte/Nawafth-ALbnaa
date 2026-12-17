@@ -66,9 +66,15 @@
         try {
             var fs = await import(FS_URL);
 
+            // قراءة الإعدادات وصلاحيات المستخدم بالتوازي (أسرع من الانتظار المتتالي)
+            var pAccess = fs.getDoc(fs.doc(database, "settings", "access"));
+            var pPerms = user ? fs.getDoc(fs.doc(database, "permissions", user.uid)) : null;
+            if (pPerms) pPerms.catch(function () {});
+            pAccess.catch(function () {});
+
             // هل الفرض مفعّل؟ (قراءة مفتوحة حتى للزائر)
             try {
-                var s = await fs.getDoc(fs.doc(database, "settings", "access"));
+                var s = await pAccess;
                 state.enforce = s.exists() && s.data().enforce === true;
                 state.publicSections = PermCalc.normalizePublic(s.exists() ? s.data().publicSections : []);
             } catch (e) { console.warn("تعذر قراءة إعدادات الوصول:", e); }
@@ -76,17 +82,18 @@
             if (user) {
                 // صلاحيات هذا المستخدم (مرتبطة بـ uid)
                 try {
-                    var p = await fs.getDoc(fs.doc(database, "permissions", user.uid));
+                    var p = await pPerms;
                     state.perms = p.exists() ? p.data() : null;
                 } catch (e) { console.warn("تعذر قراءة الصلاحيات:", e); }
 
-                // ملف تعريف المستخدم (البريد يتحدّث تلقائياً عند تغييره؛ الصلاحيات تبقى على uid)
+                // ملف تعريف المستخدم: يُكتب في الخلفية دون تأخير عرض الأقسام
                 try {
                     var profile = {
                         uid: user.uid, email: user.email || "", displayName: user.displayName || "",
                         lastLoginAt: fs.serverTimestamp()
                     };
-                    await fs.setDoc(fs.doc(database, "users", user.uid), profile, { merge: true });
+                    fs.setDoc(fs.doc(database, "users", user.uid), profile, { merge: true })
+                        .catch(function (e) { console.warn("تعذر تحديث ملف المستخدم:", e); });
                 } catch (e) { console.warn("تعذر تحديث ملف المستخدم:", e); }
             }
         } catch (e) {
