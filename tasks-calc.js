@@ -1,0 +1,120 @@
+/* ============================================================
+ * tasks-calc.js — منطق لوحة المهام (دوال نقية بلا DOM ولا Firebase)
+ * حقول المهمة في Firestore (مجموعة tasks) — القديمة كما هي:
+ *   engineer, text, status ("pending" | "completed"), createdAt, completedAt
+ * وحقول جديدة اختيارية (المهام القديمة بدونها تعمل كما هي):
+ *   priority ("high"|"medium"|"low")، dueDate ("YYYY-MM-DD")، pinned (bool)،
+ *   deferredUntil ("YYYY-MM-DD")، status يقبل أيضاً "deferred"، history[]
+ * ============================================================ */
+(function (root, factory) {
+    if (typeof module === "object" && module.exports) module.exports = factory();
+    else root.TasksCalc = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+    "use strict";
+
+    var PRIORITIES = ["high", "medium", "low"];
+    var PRIORITY_LABEL = { high: "عالية", medium: "متوسطة", low: "منخفضة" };
+    var STATUS_LABEL = { pending: "قيد التنفيذ", completed: "مكتملة", deferred: "مؤجلة", overdue: "متأخرة" };
+    var DAY = 86400000;
+
+    function toMs(ts) {
+        if (!ts) return null;
+        if (typeof ts === "number") return ts;
+        if (typeof ts.toDate === "function") { try { return ts.toDate().getTime(); } catch (e) { return null; } }
+        if (typeof ts.seconds === "number") return ts.seconds * 1000;
+        var t = new Date(ts).getTime();
+        return isNaN(t) ? null : t;
+    }
+    function pad(n) { return String(n).padStart(2, "0"); }
+    function isoOf(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+    function fmtDate(iso) { return iso ? String(iso).split("-").reverse().join("/") : ""; }
+    function fmtMs(ms) { return ms ? fmtDate(isoOf(ms)) : "—"; }
+
+    function prio(t) { return PRIORITIES.indexOf(t && t.priority) !== -1 ? t.priority : "medium"; }
+    function status(t) { return t && t.status === "completed" ? "completed" : t && t.status === "deferred" ? "deferred" : "pending"; }
+    function isOverdue(t, todayIso) { return status(t) === "pending" && !!t.dueDate && String(t.dueDate) < todayIso; }
+    function daysBetweenIso(a, b) { // b - a بالأيام
+        var pa = a.split("-"), pb = b.split("-");
+        return Math.round((Date.UTC(+pb[0], +pb[1] - 1, +pb[2]) - Date.UTC(+pa[0], +pa[1] - 1, +pa[2])) / DAY);
+    }
+    function daysSince(t, nowMs) {
+        var c = toMs(t && t.createdAt);
+        if (c === null) return 0; // مهمة قيد الحفظ (الطابع الزمني لم يصل بعد)
+        return Math.max(0, daysBetweenIso(isoOf(c), isoOf(nowMs)));
+    }
+    function overdueDays(t, todayIso) { return isOverdue(t, todayIso) ? daysBetweenIso(String(t.dueDate), todayIso) : 0; }
+
+    function stats(tasks, todayIso) {
+        var s = { total: 0, pending: 0, completed: 0, overdue: 0, deferred: 0 };
+        (tasks || []).forEach(function (t) {
+            s.total++;
+            var st = status(t);
+            if (st === "completed") s.completed++;
+            else if (st === "deferred") s.deferred++;
+            else { s.pending++; if (isOverdue(t, todayIso)) s.overdue++; }
+        });
+        return s;
+    }
+
+    // التبويبات: all = كل المهام غير المكتملة (المكتملة مخفية افتراضياً)
+    function inTab(t, tab, todayIso) {
+        var st = status(t);
+        if (tab === "completed") return st === "completed";
+        if (tab === "pending") return st === "pending";
+        if (tab === "deferred") return st === "deferred";
+        if (tab === "overdue") return isOverdue(t, todayIso);
+        return st !== "completed";
+    }
+    function counts(tasks, todayIso) {
+        var c = { all: 0, pending: 0, completed: 0, deferred: 0, overdue: 0 };
+        (tasks || []).forEach(function (t) { Object.keys(c).forEach(function (k) { if (inTab(t, k, todayIso)) c[k]++; }); });
+        return c;
+    }
+
+    function filter(tasks, o, todayIso) {
+        var q = String((o && o.q) || "").trim().toLowerCase();
+        return (tasks || []).filter(function (t) {
+            if (!inTab(t, (o && o.tab) || "all", todayIso)) return false;
+            if (o && o.priority && prio(t) !== o.priority) return false;
+            if (q && String(t.text || "").toLowerCase().indexOf(q) === -1) return false;
+            return true;
+        });
+    }
+
+    // المثبّتة أولاً دائماً، ثم الترتيب المختار. sort: created | due ، dir: desc (الأحدث) | asc (الأقدم)
+    function sort(tasks, o) {
+        var by = (o && o.sort) === "due" ? "due" : "created", mul = (o && o.dir) === "asc" ? 1 : -1;
+        function key(t) {
+            if (by === "due") return t.dueDate ? new Date(t.dueDate + "T00:00:00").getTime() : null;
+            var c = toMs(t.createdAt); return c === null ? Date.now() : c;
+        }
+        return (tasks || []).slice().sort(function (a, b) {
+            var pa = a.pinned ? 1 : 0, pb = b.pinned ? 1 : 0;
+            if (pa !== pb) return pb - pa;
+            var ka = key(a), kb = key(b);
+            if (ka === null && kb === null) return 0;
+            if (ka === null) return 1;      // بلا موعد: دائماً بالأسفل
+            if (kb === null) return -1;
+            return (ka - kb) * mul;
+        });
+    }
+
+    // سجل المهمة: ما حُفظ + سطري الإنشاء/الإنجاز المشتقّين للمهام القديمة (التي لا سجل لها)
+    function history(t) {
+        var h = Array.isArray(t && t.history) ? t.history.slice() : [];
+        var hasCreate = h.some(function (x) { return x && x.act === "create"; });
+        var c = toMs(t && t.createdAt);
+        if (!hasCreate && c !== null) h.push({ at: c, by: "", act: "create", text: "إضافة المهمة" });
+        var done = toMs(t && t.completedAt);
+        if (done !== null && status(t) === "completed" && !h.some(function (x) { return x && x.act === "status" && /مكتملة/.test(x.text || "") && Math.abs((x.at || 0) - done) < 120000; }))
+            h.push({ at: done, by: "", act: "status", text: "تم الإنجاز" });
+        return h.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+    }
+
+    return {
+        PRIORITIES: PRIORITIES, PRIORITY_LABEL: PRIORITY_LABEL, STATUS_LABEL: STATUS_LABEL,
+        toMs: toMs, isoOf: isoOf, fmtDate: fmtDate, fmtMs: fmtMs, prio: prio, status: status, isOverdue: isOverdue,
+        daysSince: daysSince, overdueDays: overdueDays, stats: stats, inTab: inTab, counts: counts,
+        filter: filter, sort: sort, history: history
+    };
+});

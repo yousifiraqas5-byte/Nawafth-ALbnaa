@@ -89,7 +89,8 @@ const ENGINEERS = [
     "م. أحمد",
     "م. بلال",
     "م. حسين",
-    "د. إبراهيم",
+    "م. علي",
+    "أ. حسين",
     "م. نور"
 ];
 
@@ -1619,19 +1620,24 @@ function renderStockSummary(movements) {
         return;
     }
 
-    let rows = "";
+    let cards = "";
 
     entries.forEach(item => {
         const balance = item.added - item.withdrawn;
         const balanceClass = balance > 0 ? "balance-positive" : (balance === 0 ? "balance-zero" : "balance-negative");
-        rows += `
-            <tr>
-                <td class="td-item">${escapeHTML(item.item)}</td>
-                <td>${escapeHTML(item.unit)}</td>
-                <td>${formatQuantity(item.added)}</td>
-                <td>${formatQuantity(item.withdrawn)}</td>
-                <td class="${balanceClass}">${formatQuantity(balance)}</td>
-            </tr>
+        cards += `
+            <div class="inv-bal-card ${balanceClass}">
+                <div class="inv-bal-top">
+                    <span class="inv-bal-name">${escapeHTML(item.item)}</span>
+                    <span class="inv-bal-unit">${escapeHTML(item.unit)}</span>
+                </div>
+                <div class="inv-bal-value">${formatQuantity(balance)}</div>
+                <div class="inv-bal-label">الرصيد الحالي</div>
+                <div class="inv-bal-foot">
+                    <span class="inv-chip inv-chip-in">＋ مضاف ${formatQuantity(item.added)}</span>
+                    <span class="inv-chip inv-chip-out">－ مسحوب ${formatQuantity(item.withdrawn)}</span>
+                </div>
+            </div>
         `;
     });
 
@@ -1641,22 +1647,7 @@ function renderStockSummary(movements) {
                 <h3>📦 الرصيد الحالي</h3>
                 <span class="stock-badge">${entries.length}</span>
             </div>
-            <div class="materials-table-wrap">
-                <table class="inventory-table">
-                    <thead>
-                        <tr>
-                            <th>المادة</th>
-                            <th>الوحدة</th>
-                            <th>المضاف</th>
-                            <th>المسحوب</th>
-                            <th>الرصيد</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${rows}
-                    </tbody>
-                </table>
-            </div>
+            <div class="inv-balance-grid">${cards}</div>
         </div>
     `;
 }
@@ -1707,12 +1698,12 @@ function renderMaterialsTable(movements) {
 
         rows += `
             <tr>
-                <td class="td-item">${escapeHTML(m.item)}</td>
-                <td>${escapeHTML(m.unit)}</td>
-                <td><span class="operation-badge ${badgeClass}">${badgeText}</span></td>
-                <td class="${qtyClass}">${qtySign}${formatQuantity(m.quantity)}</td>
-                <td>${escapeHTML(m.actionDate || formatMaterialDate(m.createdAt))}</td>
-                <td>
+                <td class="td-item" data-label="المادة">${escapeHTML(m.item)}</td>
+                <td data-label="الوحدة">${escapeHTML(m.unit)}</td>
+                <td data-label="النوع"><span class="operation-badge ${badgeClass}">${badgeText}</span></td>
+                <td class="${qtyClass}" data-label="الكمية">${qtySign}${formatQuantity(m.quantity)}</td>
+                <td data-label="التاريخ">${escapeHTML(m.actionDate || formatMaterialDate(m.createdAt))}</td>
+                <td class="inv-td-actions">
                     <button
                         type="button"
                         class="delete-material-button"
@@ -1724,7 +1715,7 @@ function renderMaterialsTable(movements) {
     });
 
     container.innerHTML = `
-        <table class="inventory-table">
+        <table class="inventory-table inv-moves">
             <thead>
                 <tr>
                     <th>المادة</th>
@@ -2768,6 +2759,8 @@ async function openTasks() {
 
     updateEngineerStats();
 
+    if (window.TasksUI) window.TasksUI.renderOverall();
+
 }
 
 // ============================================================
@@ -3142,12 +3135,33 @@ async function addTask() {
                     serverTimestamp(),
 
                 completedAt:
-                    null
+                    null,
+
+                priority:
+                    (document.getElementById("taskPriority") || {}).value || "medium",
+
+                dueDate:
+                    (document.getElementById("taskDue") || {}).value || null,
+
+                pinned:
+                    false,
+
+                history: [
+                    {
+                        at: Date.now(),
+                        by: (window.firebaseAuth && window.firebaseAuth.currentUser && window.firebaseAuth.currentUser.email) || "",
+                        act: "create",
+                        text: "إضافة المهمة"
+                    }
+                ]
 
             }
         );
 
         input.value = "";
+
+        var _pr = document.getElementById("taskPriority"); if (_pr) _pr.value = "medium";
+        var _du = document.getElementById("taskDue"); if (_du) _du.value = "";
 
         closeTaskForm();
 
@@ -3231,6 +3245,12 @@ async function addTask() {
 // ============================================================
 
 function renderEngineerTasks() {
+
+    // لوحة المهام الجديدة (tasks-ui.js) — إن لم تُحمَّل يعمل العرض القديم أدناه
+    if (window.TasksUI && document.getElementById("tuRoot")) {
+        window.TasksUI.render();
+        return;
+    }
 
     const pendingContainer =
         document.getElementById(

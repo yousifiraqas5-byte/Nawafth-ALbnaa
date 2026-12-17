@@ -6,7 +6,7 @@
 
    نموذج البيانات (Firestore):
      permissions/{uid} = { uid, email, sections: { <قسم>: {view,add,edit,delete} }, updatedAt, updatedBy }
-     settings/access   = { enforce: true|false }
+     settings/access   = { enforce: true|false, publicSections: [قسم, ...] }  (أقسام مفتوحة للجميع مع الفرض)
      users/{uid}       = { uid, email, displayName, lastLoginAt, createdAt, status }
 
    الوضع الانتقالي (enforce = false، وهو الافتراضي):
@@ -77,9 +77,24 @@
         if (!ctx.enforce) {
             return action === "view" ? true : !!ctx.signedIn;
         }
+        // أقسام «مفتوحة للجميع» (يحددها المدير): العرض لكل أحد، والكتابة لأي مستخدم مسجّل
+        // (باستثناء خزانات الكاز: الكتابة فيها تبقى بصلاحية صريحة فقط، مثل قواعد Firestore)
+        if (ctx.publicSections && ctx.publicSections.indexOf(section) !== -1) {
+            if (action === "view") return true;
+            if (ctx.signedIn && section !== "fuel") return true;
+        }
         if (!ctx.signedIn) return false;
         var p = ctx.perms && ctx.perms.sections ? normalize(ctx.perms) : (ctx.perms || {});
         return !!(p[section] && p[section][action] === true);
+    }
+
+    // تنظيف قائمة الأقسام المفتوحة للجميع (الأقسام المعروفة فقط، بدون تكرار)
+    function normalizePublic(list) {
+        var keys = sectionKeys(), out = [];
+        (Array.isArray(list) ? list : []).forEach(function (k) {
+            if (keys.indexOf(k) !== -1 && out.indexOf(k) === -1) out.push(k);
+        });
+        return out;
     }
 
     // اسم القسم للمواد (المخازن والمطبخ يشتركان في مجموعة materials ويُفرَّقان بحقل location)
@@ -116,6 +131,6 @@
     return {
         ADMIN_EMAILS: ADMIN_EMAILS, ACTIONS: ACTIONS, ACTION_LABELS: ACTION_LABELS, SECTIONS: SECTIONS,
         sectionKeys: sectionKeys, isAdminEmail: isAdminEmail, normalize: normalize, can: can,
-        materialSection: materialSection, summary: summary, emptySections: emptySections, toStored: toStored
+        materialSection: materialSection, normalizePublic: normalizePublic, summary: summary, emptySections: emptySections, toStored: toStored
     };
 });

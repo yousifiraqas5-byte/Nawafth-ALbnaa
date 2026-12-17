@@ -150,7 +150,7 @@
             host.innerHTML = tabs + '<p class="ems-muted">سجّل الدخول لعرض بيانات EMS.</p>';
             return;
         }
-        if (state.tab === "notes") { host.innerHTML = tabs + notesHtml(); return; }
+        if (state.tab === "notes") { host.innerHTML = tabs + uploadHtml() + notesHtml(); return; }
 
         if (!state.loaded) {
             var text = state.loading ? "جارٍ التحميل…"
@@ -162,9 +162,71 @@
             return;
         }
 
-        host.innerHTML = tabs + barHtml() + '<div id="emsResults"></div>';
+        host.innerHTML = tabs + uploadHtml() + barHtml() + '<div id="emsResults"></div>';
         renderResults();
     }
+
+    // ---------- رفع ملف EMS (يدوي) ----------
+    var EMS_WRITERS = ["yousif.altaee9@gmail.com", "ems-sync@nawafth.local"];
+    function canUpload() {
+        var u = (typeof currentUser !== "undefined" && currentUser) || (window.firebaseAuth && window.firebaseAuth.currentUser);
+        var em = u && u.email ? String(u.email).toLowerCase() : "";
+        return EMS_WRITERS.indexOf(em) !== -1;
+    }
+    function uploadHtml() {
+        if (!canUpload()) return "";
+        return '<div class="ems-upload">' +
+            '<button type="button" class="ems-btn" onclick="document.getElementById(\'emsFile\').click()">📤 رفع ملف EMS</button>' +
+            '<input type="file" id="emsFile" accept=".json,application/json" style="display:none" onchange="emsUpload(this)">' +
+            '<span class="ems-muted" id="emsUpMsg">من برنامج EMS: سجل الأعمال ← تصدير، ثم ارفع الملف هنا. الرفع المتكرر يحدّث ولا يكرر.</span></div>';
+    }
+    function upMsg(t) { var e = document.getElementById("emsUpMsg"); if (e) e.textContent = t; }
+
+    // يبني الوثائق من محتوى الملف (دالة نقية للاختبار)
+    function parseExport(text) {
+        var d = JSON.parse(text);
+        if (!d || d.source !== "EMS") throw new Error("هذا الملف ليس تصدير EMS");
+        var w = Array.isArray(d.workEntries) ? d.workEntries : [];
+        var n = Array.isArray(d.systemNotes) ? d.systemNotes : [];
+        var ok = function (x) { return x && x.id && /^[A-Za-z0-9_-]+$/.test(String(x.id)); };
+        return { works: w.filter(ok), notes: n.filter(ok), skipped: (w.length - w.filter(ok).length) + (n.length - n.filter(ok).length), exportedAt: d.exportedAt || "" };
+    }
+    window.emsParseExport = parseExport;
+
+    window.emsUpload = async function (input) {
+        var file = input && input.files && input.files[0];
+        if (!file) return;
+        try {
+            if (!canUpload()) throw new Error("الرفع مسموح لحساب المدير فقط");
+            var data = parseExport(await file.text());
+            var total = data.works.length + data.notes.length;
+            if (!total) throw new Error("الملف لا يحتوي أعمالاً");
+            var api = await fsApi(); if (!api) return;
+            var fs = api.fs, u = window.firebaseAuth && window.firebaseAuth.currentUser;
+            var by = u && u.email ? u.email : "";
+            var jobs = [];
+            data.works.forEach(function (x) { jobs.push([WORK, x]); });
+            data.notes.forEach(function (x) { jobs.push([NOTES, x]); });
+            var done = 0;
+            for (var i = 0; i < jobs.length; i += 400) {
+                var b = fs.writeBatch(api.db);
+                jobs.slice(i, i + 400).forEach(function (j) {
+                    var o = {}; for (var k in j[1]) if (k !== "id") o[k] = j[1][k];
+                    o.importedAt = fs.serverTimestamp(); o.importedBy = by;
+                    b.set(fs.doc(api.db, j[0], String(j[1].id)), o, { merge: true });
+                });
+                await b.commit();
+                done += Math.min(400, jobs.length - i);
+                upMsg("جارٍ الرفع… " + done + " / " + total);
+            }
+            msg("تم رفع " + data.works.length + " عمل و " + data.notes.length + " ملاحظة");
+            upMsg("✅ رُفع " + data.works.length + " عمل و " + data.notes.length + " ملاحظة" + (data.skipped ? " (تجاهل " + data.skipped + " سجل بلا رقم صالح)" : ""));
+            await loadWorks(); await loadNotes(); renderAll();
+        } catch (e) {
+            msg("فشل الرفع: " + (e && e.message ? e.message : e), "error");
+            upMsg("❌ " + (e && e.message ? e.message : e));
+        } finally { if (input) input.value = ""; }
+    };
 
     function options(list, current, all) {
         return '<option value="">' + all + "</option>" + list.map(function (x) {

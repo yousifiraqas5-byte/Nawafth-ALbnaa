@@ -22,7 +22,7 @@
     };
 
     var state = {
-        loaded: false, enforce: false, signedIn: false, uid: null, email: null,
+        loaded: false, enforce: false, publicSections: [], publicDraft: null, signedIn: false, uid: null, email: null,
         isAdmin: false, perms: null,
         users: [], permsByUid: {}, selectedUid: null, draft: null, filter: ""
     };
@@ -39,7 +39,7 @@
     // ---------- واجهة برمجية عامة يستخدمها script.js ----------
     window.permCan = function (section, action) {
         return PermCalc.can({
-            signedIn: state.signedIn, isAdmin: state.isAdmin, enforce: state.enforce, perms: state.perms
+            signedIn: state.signedIn, isAdmin: state.isAdmin, enforce: state.enforce, publicSections: state.publicSections, perms: state.perms
         }, section, action);
     };
 
@@ -70,6 +70,7 @@
             try {
                 var s = await fs.getDoc(fs.doc(database, "settings", "access"));
                 state.enforce = s.exists() && s.data().enforce === true;
+                state.publicSections = PermCalc.normalizePublic(s.exists() ? s.data().publicSections : []);
             } catch (e) { console.warn("تعذر قراءة إعدادات الوصول:", e); }
 
             if (user) {
@@ -190,6 +191,48 @@
         return d.getFullYear() + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + String(d.getDate()).padStart(2, "0");
     }
 
+    // بطاقة «الأقسام المفتوحة للجميع»
+    function publicCardHtml() {
+        var d = state.publicDraft || state.publicSections;
+        var boxes = PermCalc.SECTIONS.map(function (s) {
+            return '<label class="perms-pub-item"><input type="checkbox" ' + (d.indexOf(s.key) !== -1 ? "checked " : "") +
+                'onchange="permsTogglePublic(\'' + s.key + '\', this.checked)"> ' + esc(s.name) + "</label>";
+        }).join("");
+        return '<div class="perms-card"><b>الأقسام المفتوحة للجميع</b>' +
+            '<p class="perms-muted">الأقسام المعلَّمة يراها ويستخدمها الجميع. غير المعلَّمة تبقى مخفية عن الآخرين، ولا يراها إلا من تعطيه صلاحية العرض من القائمة تحت. ' +
+            "(تعمل عند تفعيل الفرض. خزانات الكاز: العرض مفتوح، والتعديل بصلاحية فقط.)</p>" +
+            '<div class="perms-pub-grid">' + boxes + "</div>" +
+            '<button type="button" class="perms-btn" onclick="permsSavePublic()">حفظ الأقسام المفتوحة</button></div>';
+    }
+
+    window.permsTogglePublic = function (key, checked) {
+        var d = (state.publicDraft || state.publicSections).slice();
+        var i = d.indexOf(key);
+        if (checked && i === -1) d.push(key);
+        if (!checked && i !== -1) d.splice(i, 1);
+        state.publicDraft = d;
+    };
+
+    window.permsSavePublic = async function () {
+        var database = db();
+        if (!database || !state.isAdmin) return;
+        var list = PermCalc.normalizePublic(state.publicDraft || state.publicSections);
+        try {
+            var fs = await import(FS_URL);
+            await fs.setDoc(fs.doc(database, "settings", "access"), {
+                publicSections: list, updatedAt: fs.serverTimestamp(), updatedBy: state.email || ""
+            }, { merge: true });
+            state.publicSections = list;
+            state.publicDraft = null;
+            msg("تم حفظ الأقسام المفتوحة للجميع");
+            applyUi();
+            render();
+        } catch (e) {
+            console.error(e);
+            msg("تعذر الحفظ: " + (e.code || e.message), "error");
+        }
+    };
+
     function render() {
         var box = document.getElementById("permsContent");
         if (!box) return;
@@ -225,6 +268,7 @@
               '<button type="button" class="perms-btn ' + (state.enforce ? "is-secondary" : "") + '" onclick="permsToggleEnforce()">' +
                 (state.enforce ? "إيقاف الفرض" : "تفعيل الفرض") + "</button></div>" +
             "</div>" +
+            publicCardHtml() +
             '<div class="perms-bar">' +
               '<input id="permsSearch" type="search" placeholder="ابحث بالبريد الإلكتروني…" value="' + esc(state.filter) + '" oninput="permsSearch(this.value)">' +
               '<button type="button" class="perms-btn is-secondary" onclick="permsSync()">🔄 مزامنة المستخدمين</button>' +

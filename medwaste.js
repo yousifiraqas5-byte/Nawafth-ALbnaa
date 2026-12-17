@@ -16,7 +16,7 @@
     var BLANK_MORNING = ["الطوارئ", "العمليات", "الردهات", "المختبر"];
     var BLANK_EVENING = ["الطوارئ", "العمليات", "الاستشارية"];
 
-    var state = { year: 0, month: 0, html: "", generated: false };
+    var state = { year: 0, month: 0, html: "", stats: "", showStats: false, generated: false };
 
     function esc(t) {
         return String(t === null || t === undefined ? "" : t).replace(/[&<>"']/g, function (c) {
@@ -74,10 +74,18 @@
             '<div class="mw-bar">' +
             '<label>الشهر <select id="mwMonth" onchange="mwPick()">' + monthOpts + "</select></label>" +
             '<label>السنة <select id="mwYear" onchange="mwPick()">' + yearOpts + "</select></label>" +
+            '<button type="button" class="mw-btn' + (state.showStats ? "" : " is-secondary") + '" onclick="mwStats()"' + (state.stats ? "" : " disabled") + ">📊 الإحصائيات</button>" +
             '<button type="button" class="mw-btn is-secondary" onclick="mwPrint()"' + (state.generated ? "" : " disabled") + ">طباعة</button>" +
+            '<button type="button" class="mw-btn is-secondary" onclick="mwExcel()"' + (state.generated ? "" : " disabled") + ">📥 تصدير Excel</button>" +
             "</div>" +
+            (state.showStats ? state.stats || "" : "") +
             state.html;
     }
+
+    window.mwStats = function () {
+        state.showStats = !state.showStats;
+        render();
+    };
 
     window.mwPick = function () {
         state.month = Number(document.getElementById("mwMonth").value);
@@ -92,6 +100,8 @@
         var sum = md.hasData
             ? '<div class="mw-sum">إجمالي الشهر: الأكياس <b>' + t.g.a + "</b> — الصناديق <b>" + t.g.b + "</b> — الوزن <b>" + num(t.g.w) + "</b> كغم</div>"
             : '<p class="mw-muted">لا توجد أوزان مسجّلة لهذا الشهر — هذا جدول فارغ بنفس الشكل.</p>';
+        var stats = md.hasData && window.MWStats ? window.MWStats.html(state.year, state.month, window.MW_DATA || {}) : "";
+        state.stats = stats;
         state.html = '<div class="mw-title">' + esc(title) + "</div>" + sum + '<div class="mw-wrap">' + t.html + "</div>";
         state.generated = true;
         render();
@@ -112,8 +122,61 @@
         w.print();
     };
 
+    // ---------- تصدير Excel ----------
+    function loadXlsx() {
+        return new Promise(function (resolve, reject) {
+            if (window.XLSX) return resolve(window.XLSX);
+            var sc = document.createElement("script");
+            sc.src = "vendor/xlsx.full.min.js";
+            sc.onload = function () { window.XLSX ? resolve(window.XLSX) : reject(new Error("XLSX غير متاح")); };
+            sc.onerror = function () { reject(new Error("تعذر تحميل مكتبة Excel")); };
+            document.head.appendChild(sc);
+        });
+    }
+
+    // يبني صفوف الورقتين من نفس بيانات الجدول المعروض (دالة بلا DOM)
+    function buildSheets(days) {
+        var rows = [HEAD.slice()], daily = [["التاريخ", "اليوم", "عدد الاكياس", "عدد صناديق الامان", "الوزن (كغم)"]];
+        var G = { a: 0, b: 0, w: 0 };
+        days.forEach(function (day) {
+            var p = day.d.split("-"), dt = new Date(+p[0], +p[1] - 1, +p[2]);
+            var label = (+p[2]) + "/" + (+p[1]) + "/" + p[0], dn = DAYS[dt.getDay()];
+            var t = { a: 0, b: 0, w: 0 };
+            day.rows.forEach(function (r, i) {
+                var a = r[2] === "" || r[2] == null ? "" : Number(r[2]), b = r[3] === "" || r[3] == null ? "" : Number(r[3]), w = r[4] === "" || r[4] == null ? "" : Number(r[4]);
+                rows.push([i === 0 ? label : "", i === 0 ? dn : "", r[0] || "", r[1] || "", a, b, w]);
+                t.a += Number(r[2]) || 0; t.b += Number(r[3]) || 0; t.w += Number(r[4]) || 0;
+            });
+            rows.push(["", "", "", "المجموع", t.a, t.b, num(t.w)]);
+            daily.push([label, dn, t.a, t.b, num(t.w)]);
+            G.a += t.a; G.b += t.b; G.w += t.w;
+        });
+        daily.push(["إجمالي الشهر", "", G.a, G.b, num(G.w)]);
+        return { rows: rows, daily: daily, total: G };
+    }
+
+    window.mwExcel = async function () {
+        if (!state.generated) return;
+        try {
+            var XLSX = await loadXlsx();
+            var md = monthDays(state.year, state.month), b = buildSheets(md.days);
+            var wb = XLSX.utils.book_new();
+            var s1 = XLSX.utils.aoa_to_sheet(b.rows);
+            s1["!cols"] = [{ wch: 12 }, { wch: 10 }, { wch: 8 }, { wch: 14 }, { wch: 12 }, { wch: 18 }, { wch: 22 }];
+            var s2 = XLSX.utils.aoa_to_sheet(b.daily);
+            s2["!cols"] = [{ wch: 14 }, { wch: 10 }, { wch: 14 }, { wch: 18 }, { wch: 14 }];
+            XLSX.utils.book_append_sheet(wb, s1, "الجدول");
+            XLSX.utils.book_append_sheet(wb, s2, "المجاميع اليومية");
+            wb.Workbook = { Views: [{ RTL: true }] };
+            XLSX.writeFile(wb, "medical-waste_" + state.year + "-" + String(state.month + 1).padStart(2, "0") + ".xlsx");
+        } catch (e) {
+            if (typeof showMessage === "function") showMessage("تعذر إنشاء ملف Excel: " + (e.message || e), "error");
+        }
+    };
+
     window.openMedWaste = function () {
         showPage("medWastePage");
+        state.showStats = false; // الإحصائيات تظهر فقط عند الضغط على زرها
         if (!state.year) {
             // يفتح مباشرة على آخر شهر فيه أوزان مسجّلة (وإلا الشهر الحالي)
             var keys = Object.keys(window.MW_DATA || {}).sort(), n = new Date();

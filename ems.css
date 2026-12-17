@@ -41,3 +41,6 @@
 .ems-field { padding: 8px 0; border-bottom: 1px solid #f1f5f9; }
 .ems-field span { display: block; font-size: 12px; color: #6b7280; margin-bottom: 2px; }
 .ems-field div { white-space: pre-wrap; color: #1f2937; line-height: 1.7; }
+
+#emsPage .ems-upload { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; padding: 10px 12px; background: #f0fdf4; border: 1px dashed #86efac; border-radius: 12px; }
+#emsPage .ems-upload .ems-muted { flex: 1 1 220px; font-size: 13px; }

@@ -65,6 +65,8 @@ content="default"
     rel="stylesheet"
     href="fuel-report.css"
   >
+<link rel="stylesheet" href="inventory-ui.css">
+<link rel="stylesheet" href="tasks-ui.css">
 
   <!-- تنسيقات قسم المهام -->
 
@@ -3052,11 +3054,8 @@ content="default"
 
 
 <!-- تصدير سجل الحاوية إلى Excel (يظهر لمخازن الحاويات فقط) -->
-<div style="margin:0 0 12px;">
-  <button type="button" id="cexBtn" onclick="exportContainerExcel()"
-    style="display:none;align-items:center;gap:6px;padding:10px 18px;border:0;border-radius:10px;background:#14724e;color:#fff;font:inherit;cursor:pointer;">
-    📥 تصدير سجل الحاوية Excel
-  </button>
+<div class="cex-row">
+  <button type="button" id="cexBtn" class="cex-btn" onclick="exportContainerExcel()">📥 تصدير سجل الحاوية Excel</button>
 </div>
 
 <!-- الرصيد الحالي -->
@@ -4332,6 +4331,9 @@ content="default"
 </section>
 
 
+<div id="tuOverall"></div>
+
+
 <section class="engineers-grid">
 
   <button
@@ -4412,11 +4414,26 @@ content="default"
   <button
     type="button"
     class="engineer-card"
-    onclick="openEngineerTasks('د. إبراهيم')"
-    data-engineer="د. إبراهيم"
+    onclick="openEngineerTasks('م. علي')"
+    data-engineer="م. علي"
   >
-    <div class="engineer-icon">👨‍⚕️</div>
-    <div class="engineer-name">د. إبراهيم</div>
+    <div class="engineer-icon">👨‍💼</div>
+    <div class="engineer-name">م. علي</div>
+    <div class="engineer-stats">
+      <span class="engineer-stat">المضاف: <b class="engineer-added-count">0</b></span>
+      <span class="engineer-stat done">المنجز: <b class="engineer-done-count">0</b></span>
+    </div>
+  </button>
+
+
+  <button
+    type="button"
+    class="engineer-card"
+    onclick="openEngineerTasks('أ. حسين')"
+    data-engineer="أ. حسين"
+  >
+    <div class="engineer-icon">👨‍💼</div>
+    <div class="engineer-name">أ. حسين</div>
     <div class="engineer-stats">
       <span class="engineer-stat">المضاف: <b class="engineer-added-count">0</b></span>
       <span class="engineer-stat done">المنجز: <b class="engineer-done-count">0</b></span>
@@ -4539,6 +4556,25 @@ content="default"
   </div>
 
 
+  <div class="tu-two">
+
+    <div class="form-group">
+      <label for="taskPriority">الأولوية</label>
+      <select id="taskPriority">
+        <option value="high">عالية</option>
+        <option value="medium" selected>متوسطة</option>
+        <option value="low">منخفضة</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="taskDue">موعد الإنجاز (اختياري)</label>
+      <input type="date" id="taskDue">
+    </div>
+
+  </div>
+
+
   <div class="task-form-buttons">
 
     <button
@@ -4562,86 +4598,9 @@ content="default"
 </section>
 
 
-<!-- المهام الحالية -->
+<!-- لوحة المهام (tasks-ui.js) -->
 
-<section class="tasks-section">
-
-  <div class="tasks-section-header">
-
-    <div>
-
-      <h3>المهام الحالية</h3>
-
-      <p>المهام التي لم يتم إنجازها بعد</p>
-
-    </div>
-
-    <span
-      id="pendingTaskCount"
-      class="task-count"
-    >
-      0
-    </span>
-
-  </div>
-
-
-  <div id="pendingTasks">
-
-    <div class="empty-tasks">
-
-      <div class="empty-tasks-icon">📋</div>
-
-      <strong>لا توجد مهام حالياً</strong>
-
-      <p>اضغط على إضافة مهمة لإنشاء مهمة جديدة</p>
-
-    </div>
-
-  </div>
-
-</section>
-
-
-<!-- المهام المنجزة -->
-
-<section class="tasks-section">
-
-  <div class="tasks-section-header">
-
-    <div>
-
-      <h3>المهام المنجزة</h3>
-
-      <p>المهام التي تم إنجازها</p>
-
-    </div>
-
-    <span
-      id="completedTaskCount"
-      class="task-count completed-task-count"
-    >
-      0
-    </span>
-
-  </div>
-
-
-  <div id="completedTasks">
-
-    <div class="empty-tasks">
-
-      <div class="empty-tasks-icon">✅</div>
-
-      <strong>لا توجد مهام منجزة</strong>
-
-      <p>المهام المكتملة ستظهر هنا</p>
-
-    </div>
-
-  </div>
-
-</section>
+<section id="tuRoot" class="tu-root"></section>
 
   </main>
 
@@ -6212,10 +6171,13 @@ FIREBASE
 
 <script src="water.js"></script>
 
+<script src="tasks-calc.js"></script>
+<script src="tasks-ui.js"></script>
 <script src="ems.js"></script>
 
 <script src="medwaste-data.js"></script>
 
+<script src="medwaste-stats.js"></script>
 <script src="medwaste.js"></script>
 
 <script type="module">

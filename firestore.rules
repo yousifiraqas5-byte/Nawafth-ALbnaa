@@ -68,14 +68,20 @@ service cloud.firestore {
         && get(myPermPath()).data.get('sections', {}).get(section, {}).get(action, false) == true;
     }
 
+    // أقسام «مفتوحة للجميع» يحددها المدير في settings/access.publicSections
+    function isPublic(section) {
+      return exists(accessSettingsPath())
+        && get(accessSettingsPath()).data.get('publicSections', []).hasAny([section]);
+    }
+
     // قراءة قسم: مفتوحة في الوضع الانتقالي، ومع الفرض للمدير أو من لديه صلاحية العرض
     function canRead(section) {
-      return !enforced() || isAdmin() || hasPerm(section, 'view');
+      return !enforced() || isAdmin() || isPublic(section) || hasPerm(section, 'view');
     }
 
     // كتابة في قسم: action = add | edit | delete
     function canWrite(section, action) {
-      return isSignedIn() && (isAdmin() || !enforced() || hasPerm(section, action));
+      return isSignedIn() && (isAdmin() || !enforced() || isPublic(section) || hasPerm(section, action));
     }
 
     // المواد: المخازن والمطبخ في مجموعة واحدة، التفريق بحقل location
@@ -140,7 +146,7 @@ service cloud.firestore {
 
     // مواد المخازن والمطبخ (إضافة/سحب)
     match /materials/{documentId} {
-      allow read: if !enforced() || isAdmin() || hasPerm('storage', 'view') || hasPerm('kitchen', 'view');
+      allow read: if !enforced() || isAdmin() || isPublic('storage') || isPublic('kitchen') || hasPerm('storage', 'view') || hasPerm('kitchen', 'view');
       allow create: if canWrite(materialSection(request.resource.data.get('location', '')), 'add');
       allow update: if canWrite(materialSection(resource.data.get('location', '')), 'edit');
       allow delete: if canWrite(materialSection(resource.data.get('location', '')), 'delete');
