@@ -5,6 +5,7 @@
 <head>
 
   <meta charset="UTF-8">
+<script src="viewmode.js"></script>
 
 <meta
 name="viewport"
@@ -48,6 +49,11 @@ content="default"
   <link
     rel="stylesheet"
     href="medwaste.css"
+  >
+
+  <link
+    rel="stylesheet"
+    href="viewmode.css"
   >
 
   <!-- تنسيقات قسم المهام -->
@@ -2101,6 +2107,11 @@ content="default"
 </head>
 
 <body>
+
+<div id="viewSwitch" aria-label="طريقة العرض">
+  <button type="button" data-mode="desktop" onclick="setViewMode('desktop')">💻 حاسبة</button>
+  <button type="button" data-mode="mobile" onclick="setViewMode('mobile')">📱 موبايل</button>
+</div>
 
 <div class="iphone-app">
 

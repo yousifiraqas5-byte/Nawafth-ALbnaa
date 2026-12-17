@@ -1,0 +1,13 @@
+/* خيار العرض (حاسبة / موبايل) */
+#viewSwitch { display: flex; justify-content: center; gap: 6px; padding: 8px 10px; background: #0f3d29; direction: rtl; position: relative; z-index: 50; }
+#viewSwitch button { border: 1px solid rgba(255,255,255,.35); background: transparent; color: #fff; border-radius: 999px; padding: 6px 16px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+#viewSwitch button.is-active { background: #fff; color: #124f35; border-color: #fff; }
+
+/* عرض الحاسبة: صفحة عريضة بدل إطار الموبايل */
+html.view-desktop .iphone-app { max-width: none; width: 100%; margin: 0; border-radius: 0; box-shadow: none; }
+html.view-desktop body { padding: 0; }
+html.view-desktop .main-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; padding: 0 24px; }
+html.view-desktop .app-header { border-radius: 0; padding-left: 28px; padding-right: 28px; }
+html.view-desktop .page { padding-left: 12px; padding-right: 12px; }
+html.view-desktop .storage-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+html.view-desktop body { background: #f4f6f5; }
