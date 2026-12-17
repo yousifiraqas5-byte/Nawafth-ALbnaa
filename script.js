@@ -334,7 +334,15 @@ const MEDICAL_DEVICES = [
 // ============================================================
 
 const INVENTORY_LOCATIONS = {
-    containers: { name: "الحاويات", icon: "🚢", sub: "مخزن الحاويات" },
+    // الحاويات المرقمة 1–6 (كل حاوية مخزن مستقل)
+    container1: { name: "حاوية رقم 1", icon: "🚢", sub: "مخزن حاوية رقم 1", group: "containers" },
+    container2: { name: "حاوية رقم 2", icon: "🚢", sub: "مخزن حاوية رقم 2", group: "containers" },
+    container3: { name: "حاوية رقم 3", icon: "🚢", sub: "مخزن حاوية رقم 3", group: "containers" },
+    container4: { name: "حاوية رقم 4", icon: "🚢", sub: "مخزن حاوية رقم 4", group: "containers" },
+    container5: { name: "حاوية رقم 5", icon: "🚢", sub: "مخزن حاوية رقم 5", group: "containers" },
+    container6: { name: "حاوية رقم 6", icon: "🚢", sub: "مخزن حاوية رقم 6", group: "containers" },
+    // السجلات القديمة المحفوظة قبل ترقيم الحاويات (تبقى كما هي ولا تُحذف)
+    containers: { name: "سجلات الحاويات السابقة", icon: "🗂️", sub: "حركات مسجلة قبل ترقيم الحاويات", group: "containers" },
     hall: { name: "القاعة", icon: "🏭", sub: "مخزن القاعة" },
     building6: { name: "مخزن بناية 6", icon: "🏢", sub: "مخزن بناية 6" },
     kitchen: { name: "المطبخ", icon: "🍽️", sub: "إدارة ومتابعة المطبخ" }
@@ -415,6 +423,25 @@ function openStorage() {
 
     showPage("storagePage");
 
+}
+
+// قائمة الحاويات المرقمة (1–6)
+async function openContainers() {
+    showPage("containersPage");
+
+    // إظهار بطاقة السجلات القديمة فقط إن وُجدت حركات محفوظة بالمعرّف القديم "containers"
+    const legacy = document.getElementById("legacyContainersCard");
+    if (!legacy) return;
+    try {
+        const db = window.firebaseDb;
+        if (!db) return;
+        const { collection, getDocs, query, where, limit } = await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js");
+        const snap = await getDocs(query(collection(db, MATERIALS_COLLECTION), where("location", "==", "containers"), limit(1)));
+        legacy.style.display = snap.empty ? "none" : "flex";
+    } catch (error) {
+        console.error("تعذر فحص سجلات الحاويات السابقة:", error);
+        legacy.style.display = "flex";
+    }
 }
 
 function openReports() {
@@ -703,7 +730,7 @@ async function getPurchases() {
 
 async function addPurchase() {
 
-    if (!requireLoginForWrite(addPurchase)) return;
+    if (!requireLoginForWrite(addPurchase, "purchases", "add")) return;
 
     const itemInput =
         document.getElementById(
@@ -1141,7 +1168,7 @@ function createCompletedPurchaseHTML(
 
 async function completePurchase(id) {
 
-    if (!requireLoginForWrite(() => completePurchase(id))) return;
+    if (!requireLoginForWrite(() => completePurchase(id), "purchases", "edit")) return;
 
     const db =
         getFirestoreDB();
@@ -1206,7 +1233,7 @@ async function completePurchase(id) {
 
 async function returnPurchase(id) {
 
-    if (!requireLoginForWrite(() => returnPurchase(id))) return;
+    if (!requireLoginForWrite(() => returnPurchase(id), "purchases", "edit")) return;
 
     const db =
         getFirestoreDB();
@@ -1360,6 +1387,9 @@ function showInventory(locationKey) {
         if (locationKey === "kitchen") {
             backButton.textContent = "→ الرئيسية";
             backButton.setAttribute("onclick", "goHome()");
+        } else if (location.group === "containers") {
+            backButton.textContent = "→ الحاويات";
+            backButton.setAttribute("onclick", "openContainers()");
         } else {
             backButton.textContent = "→ المخازن";
             backButton.setAttribute("onclick", "openStorage()");
@@ -1437,7 +1467,7 @@ async function getMaterials() {
 }
 
 async function saveMaterial() {
-    if (!requireLoginForWrite(saveMaterial)) return;
+    if (!requireLoginForWrite(saveMaterial, PermCalc.materialSection(currentLocation), "add")) return;
 
     const itemInput = document.getElementById("materialItem");
     const unitInput = document.getElementById("materialUnit");
@@ -1510,7 +1540,7 @@ async function saveMaterial() {
 }
 
 async function deleteMaterial(id) {
-    if (!requireLoginForWrite(() => deleteMaterial(id))) return;
+    if (!requireLoginForWrite(() => deleteMaterial(id), PermCalc.materialSection(currentLocation), "delete")) return;
 
     if (!confirm("هل تريد حذف هذه الحركة؟")) {
         return;
@@ -1966,7 +1996,7 @@ function updateDayFromDate() {
 
 async function saveReport() {
 
-    if (!requireLoginForWrite(saveReport)) return;
+    if (!requireLoginForWrite(saveReport, "reports", "add")) return;
 
     const dateInput =
         document.getElementById(
@@ -2217,7 +2247,7 @@ function formatDate(timestamp) {
 
 async function deleteReport(id) {
 
-    if (!requireLoginForWrite(() => deleteReport(id))) return;
+    if (!requireLoginForWrite(() => deleteReport(id), "reports", "delete")) return;
 
     if (
         !confirm(
@@ -3018,7 +3048,7 @@ async function getTasks() {
 
 async function addTask() {
 
-    if (!requireLoginForWrite(addTask)) return;
+    if (!requireLoginForWrite(addTask, "tasks", "add")) return;
 
     const input =
         document.getElementById(
@@ -3455,7 +3485,7 @@ async function completeTask(
     id
 ) {
 
-    if (!requireLoginForWrite(() => completeTask(id))) return;
+    if (!requireLoginForWrite(() => completeTask(id), "tasks", "edit")) return;
 
     const db =
         getFirestoreDB();
@@ -3532,7 +3562,7 @@ async function returnTask(
     id
 ) {
 
-    if (!requireLoginForWrite(() => returnTask(id))) return;
+    if (!requireLoginForWrite(() => returnTask(id), "tasks", "edit")) return;
 
     const db =
         getFirestoreDB();
@@ -4334,7 +4364,7 @@ async function saveNewFaultLocationToList() {
     }
 
     // الكتابة إلى Firestore تتطلب تسجيل الدخول (نفس نظام الصلاحيات الحالي)
-    if (!requireLoginForWrite(() => saveNewFaultLocationToList())) {
+    if (!requireLoginForWrite(() => saveNewFaultLocationToList(), "medical", "add")) {
         return;
     }
 
@@ -4743,7 +4773,7 @@ async function addFault() {
     // منع الإرسال المزدوج من ضغطة واحدة
     if (faultFormSubmitting) return;
 
-    if (!requireLoginForWrite(addFault)) return;
+    if (!requireLoginForWrite(addFault, "medical", "add")) return;
 
     // التحقق من الحقول المطلوبة قبل الإرسال
     if (!validateFaultForm()) {
@@ -5232,7 +5262,7 @@ function createFaultCardHTML(fault, isCompleted = false) {
 }
 
 async function markAsComplete(id) {
-    if (!requireLoginForWrite(() => markAsComplete(id))) return;
+    if (!requireLoginForWrite(() => markAsComplete(id), "medical", "edit")) return;
 
     const db = getFirestoreDB();
     if (!db) return;
@@ -5275,7 +5305,7 @@ async function markAsComplete(id) {
 // حذف عطل واحد فقط من نفس مصدر البيانات الحالي (MEDICAL_FAULTS_COLLECTION)
 // لا يحذف الجهاز الطبي ولا أي عطل آخر، ولا يمس ملف Excel الأصلي.
 async function deleteFault(id) {
-    if (!requireLoginForWrite(() => deleteFault(id))) return;
+    if (!requireLoginForWrite(() => deleteFault(id), "medical", "delete")) return;
 
     const confirmed = confirm("هل أنت متأكد من حذف هذا العطل؟");
     if (!confirmed) return;
@@ -7095,7 +7125,7 @@ function updateFuelReadingPreview() {
 // ============================================================
 
 async function saveFuelTankConfig() {
-    if (!requireLoginForWrite(function () { saveFuelTankConfig(); })) return;
+    if (!requireLoginForWrite(function () { saveFuelTankConfig(); }, "fuel", "edit")) return;
     if (!fuelEngineReady()) return;
 
     const def = fuelFindDef(fuelSelectedTankId);
@@ -7160,7 +7190,7 @@ function handleFuelSaveError(error, what) {
 
 async function saveFuelReading() {
     if (fuelSaving) return;
-    if (!requireLoginForWrite(function () { saveFuelReading(); })) return;
+    if (!requireLoginForWrite(function () { saveFuelReading(); }, "fuel", "add")) return;
     if (!fuelEngineReady()) return;
 
     const st = getSelectedFuelState();
@@ -7267,7 +7297,7 @@ async function saveFuelReading() {
 
 async function deleteFuelReading(readingId) {
     if (!readingId) return;
-    if (!requireLoginForWrite(function () { deleteFuelReading(readingId); })) return;
+    if (!requireLoginForWrite(function () { deleteFuelReading(readingId); }, "fuel", "delete")) return;
 
     if (!window.confirm("هل أنت متأكد من حذف هذه القراءة؟ سيؤثر ذلك على حساب الحركة في السجل.")) {
         return;
@@ -7540,7 +7570,7 @@ function fillFuelSettingsForm() {
 }
 
 async function saveFuelSettings() {
-    if (!requireLoginForWrite(function () { saveFuelSettings(); })) return;
+    if (!requireLoginForWrite(function () { saveFuelSettings(); }, "fuel", "edit")) return;
     if (!fuelEngineReady()) return;
 
     const read = function (id) {
@@ -7650,8 +7680,13 @@ function getCurrentVisiblePageId() {
   return null;
 }
 
-function requireLoginForWrite(actionFn) {
+function requireLoginForWrite(actionFn, section, action) {
   if (isAuthed()) {
+    // صلاحية القسم/العملية (نظام الصلاحيات). بدون تفعيل الفرض يبقى السلوك القديم.
+    // المنع الفعلي تفرضه قواعد Firestore؛ هذا فقط لرسالة واضحة قبل المحاولة.
+    if (section && typeof permCheckWrite === "function" && !permCheckWrite(section, action)) {
+      return false;
+    }
     return true;
   }
 
@@ -7675,6 +7710,11 @@ function handleAuthStateChanged(user, authInstance) {
   currentUser = user || null;
   authUserUid = user ? user.uid : null;
   updateHeaderAuthUI();
+
+  // تحميل صلاحيات المستخدم وتحديث ملف تعريفه (permissions.js)
+  if (typeof permsOnAuth === "function") {
+    permsOnAuth(user || null);
+  }
 
   if (user) {
     // تسجيل الدخول نجح.
@@ -8036,7 +8076,7 @@ async function pullMedicalDevicesFromExcel() {
   // الكتابة إلى Firestore (مجموعة medical_device_maintenance) تتطلب
   // تسجيل الدخول، نفس سياسة باقي عمليات الكتابة في التطبيق.
   // عند عدم تسجيل الدخول: تُحفظ العملية وتُعاد تلقائيًا بعد النجاح.
-  if (!requireLoginForWrite(pullMedicalDevicesFromExcel)) return;
+  if (!requireLoginForWrite(pullMedicalDevicesFromExcel, "medical", "add")) return;
 
   const statusEl = document.getElementById("excelPullStatus");
   if (!statusEl) return;
@@ -10070,7 +10110,7 @@ async function getNextMechOrderNumber(db, prefix = "FF") {
 // ============================================================
 async function ffRegisterApprovedCatalog() {
     if (ffRegisterBusy) return;
-    if (!requireLoginForWrite(ffRegisterApprovedCatalog)) return;
+    if (!requireLoginForWrite(ffRegisterApprovedCatalog, "mechanics", "add")) return;
     ffRegisterBusy = true;
     const btn = document.getElementById("ffRegisterBtn");
     if (btn) btn.disabled = true;
@@ -10170,7 +10210,7 @@ function ffCloseModal() {
 
 // ---------------- 1. تسجيل / تعديل وحدة فردية ----------------
 function ffOpenUnitModal(editUnitId, presetGroupId, presetTypeId) {
-    if (!requireLoginForWrite(() => ffOpenUnitModal(editUnitId, presetGroupId, presetTypeId))) return;
+    if (!requireLoginForWrite(() => ffOpenUnitModal(editUnitId, presetGroupId, presetTypeId), "mechanics", (editUnitId ? "edit" : "add"))) return;
     const host = document.getElementById("ffModalHost");
     if (!host) return;
 
@@ -10268,7 +10308,7 @@ function ffOpenUnitModal(editUnitId, presetGroupId, presetTypeId) {
 
 async function ffSaveUnit(e, editUnitId) {
     e.preventDefault();
-    if (!requireLoginForWrite(() => {})) return;
+    if (!requireLoginForWrite(() => {}, "mechanics", (editUnitId ? "edit" : "add"))) return;
     const typeSelect = document.getElementById("ffUnitTypeId");
     if (!typeSelect) return;
 
@@ -10369,7 +10409,7 @@ async function ffSaveUnit(e, editUnitId) {
 
 // ---------------- 2. نافذة تسجيل فحص جديد ----------------
 function ffOpenInspectionModal(equipmentId) {
-    if (!requireLoginForWrite(() => ffOpenInspectionModal(equipmentId))) return;
+    if (!requireLoginForWrite(() => ffOpenInspectionModal(equipmentId), "mechanics", "add")) return;
     const host = document.getElementById("ffModalHost");
     if (!host) return;
     const data = ffFireDataAll();
@@ -10443,7 +10483,7 @@ function ffOpenInspectionModal(equipmentId) {
 
 async function ffSaveInspection(e, equipmentId) {
     e.preventDefault();
-    if (!requireLoginForWrite(() => {})) return;
+    if (!requireLoginForWrite(() => {}, "mechanics", "add")) return;
     const date = document.getElementById("ffInspDate").value;
     const inspector = (document.getElementById("ffInspInspector").value || "").trim();
     const result = document.getElementById("ffInspResult").value;
@@ -10513,7 +10553,7 @@ async function ffSaveInspection(e, equipmentId) {
 
 // ---------------- 3. نافذة تسجيل صيانة جديدة ----------------
 function ffOpenMaintenanceModal(equipmentId) {
-    if (!requireLoginForWrite(() => ffOpenMaintenanceModal(equipmentId))) return;
+    if (!requireLoginForWrite(() => ffOpenMaintenanceModal(equipmentId), "mechanics", "add")) return;
     const host = document.getElementById("ffModalHost");
     if (!host) return;
     const data = ffFireDataAll();
@@ -10608,7 +10648,7 @@ function ffAddPartRow() {
 
 async function ffSaveMaintenance(e, equipmentId) {
     e.preventDefault();
-    if (!requireLoginForWrite(() => {})) return;
+    if (!requireLoginForWrite(() => {}, "mechanics", "add")) return;
     const date = document.getElementById("ffMaintDate").value;
     const type = document.getElementById("ffMaintType").value;
     const tech = (document.getElementById("ffMaintTech").value || "").trim();
@@ -10694,7 +10734,7 @@ async function ffSaveMaintenance(e, equipmentId) {
 
 // ---------------- 4. نافذة تسجيل عطل جديد ----------------
 function ffOpenFaultModal(equipmentId) {
-    if (!requireLoginForWrite(() => ffOpenFaultModal(equipmentId))) return;
+    if (!requireLoginForWrite(() => ffOpenFaultModal(equipmentId), "mechanics", "add")) return;
     const host = document.getElementById("ffModalHost");
     if (!host) return;
     const data = ffFireDataAll();
@@ -10755,7 +10795,7 @@ function ffOpenFaultModal(equipmentId) {
 
 async function ffSaveFault(e, equipmentId) {
     e.preventDefault();
-    if (!requireLoginForWrite(() => {})) return;
+    if (!requireLoginForWrite(() => {}, "mechanics", "add")) return;
     const title = (document.getElementById("ffFaultTitle").value || "").trim();
     const priority = document.getElementById("ffFaultPriority").value || "MEDIUM";
     const desc = (document.getElementById("ffFaultDesc").value || "").trim();
@@ -10811,7 +10851,7 @@ async function ffSaveFault(e, equipmentId) {
 
 // ---------------- 5. نافذة معالجة وإغلاق العطل / أمر العمل ----------------
 function ffOpenResolveFaultModal(orderId) {
-    if (!requireLoginForWrite(() => ffOpenResolveFaultModal(orderId))) return;
+    if (!requireLoginForWrite(() => ffOpenResolveFaultModal(orderId), "mechanics", "edit")) return;
     const host = document.getElementById("ffModalHost");
     if (!host) return;
     const data = ffFireDataAll();
@@ -10854,7 +10894,7 @@ function ffOpenResolveFaultModal(orderId) {
 
 async function ffSaveResolveFault(e, orderId) {
     e.preventDefault();
-    if (!requireLoginForWrite(() => {})) return;
+    if (!requireLoginForWrite(() => {}, "mechanics", "edit")) return;
     const resolution = (document.getElementById("ffResolveText").value || "").trim();
     const equipStatusChoice = document.getElementById("ffResolveEquipStatus").value;
 
@@ -10913,7 +10953,7 @@ async function ffSaveResolveFault(e, orderId) {
 
 // ---------------- 6. نافذة إنشاء أمر عمل جديد ----------------
 function ffOpenOrderModal(equipmentId) {
-    if (!requireLoginForWrite(() => ffOpenOrderModal(equipmentId))) return;
+    if (!requireLoginForWrite(() => ffOpenOrderModal(equipmentId), "mechanics", "add")) return;
     const host = document.getElementById("ffModalHost");
     if (!host) return;
     const data = ffFireDataAll();
@@ -10986,7 +11026,7 @@ function ffOpenOrderModal(equipmentId) {
 
 async function ffSaveOrder(e) {
     e.preventDefault();
-    if (!requireLoginForWrite(() => {})) return;
+    if (!requireLoginForWrite(() => {}, "mechanics", "add")) return;
     const equipId = document.getElementById("ffOrderEquipId").value || null;
     const type = document.getElementById("ffOrderType").value;
     const title = (document.getElementById("ffOrderTitle").value || "").trim();
@@ -11045,7 +11085,7 @@ async function ffSaveOrder(e) {
 }
 
 async function ffUpdateOrderStatus(orderId, newStatus) {
-    if (!requireLoginForWrite(() => ffUpdateOrderStatus(orderId, newStatus))) return;
+    if (!requireLoginForWrite(() => ffUpdateOrderStatus(orderId, newStatus), "mechanics", "edit")) return;
     try {
         const db = getFirestoreDB();
         const fs = await import(MECH_FIRESTORE_URL);
@@ -11079,7 +11119,7 @@ async function ffUpdateOrderStatus(orderId, newStatus) {
 
 // ---------------- 7. نافذة تعديل بيانات المعدة الأساسية ----------------
 function ffOpenEditEquipmentModal(equipmentId) {
-    if (!requireLoginForWrite(() => ffOpenEditEquipmentModal(equipmentId))) return;
+    if (!requireLoginForWrite(() => ffOpenEditEquipmentModal(equipmentId), "mechanics", "edit")) return;
     const host = document.getElementById("ffModalHost");
     if (!host) return;
     const data = ffFireDataAll();
@@ -11153,7 +11193,7 @@ function ffOpenEditEquipmentModal(equipmentId) {
 
 async function ffSaveEditEquipment(e, equipmentId) {
     e.preventDefault();
-    if (!requireLoginForWrite(() => {})) return;
+    if (!requireLoginForWrite(() => {}, "mechanics", "edit")) return;
     const name = (document.getElementById("ffEditName").value || "").trim();
     const tag = (document.getElementById("ffEditTag").value || "").trim();
     const location = (document.getElementById("ffEditLocation").value || "").trim();
@@ -11687,7 +11727,7 @@ function hbOpenItem(kind, num) {
 
 async function hbSetUnitPump(unitId, value) {
     if (!hbActiveItem) return;
-    if (!requireLoginForWrite()) { renderHospitalBuildings(); return; }
+    if (!requireLoginForWrite(undefined, "buildings", "edit")) { renderHospitalBuildings(); return; }
     const db = getFirestoreDB();
     if (!db) { renderHospitalBuildings(); return; }
     const id = hbId(hbActiveFloor, hbActiveItem);
@@ -11711,7 +11751,7 @@ async function hbSetUnitPump(unitId, value) {
 
 async function hbSetUnitStatus(unitId, value) {
     if (!hbActiveItem) return;
-    if (!requireLoginForWrite()) { renderHospitalBuildings(); return; }
+    if (!requireLoginForWrite(undefined, "buildings", "edit")) { renderHospitalBuildings(); return; }
     const db = getFirestoreDB();
     if (!db) { renderHospitalBuildings(); return; }
     const id = hbId(hbActiveFloor, hbActiveItem);
@@ -11745,7 +11785,7 @@ function hbCloseItem() {
 
 async function hbSave() {
     if (!hbActiveItem) return;
-    if (!requireLoginForWrite(hbSave)) return;
+    if (!requireLoginForWrite(hbSave, "buildings", "edit")) return;
     const db = getFirestoreDB();
     if (!db) return;
     const id = hbId(hbActiveFloor, hbActiveItem);

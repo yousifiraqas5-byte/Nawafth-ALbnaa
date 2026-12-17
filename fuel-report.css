@@ -1,0 +1,20 @@
+/* تقرير صرف الكاز — محصور بـ .frpt-* */
+.frpt-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 0 0 12px; }
+.frpt-bar label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #6b7280; }
+.frpt-bar input, .frpt-bar select { padding: 9px 10px; border: 1px solid #e5e7eb; border-radius: 10px; font: inherit; background: #fff; }
+.frpt-btn { border: 0; border-radius: 10px; padding: 10px 16px; font: inherit; font-weight: 700; cursor: pointer; background: #14724e; color: #fff; }
+.frpt-btn.is-secondary { background: #f1f5f9; color: #334155; }
+.frpt-btn:disabled { opacity: .5; cursor: default; }
+.frpt-err { color: #b91c1c; font-size: 14px; margin: 6px 0; }
+.frpt-muted { color: #6b7280; font-size: 13px; margin: 6px 0; line-height: 1.7; }
+.frpt-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 10px 0; }
+.frpt-cardx { background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px 12px; }
+.frpt-cardx small { display: block; color: #6b7280; font-size: 12px; }
+.frpt-cardx b { font-size: 18px; color: #124f35; }
+.frpt-h { font-size: 15px; font-weight: 800; margin: 16px 0 6px; }
+.frpt-wrap { overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; }
+.frpt-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.frpt-table th { background: #f8fafc; color: #6b7280; font-size: 12px; text-align: right; padding: 8px 10px; white-space: nowrap; border-bottom: 1px solid #e5e7eb; }
+.frpt-table td { padding: 8px 10px; border-top: 1px solid #f1f5f9; white-space: nowrap; }
+.frpt-table tr.frpt-total td { background: #fef9c3; font-weight: 800; }
+.frpt-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 0; }

@@ -14,6 +14,8 @@ const { onDocumentCreated } = require("firebase-functions/v2/firestore");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
+const { getAuth } = require("firebase-admin/auth");
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
 
 initializeApp();
 
@@ -75,6 +77,22 @@ exports.sendNotificationToDevices = onDocumentCreated(
         const notificationType = getStringValue(data.type, "general");
         const notificationId = event.params?.notificationId || "";
 
+        // منع التكرار: Cloud Functions تضمن التنفيذ «مرة واحدة على الأقل» وقد تعيد نفس الحدث،
+        // لذلك نسجّل معرّف الحدث (event.id) بـ create() الذي يفشل إن كان موجوداً.
+        // الإعادة لنفس الحدث تتوقف هنا ولا يُرسل Push ثانية. لا يُحذف أي إشعار قديم.
+        try {
+            await db.collection("pushDeliveries").doc(event.id).create({
+                notificationId: notificationId,
+                createdAt: new Date()
+            });
+        } catch (guardError) {
+            if (guardError && (guardError.code === 6 || /already exists/i.test(String(guardError.message)))) {
+                console.log("تم تجاهل إعادة تنفيذ لنفس الحدث:", event.id);
+                return;
+            }
+            throw guardError;
+        }
+
         const tokensSnapshot = await db
             .collection("notificationTokens")
             .get();
@@ -93,11 +111,10 @@ exports.sendNotificationToDevices = onDocumentCreated(
         const batches = getChunks(registrations, MAX_TOKENS_PER_REQUEST);
 
         for (const batch of batches) {
+            // رسالة «بيانات فقط» (بدون حقل notification): وإلا يعرض المتصفح إشعاراً تلقائياً
+            // ويعرض الـ service worker إشعاراً ثانياً فيصل الإشعار مرتين.
+            // العرض يتم مرة واحدة من firebase-messaging-sw.js (وفي الواجهة المفتوحة من onMessage).
             const response = await messaging.sendEachForMulticast({
-                notification: {
-                    title: title,
-                    body: body
-                },
                 data: {
                     title: title,
                     body: body,
@@ -154,3 +171,48 @@ exports.sendNotificationToDevices = onDocumentCreated(
         );
     }
 );
+
+
+// ============================================================
+// مزامنة المستخدمين المسجّلين في Firebase Authentication إلى مجموعة users
+// (يستدعيها المدير فقط من شاشة «إدارة الصلاحيات» بزر المزامنة).
+// الغرض: ظهور كل الحسابات المسجّلة حتى التي لم تفتح التطبيق بعد.
+// - لا تنشئ حسابات، ولا تعدّل الصلاحيات، ولا تحذف شيئاً.
+// - تستخدم merge فلا تمسح بيانات موجودة.
+// ============================================================
+const ADMIN_EMAILS = ["yousif.altaee9@gmail.com"];
+
+exports.syncAuthUsers = onCall(async (request) => {
+    const email = request.auth && request.auth.token && request.auth.token.email;
+
+    if (!request.auth || !email || !ADMIN_EMAILS.includes(String(email).toLowerCase())) {
+        throw new HttpsError("permission-denied", "هذه العملية للمدير فقط");
+    }
+
+    let synced = 0;
+    let pageToken = undefined;
+
+    do {
+        const page = await getAuth().listUsers(1000, pageToken);
+        const batch = db.batch();
+
+        page.users.forEach((user) => {
+            const ref = db.collection("users").doc(user.uid);
+            batch.set(ref, {
+                uid: user.uid,
+                email: user.email || "",
+                displayName: user.displayName || "",
+                status: user.disabled ? "disabled" : "active",
+                createdAt: user.metadata && user.metadata.creationTime ? new Date(user.metadata.creationTime) : null,
+                lastSignInAt: user.metadata && user.metadata.lastSignInTime ? new Date(user.metadata.lastSignInTime) : null
+            }, { merge: true });
+        });
+
+        await batch.commit();
+        synced += page.users.length;
+        pageToken = page.pageToken;
+    } while (pageToken);
+
+    console.log("تمت مزامنة المستخدمين:", synced);
+    return { ok: true, synced: synced };
+});

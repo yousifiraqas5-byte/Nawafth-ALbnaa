@@ -33,7 +33,7 @@
     }
     function msg(m, type) { if (typeof showMessage === "function") showMessage(m, type || "success"); }
     function authed() { return typeof isAuthed === "function" && isAuthed(); }
-    function guard(fn) { return typeof requireLoginForWrite === "function" ? requireLoginForWrite(fn) : true; }
+    function guard(fn, action) { return typeof requireLoginForWrite === "function" ? requireLoginForWrite(fn, "water", action || "edit") : true; }
     function userName() {
         try { if (typeof currentUser !== "undefined" && currentUser) return currentUser.displayName || currentUser.email || "مستخدم"; } catch (e) {}
         return "مستخدم";
@@ -213,7 +213,7 @@
     var formKind = "purchase";
 
     window.waterOpenForm = function (kind, idx) {
-        if (!guard(function () { window.waterOpenForm(kind, idx); })) return;
+        if (!guard(function () { window.waterOpenForm(kind, idx); }, "add")) return;
         formKind = kind;
         var c = cat(), t = typesOf(state.cat)[idx];
         if (!t) return;
@@ -272,7 +272,7 @@
     };
 
     window.waterSaveEntry = async function () {
-        if (!guard(function () { window.waterSaveEntry(); })) return;
+        if (!guard(function () { window.waterSaveEntry(); }, "add")) return;
         var types = typesOf(state.cat);
         var typeName = (types[Number($("wxIdx").value)] || {}).name;
         if (!typeName) return msg("النوعية غير صالحة", "error");
@@ -309,7 +309,7 @@
     };
 
     window.waterDeleteEntry = async function (id) {
-        if (!guard(function () { window.waterDeleteEntry(id); })) return;
+        if (!guard(function () { window.waterDeleteEntry(id); }, "delete")) return;
         if (!confirm("حذف هذه الحركة نهائياً؟")) return;
         var api = await fsApi(); if (!api) return;
         try {
@@ -321,7 +321,7 @@
 
     // ---------- النوعيات والكمية المطلوبة ----------
     window.waterSetRequired = async function (idx, value) {
-        if (!guard(function () { window.waterSetRequired(idx, value); })) { renderWater(); return; }
+        if (!guard(function () { window.waterSetRequired(idx, value); }, "edit")) { renderWater(); return; }
         var types = typesOf(state.cat);
         if (!types[idx]) return;
         var v = parseFloat(value);
@@ -338,7 +338,7 @@
     }
 
     window.waterOpenTypes = function (addNew) {
-        if (!guard(function () { window.waterOpenTypes(addNew); })) return;
+        if (!guard(function () { window.waterOpenTypes(addNew); }, "edit")) return;
         var types = typesOf(state.cat);
         var html = '<p class="waterx-hint">النوعيات المتاحة لهذه الفئة، مع الكمية المطلوبة فعلياً لكل نوعية. اسم النوعية المسجَّلة لا يُعدَّل حتى لا تنفصل عن حركاتها.</p>' +
             '<div class="waterx-type-row waterx-hint"><span>النوعية</span><span>الوحدة</span><span>المطلوب</span><span></span></div>' +
@@ -351,7 +351,7 @@
     window.waterAddTypeRow = function () { $("wtList").insertAdjacentHTML("beforeend", typeRowHtml({ name: "", unit: "عدد", required: 0 }, false)); };
 
     window.waterSaveTypes = async function () {
-        if (!guard(function () { window.waterSaveTypes(); })) return;
+        if (!guard(function () { window.waterSaveTypes(); }, "edit")) return;
         var list = [], seen = {}, bad = false;
         document.querySelectorAll("#wtList .waterx-type-row").forEach(function (row) {
             var name = row.querySelector(".wt-name").value.trim();
@@ -370,7 +370,7 @@
 
     // ---------- استيراد بيانات الإكسل ----------
     window.waterImportSeed = async function () {
-        if (!guard(function () { window.waterImportSeed(); })) return;
+        if (!guard(function () { window.waterImportSeed(); }, "add")) return;
         if (!window.WATER_SEED || !confirm("استيراد " + window.WATER_SEED.length + " حركة من ملف الإكسل؟ (آمن للتكرار: لا تتكرر الحركات)")) return;
         var api = await fsApi(); if (!api) return;
         try {

@@ -33,28 +33,117 @@ service cloud.firestore {
         && request.auth.token.email.lower() == 'yousif.altaee9@gmail.com';
     }
 
+    // ==========================================================
+    // نظام الصلاحيات حسب المستخدم والقسم (permissions/{uid})
+    // ----------------------------------------------------------
+    // - مرتبط بمعرّف المستخدم uid وليس بالبريد.
+    // - الوضع الانتقالي (الافتراضي): settings/access.enforce غير مفعّل ->
+    //   السلوك القديم تماماً (القراءة للجميع، الكتابة لأي مستخدم مسجّل).
+    // - بعد تفعيل الفرض من شاشة «إدارة الصلاحيات»: لا يُسمح لغير المدير إلا
+    //   بما مُنح له صراحةً: view / add / edit / delete لكل قسم على حدة.
+    // - المدير وحده يكتب في permissions و settings (فلا يستطيع مستخدم تعديل صلاحياته).
+    // ==========================================================
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email != null
+        && request.auth.token.email.lower() == 'yousif.altaee9@gmail.com';
+    }
+
+    function accessSettingsPath() {
+      return /databases/$(database)/documents/settings/access;
+    }
+
+    function enforced() {
+      return exists(accessSettingsPath())
+        && get(accessSettingsPath()).data.get('enforce', false) == true;
+    }
+
+    function myPermPath() {
+      return /databases/$(database)/documents/permissions/$(request.auth.uid);
+    }
+
+    function hasPerm(section, action) {
+      return isSignedIn()
+        && exists(myPermPath())
+        && get(myPermPath()).data.get('sections', {}).get(section, {}).get(action, false) == true;
+    }
+
+    // قراءة قسم: مفتوحة في الوضع الانتقالي، ومع الفرض للمدير أو من لديه صلاحية العرض
+    function canRead(section) {
+      return !enforced() || isAdmin() || hasPerm(section, 'view');
+    }
+
+    // كتابة في قسم: action = add | edit | delete
+    function canWrite(section, action) {
+      return isSignedIn() && (isAdmin() || !enforced() || hasPerm(section, action));
+    }
+
+    // المواد: المخازن والمطبخ في مجموعة واحدة، التفريق بحقل location
+    function materialSection(loc) {
+      return loc == 'kitchen' ? 'kitchen' : 'storage';
+    }
+
+    // خزانات الكاز: المحرّر الأصلي دائماً، وغيره فقط بعد تفعيل الفرض ومنحه الصلاحية
+    function fuelWrite(action) {
+      return isSignedIn() && (isFuelEditor() || isAdmin() || (enforced() && hasPerm('fuel', action)));
+    }
+
+    // المستخدمون المسجّلون (ملف تعريف يُنشأ عند الدخول)
+    match /users/{userId} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+      allow create, update: if isSignedIn() && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'lastLoginAt', 'lastSignInAt', 'createdAt', 'status'])
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    // صلاحيات المستخدمين (المدير فقط يكتب؛ المستخدم يقرأ صلاحياته)
+    match /permissions/{userId} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+      allow write: if isAdmin();
+    }
+
+    // إعدادات الوصول (قراءة للجميع لتعرف الواجهة هل الفرض مفعّل؛ الكتابة للمدير)
+    match /settings/{documentId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // سجل منع تكرار إرسال الإشعارات (تكتبه Cloud Function فقط عبر Admin SDK)
+    match /pushDeliveries/{documentId} {
+      allow read, write: if false;
+    }
+
     // المشتريات
     match /purchases/{documentId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read: if canRead('purchases');
+      allow create: if canWrite('purchases', 'add');
+      allow update: if canWrite('purchases', 'edit');
+      allow delete: if canWrite('purchases', 'delete');
     }
 
     // التقارير اليومية
     match /reports/{documentId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read: if canRead('reports');
+      allow create: if canWrite('reports', 'add');
+      allow update: if canWrite('reports', 'edit');
+      allow delete: if canWrite('reports', 'delete');
     }
 
     // مهام المهندسين
     match /tasks/{documentId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read: if canRead('tasks');
+      allow create: if canWrite('tasks', 'add');
+      allow update: if canWrite('tasks', 'edit');
+      allow delete: if canWrite('tasks', 'delete');
     }
 
     // مواد المخازن والمطبخ (إضافة/سحب)
     match /materials/{documentId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read: if !enforced() || isAdmin() || hasPerm('storage', 'view') || hasPerm('kitchen', 'view');
+      allow create: if canWrite(materialSection(request.resource.data.get('location', '')), 'add');
+      allow update: if canWrite(materialSection(resource.data.get('location', '')), 'edit');
+      allow delete: if canWrite(materialSection(resource.data.get('location', '')), 'delete');
     }
 
     // سجل الإشعارات
@@ -71,14 +160,18 @@ service cloud.firestore {
 
     // الأجهزة الطبية (الأعطال)
     match /medical_device_faults/{documentId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read: if canRead('medical');
+      allow create: if canWrite('medical', 'add');
+      allow update: if canWrite('medical', 'edit');
+      allow delete: if canWrite('medical', 'delete');
     }
 
     // سجلات صيانة الأجهزة الطبية (سحب ملف Excel)
     match /medical_device_maintenance/{documentId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read: if canRead('medical');
+      allow create: if canWrite('medical', 'add');
+      allow update: if canWrite('medical', 'edit');
+      allow delete: if canWrite('medical', 'delete');
     }
 
     // عداد التذاكر (Ticket ID Counter)
@@ -89,38 +182,48 @@ service cloud.firestore {
 
     // كميات خزانات الكاز (Fuel Tanks) — الكتابة للمحرّر الوحيد فقط
     match /fuelTanks/{documentId} {
-      allow read: if true;
-      allow write: if isFuelEditor();
+      allow read: if canRead('fuel');
+      allow create: if fuelWrite('add');
+      allow update: if fuelWrite('edit');
+      allow delete: if fuelWrite('delete');
     }
 
     // سجل قراءات خزانات الكاز (إضافة وإنشاء؛ الحذف مسموح للمحرّر الوحيد لإزالة قراءة خاطئة)
     match /fuelTankReadings/{documentId} {
-      allow read: if true;
-      allow create: if isFuelEditor();
+      allow read: if canRead('fuel');
+      allow create: if fuelWrite('add');
       allow update: if false;
-      allow delete: if isFuelEditor();
+      allow delete: if fuelWrite('delete');
     }
 
     // جدول توريد الكاز (الحمولات الواصلة) — الكتابة للمحرّر الوحيد فقط
     match /fuelDeliveries/{documentId} {
-      allow read: if true;
-      allow write: if isFuelEditor();
+      allow read: if canRead('fuel');
+      allow create: if fuelWrite('add');
+      allow update: if fuelWrite('edit');
+      allow delete: if fuelWrite('delete');
     }
 
     // معالجة المياه (فلاتر / ملح / مواد كيميائية / إضافات): الحركات والنوعيات
     match /water_entries/{documentId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read: if canRead('water');
+      allow create: if canWrite('water', 'add');
+      allow update: if canWrite('water', 'edit');
+      allow delete: if canWrite('water', 'delete');
     }
     match /water_options/{documentId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read: if canRead('water');
+      allow create: if canWrite('water', 'add');
+      allow update: if canWrite('water', 'edit');
+      allow delete: if canWrite('water', 'delete');
     }
 
     // مواقع الأجهزة الطبية (Location) — تُنشأ تلقائياً عند أول حفظ
     match /medical_locations/{documentId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read: if canRead('medical');
+      allow create: if canWrite('medical', 'add');
+      allow update: if canWrite('medical', 'edit');
+      allow delete: if canWrite('medical', 'delete');
     }
 
     // ==========================================================
@@ -131,52 +234,62 @@ service cloud.firestore {
 
     // سجل المعدات والأصول الميكانيكية
     match /mechanical_equipment/{documentId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read: if canRead('mechanics');
+      allow create: if canWrite('mechanics', 'add');
+      allow update: if canWrite('mechanics', 'edit');
+      allow delete: if canWrite('mechanics', 'delete');
     }
 
     // أوامر العمل والأعطال
     match /mechanical_work_orders/{documentId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read: if canRead('mechanics');
+      allow create: if canWrite('mechanics', 'add');
+      allow update: if canWrite('mechanics', 'edit');
+      allow delete: if canWrite('mechanics', 'delete');
     }
 
     // سجل تغيّر حالات أوامر العمل (إضافة فقط لضمان سلامة الأثر)
     match /mechanical_work_order_history/{documentId} {
-      allow read: if true;
-      allow create: if isSignedIn();
+      allow read: if canRead('mechanics');
+      allow create: if canWrite('mechanics', 'add') || canWrite('mechanics', 'edit');
       allow update, delete: if false;
     }
 
     // خطط الصيانة الوقائية
     match /mechanical_pm_plans/{documentId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read: if canRead('mechanics');
+      allow create: if canWrite('mechanics', 'add');
+      allow update: if canWrite('mechanics', 'edit');
+      allow delete: if canWrite('mechanics', 'delete');
     }
 
     // سجل تنفيذ عمليات الصيانة الوقائية (إضافة فقط)
     match /mechanical_pm_logs/{documentId} {
-      allow read: if true;
-      allow create: if isSignedIn();
+      allow read: if canRead('mechanics');
+      allow create: if canWrite('mechanics', 'add') || canWrite('mechanics', 'edit');
       allow update, delete: if false;
     }
 
     // قطع الغيار المطلوبة والمستخدمة
     match /mechanical_spares/{documentId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read: if canRead('mechanics');
+      allow create: if canWrite('mechanics', 'add');
+      allow update: if canWrite('mechanics', 'edit');
+      allow delete: if canWrite('mechanics', 'delete');
     }
 
     // عدّاد أرقام أوامر العمل
     match /mechanical_counters/{documentId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read: if canRead('mechanics');
+      allow write: if canWrite('mechanics', 'add') || canWrite('mechanics', 'edit');
     }
 
     // سجل أنواع المعدات والكميات المعتمدة (بما فيها مكافحة الحريق)
     match /mechanical_equipment_types/{documentId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read: if canRead('mechanics');
+      allow create: if canWrite('mechanics', 'add');
+      allow update: if canWrite('mechanics', 'edit');
+      allow delete: if canWrite('mechanics', 'delete');
     }
 
     // ==========================================================
@@ -205,8 +318,10 @@ service cloud.firestore {
 
     // ابنية المستشفى (الطوابق والبنايات: حالة وملاحظات)
     match /hospital_buildings/{documentId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read: if canRead('buildings');
+      allow create: if canWrite('buildings', 'add');
+      allow update: if canWrite('buildings', 'edit');
+      allow delete: if canWrite('buildings', 'delete');
     }
 
   }

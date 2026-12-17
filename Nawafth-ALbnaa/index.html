@@ -1,0 +1,6294 @@
+<!DOCTYPE html>
+
+<html lang="ar" dir="rtl">
+
+<head>
+
+  <meta charset="UTF-8">
+<script src="viewmode.js"></script>
+
+<meta
+name="viewport"
+content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+
+>
+
+  <meta name="theme-color" content="#16835b">
+
+  <meta name="apple-mobile-web-app-capable" content="yes">
+
+<meta
+name="apple-mobile-web-app-status-bar-style"
+content="default"
+
+>
+
+  <title>شركة نوافذ البناء</title>
+
+  <link
+    rel="icon"
+    type="image/png"
+    href="icon.png"
+  >
+
+  <link
+    rel="stylesheet"
+    href="style.css"
+  >
+
+  <link
+    rel="stylesheet"
+    href="water.css"
+  >
+
+  <link
+    rel="stylesheet"
+    href="ems.css"
+  >
+
+  <link
+    rel="stylesheet"
+    href="medwaste.css"
+  >
+
+  <link
+    rel="stylesheet"
+    href="viewmode.css"
+  >
+
+  <!-- تنسيقات قسم المهام -->
+
+  <style>
+
+    .engineers-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .engineer-card {
+      border: 0;
+      background: #fff;
+      border-radius: 18px;
+      padding: 18px 12px;
+      min-height: 110px;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(0,0,0,.08);
+      text-align: center;
+      transition: .2s;
+      font-family: inherit;
+    }
+
+    .engineer-card:active {
+      transform: scale(.97);
+    }
+
+    .engineer-icon {
+      font-size: 30px;
+      margin-bottom: 8px;
+    }
+
+    .engineer-name {
+      font-size: 17px;
+      font-weight: 700;
+      color: #222;
+    }
+
+    .tasks-action {
+      margin: 18px 0;
+    }
+
+    .add-task-button {
+      width: 100%;
+      border: 0;
+      border-radius: 16px;
+      padding: 15px;
+      background: #16835b;
+      color: white;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .task-form {
+      background: #fff;
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 16px rgba(0,0,0,.08);
+    }
+
+    .task-form-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+
+    .task-form-header h3 {
+      margin: 0 0 5px;
+    }
+
+    .task-form-header p {
+      margin: 0;
+      color: #777;
+      font-size: 13px;
+    }
+
+    .close-task-form {
+      border: 0;
+      background: #eee;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      font-size: 25px;
+      cursor: pointer;
+    }
+
+    .task-form-buttons {
+      display: flex;
+      gap: 10px;
+      margin-top: 15px;
+    }
+
+    .save-task-button,
+    .cancel-task-button {
+      flex: 1;
+      border: 0;
+      border-radius: 13px;
+      padding: 13px;
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .save-task-button {
+      background: #16835b;
+      color: white;
+    }
+
+    .cancel-task-button {
+      background: #eee;
+      color: #333;
+    }
+
+    .tasks-section {
+      margin-top: 20px;
+    }
+
+    .tasks-section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .tasks-section-header h3 {
+      margin: 0 0 5px;
+    }
+
+    .tasks-section-header p {
+      margin: 0;
+      color: #777;
+      font-size: 13px;
+    }
+
+    .task-count {
+      min-width: 32px;
+      height: 32px;
+      padding: 0 8px;
+      border-radius: 50%;
+      background: #16835b;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+    }
+
+    .completed-task-count {
+      background: #777;
+    }
+
+    .task-card {
+      background: #fff;
+      border-radius: 17px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 14px rgba(0,0,0,.07);
+    }
+
+    .task-card-main {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .task-card-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: #e9f7f1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 21px;
+      flex-shrink: 0;
+    }
+
+    .task-card-info {
+      flex: 1;
+    }
+
+    .task-card-info h4 {
+      margin: 0 0 8px;
+      font-size: 17px;
+      line-height: 1.5;
+    }
+
+    .task-date {
+      color: #777;
+      font-size: 12px;
+    }
+
+    .complete-task-button {
+      width: 100%;
+      margin-top: 14px;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px;
+      background: #16835b;
+      color: white;
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .return-task-button {
+      width: 100%;
+      margin-top: 14px;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px;
+      background: #eee;
+      color: #333;
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .completed-task {
+      opacity: .9;
+    }
+
+    .completed-task .task-card-icon {
+      background: #e8e8e8;
+    }
+
+    .empty-tasks {
+      background: #fff;
+      border-radius: 17px;
+      padding: 25px 15px;
+      text-align: center;
+      color: #777;
+      margin-bottom: 12px;
+    }
+
+    .empty-tasks-icon {
+      font-size: 34px;
+      margin-bottom: 8px;
+    }
+
+    .empty-tasks strong,
+    .empty-tasks p {
+      display: block;
+      margin: 5px 0;
+    }
+
+    .selected-engineer {
+      background: #16835b;
+      color: white;
+      border-radius: 17px;
+      padding: 16px;
+      margin-top: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .selected-engineer strong {
+      font-size: 19px;
+    }
+
+    .back-engineers-button {
+      border: 0;
+      background: rgba(255,255,255,.2);
+      color: white;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    @media (max-width: 380px) {
+      .engineers-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* ==========================================================
+       MEDICAL DEVICES SECTION (English / LTR dashboard)
+       كل التنسيقات محصورة داخل #medicalDevicesPage حتى لا تتأثر
+       بقية الأقسام في التطبيق.
+       ========================================================== */
+
+    #medicalDevicesPage {
+      direction: ltr;
+      text-align: left;
+      padding-bottom: 30px;
+      color: #23302b;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Tahoma, Arial, sans-serif;
+    }
+
+    #medicalDevicesPage .medical-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 16px 4px;
+    }
+
+    #medicalDevicesPage .medical-back-btn {
+      border: 1px solid #d6e2dc;
+      background: #ffffff;
+      color: #14724e;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 9px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    #medicalDevicesPage .medical-live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      color: #14724e;
+      background: #e8f5ef;
+      border: 1px solid #cfe9de;
+      padding: 7px 12px;
+      border-radius: 999px;
+    }
+
+    #medicalDevicesPage .medical-live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #17a06a;
+    }
+
+    /* PAGE HEADER */
+
+    #medicalDevicesPage .medical-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin: 12px 16px 20px;
+      padding: 18px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #15704b, #0f5537);
+      color: #ffffff;
+      box-shadow: 0 10px 24px rgba(16, 79, 52, .22);
+    }
+
+    #medicalDevicesPage .medical-header-icon {
+      width: 52px;
+      height: 52px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      background: rgba(255, 255, 255, .16);
+      border: 1px solid rgba(255, 255, 255, .35);
+      border-radius: 16px;
+    }
+
+    #medicalDevicesPage .medical-header-text h2 {
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -.2px;
+    }
+
+    #medicalDevicesPage .medical-header-text p {
+      font-size: 12px;
+      opacity: .85;
+      margin-top: 4px;
+    }
+
+    /* SECTIONS */
+
+    #medicalDevicesPage .medical-block {
+      margin: 0 16px 22px;
+    }
+
+    #medicalDevicesPage .medical-block-head {
+      margin-bottom: 12px;
+    }
+
+    #medicalDevicesPage .medical-block-head.is-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    #medicalDevicesPage .medical-block-head h3 {
+      font-size: 15px;
+      font-weight: 800;
+      color: #1c2b25;
+      letter-spacing: -.1px;
+    }
+
+    #medicalDevicesPage .medical-block-head p {
+      font-size: 12px;
+      color: #7b8a83;
+      margin-top: 3px;
+    }
+
+    /* RECENT / COMPLETED REQUESTS — collapsible block */
+
+    #medicalDevicesPage .medical-block-head-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #medicalDevicesPage #completedRequestsToggle {
+      cursor: pointer;
+    }
+
+    #medicalDevicesPage .medical-block-chevron {
+      font-size: 13px;
+      color: #7b8a83;
+      display: inline-block;
+      transition: transform .2s ease;
+    }
+
+    #medicalDevicesPage #completedRequestsSection.is-open .medical-block-chevron {
+      transform: rotate(90deg);
+    }
+
+    #medicalDevicesPage #completedFaults.is-collapsed {
+      display: none;
+    }
+
+    /* SUMMARY CARDS */
+
+    #medicalDevicesPage .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+    }
+
+    #medicalDevicesPage .summary-card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: #ffffff;
+      border: 1px solid #e6ece9;
+      border-top: 3px solid #cfd8d4;
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 4px 14px rgba(24, 46, 37, .05);
+      position: relative;
+      cursor: pointer;
+      transition: transform .15s ease, box-shadow .15s ease, outline-color .15s ease;
+      outline: 2px solid transparent;
+      outline-offset: 2px;
+    }
+
+    #medicalDevicesPage .summary-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(24, 46, 37, .10);
+    }
+
+    #medicalDevicesPage .summary-card:focus-visible,
+    #medicalDevicesPage .summary-card.is-active {
+      outline-color: #1f6feb;
+    }
+
+    #medicalDevicesPage .summary-card.is-active {
+      box-shadow: 0 8px 20px rgba(31, 111, 235, .16);
+    }
+
+    #medicalDevicesPage .summary-card.is-active::after {
+      content: "✓";
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #1f6feb;
+    }
+
+    #medicalDevicesPage .summary-card-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #medicalDevicesPage .summary-icon {
+      font-size: 16px;
+    }
+
+    #medicalDevicesPage .summary-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: #7b8a83;
+    }
+
+    #medicalDevicesPage .summary-value {
+      font-size: 26px;
+      font-weight: 800;
+      line-height: 1;
+      color: #22302a;
+    }
+
+    #medicalDevicesPage .summary-card.is-total { border-top-color: #14724e; }
+    #medicalDevicesPage .summary-card.is-new { border-top-color: #2554a6; }
+    #medicalDevicesPage .summary-card.is-new .summary-value { color: #2554a6; }
+    #medicalDevicesPage .summary-card.is-progress { border-top-color: #b56a05; }
+    #medicalDevicesPage .summary-card.is-progress .summary-value { color: #b56a05; }
+    #medicalDevicesPage .summary-card.is-parts { border-top-color: #7a2fb0; }
+    #medicalDevicesPage .summary-card.is-parts .summary-value { color: #7a2fb0; }
+    #medicalDevicesPage .summary-card.is-complete { border-top-color: #0f7a4e; }
+    #medicalDevicesPage .summary-card.is-complete .summary-value { color: #0f7a4e; }
+
+    /* شريط فلتر الحالة (Status filter bar) — يعمل بنفس آلية Priority Overview */
+    .fault-status-filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: #eef4fb;
+      border: 1px solid #d3e2f7;
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 14px;
+      color: #22302a;
+    }
+
+    .fault-status-filter-bar .fault-status-filter-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .fault-status-filter-bar .fault-status-filter-tag strong {
+      font-weight: 800;
+      color: #1f6feb;
+    }
+
+    .fault-status-filter-bar .fault-status-filter-count {
+      background: #ffffff;
+      border: 1px solid #d3e2f7;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-weight: 700;
+      font-size: 12px;
+      color: #1f6feb;
+    }
+
+    .fault-status-filter-bar .fault-status-filter-clear {
+      border: 1px solid #d3e2f7;
+      background: #ffffff;
+      color: #1f6feb;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background .15s ease;
+    }
+
+    .fault-status-filter-bar .fault-status-filter-clear:hover {
+      background: #e3edfd;
+    }
+
+    /* PRIORITY OVERVIEW */
+
+    #medicalDevicesPage .priority-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+
+    #medicalDevicesPage .priority-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #ffffff;
+      border: 1px solid #e6ece9;
+      border-left: 4px solid #cfd8d4;
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 4px 14px rgba(24, 46, 37, .05);
+      /* بطاقة قابلة للضغط: فلتر الأولوية */
+      position: relative;
+      cursor: pointer;
+      transition: transform .15s ease, box-shadow .15s ease, outline-color .15s ease;
+      outline: 2px solid transparent;
+      outline-offset: 2px;
+    }
+
+    #medicalDevicesPage .priority-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(24, 46, 37, .10);
+    }
+
+    #medicalDevicesPage .priority-card:focus-visible,
+    #medicalDevicesPage .priority-card.is-active {
+      outline-color: #1f6feb;
+    }
+
+    #medicalDevicesPage .priority-card.is-active {
+      box-shadow: 0 8px 20px rgba(31, 111, 235, .16);
+    }
+
+    #medicalDevicesPage .priority-card.is-active::after {
+      content: "✓";
+      position: absolute;
+      top: 6px;
+      right: 10px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #1f6feb;
+    }
+
+    #medicalDevicesPage .priority-icon {
+      font-size: 20px;
+    }
+
+    #medicalDevicesPage .priority-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    #medicalDevicesPage .priority-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #5f6f68;
+    }
+
+    #medicalDevicesPage .priority-value {
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1;
+      color: #22302a;
+    }
+
+    #medicalDevicesPage .priority-card.is-critical { border-left-color: #c03a2c; }
+    #medicalDevicesPage .priority-card.is-critical .priority-value { color: #c03a2c; }
+    #medicalDevicesPage .priority-card.is-high { border-left-color: #e67e22; }
+    #medicalDevicesPage .priority-card.is-high .priority-value { color: #e67e22; }
+    #medicalDevicesPage .priority-card.is-medium { border-left-color: #b56a05; }
+    #medicalDevicesPage .priority-card.is-medium .priority-value { color: #b56a05; }
+    #medicalDevicesPage .priority-card.is-low { border-left-color: #0f7a4e; }
+    #medicalDevicesPage .priority-card.is-low .priority-value { color: #0f7a4e; }
+
+    /* شريط فلتر الأولوية فوق قائمة الأعطال */
+    .fault-priority-filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: #eef4fb;
+      border: 1px solid #d3e2f7;
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 14px;
+      color: #22302a;
+    }
+
+    .fault-priority-filter-bar .fault-priority-filter-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .fault-priority-filter-bar .fault-priority-filter-tag strong {
+      font-weight: 800;
+      color: #1f6feb;
+    }
+
+    .fault-priority-filter-bar .fault-priority-filter-count {
+      background: #ffffff;
+      border: 1px solid #d3e2f7;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-weight: 700;
+      font-size: 12px;
+      color: #1f6feb;
+    }
+
+    .fault-priority-filter-bar .fault-priority-filter-clear {
+      border: 1px solid #d3e2f7;
+      background: #ffffff;
+      color: #1f6feb;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background .15s ease;
+    }
+
+    .fault-priority-filter-bar .fault-priority-filter-clear:hover {
+      background: #e3edfd;
+    }
+
+    /* قواعد نموذج المهام محفوظة كما كانت لعدم تغيير الأقسام الأخرى */
+
+    .task-form input, .task-form textarea {
+      width: 100%;
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      padding: 12px;
+      font-family: inherit;
+      font-size: 14px;
+      background: #fff;
+      margin-bottom: 5px;
+    }
+
+    .task-form input[readonly] {
+      background: #f9f9f9;
+      color: #888;
+    }
+
+    /* ADD FAULT */
+
+    #medicalDevicesPage .medical-actions {
+      margin: 0 16px 22px;
+    }
+
+    #medicalDevicesPage .add-fault-btn {
+      width: 100%;
+      border: 0;
+      border-radius: 16px;
+      padding: 16px;
+      background: #14724e;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: .02em;
+      cursor: pointer;
+      box-shadow: 0 8px 18px rgba(20, 114, 78, .24);
+    }
+
+    #medicalDevicesPage .add-fault-btn:active {
+      transform: scale(.99);
+    }
+
+    /* FAULT FORM */
+
+    #medicalDevicesPage .fault-form {
+      background: #ffffff;
+      border: 1px solid #e6ece9;
+      border-radius: 18px;
+      padding: 18px;
+      margin: 0 16px 22px;
+      box-shadow: 0 8px 22px rgba(24, 46, 37, .07);
+    }
+
+    #medicalDevicesPage .fault-form-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #eef3f0;
+    }
+
+    #medicalDevicesPage .fault-form-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    #medicalDevicesPage .fault-form-icon {
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      border-radius: 14px;
+      background: #e8f5ef;
+      border: 1px solid #cfe9de;
+    }
+
+    #medicalDevicesPage .fault-form-head h3 {
+      font-size: 17px;
+      font-weight: 800;
+      color: #1c2b25;
+    }
+
+    #medicalDevicesPage .fault-form-head p {
+      font-size: 12px;
+      color: #7b8a83;
+      margin-top: 3px;
+    }
+
+    #medicalDevicesPage .fault-form-close {
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      border: 1px solid #e2e9e5;
+      border-radius: 10px;
+      background: #f6f9f7;
+      color: #5f6f68;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    #medicalDevicesPage .fault-required-note {
+      font-size: 11px;
+      font-weight: 700;
+      color: #83918a;
+      margin-top: 12px;
+    }
+
+    #medicalDevicesPage .required-mark {
+      color: #c03a2c;
+      font-weight: 800;
+    }
+
+    /* FORM SECTIONS */
+
+    #medicalDevicesPage .form-section {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid #f1f5f3;
+    }
+
+    #medicalDevicesPage .form-section-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: #14724e;
+      margin-bottom: 12px;
+    }
+
+    #medicalDevicesPage .form-section-icon {
+      font-size: 15px;
+    }
+
+    #medicalDevicesPage .fault-form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    #medicalDevicesPage .fault-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    #medicalDevicesPage .fault-field.is-wide {
+      grid-column: 1 / -1;
+    }
+
+    #medicalDevicesPage .fault-field label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #4c5c55;
+    }
+
+    #medicalDevicesPage .medical-input {
+      width: 100%;
+      font-family: inherit;
+      font-size: 14px;
+      color: #23302b;
+      background: #ffffff;
+      border: 1px solid #dde5e1;
+      border-radius: 12px;
+      padding: 11px 12px;
+    }
+
+    #medicalDevicesPage .medical-input:focus {
+      outline: none;
+      border-color: #14724e;
+      box-shadow: 0 0 0 3px rgba(20, 114, 78, .12);
+    }
+
+    #medicalDevicesPage .medical-input[readonly] {
+      background: #f7faf8;
+      color: #7b8a83;
+    }
+
+    #medicalDevicesPage .medical-input.is-invalid {
+      border-color: #c03a2c;
+      background: #fef7f6;
+    }
+
+    #medicalDevicesPage .medical-input.is-invalid:focus {
+      border-color: #c03a2c;
+      box-shadow: 0 0 0 3px rgba(192, 58, 44, .14);
+    }
+
+    #medicalDevicesPage textarea.medical-input {
+      min-height: 120px;
+      line-height: 1.6;
+      resize: vertical;
+    }
+
+    #medicalDevicesPage .field-error {
+      display: none;
+      font-size: 11px;
+      font-weight: 700;
+      color: #c03a2c;
+    }
+
+    #medicalDevicesPage .field-error:not(:empty) {
+      display: block;
+    }
+
+    #medicalDevicesPage .fault-device-hint {
+      display: none;
+      font-size: 11px;
+      font-weight: 600;
+      color: #5f6f68;
+    }
+
+    #medicalDevicesPage .fault-device-hint:not(:empty) {
+      display: block;
+      margin-top: 4px;
+    }
+
+    #medicalDevicesPage .fault-device-hint a {
+      color: #14724e;
+      font-weight: 800;
+      text-decoration: underline;
+    }
+
+    #medicalDevicesPage .medical-input:disabled {
+      background: #f3f7f5;
+      color: #7a8a83;
+      cursor: wait;
+    }
+
+    #medicalDevicesPage .fault-location-new-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    #medicalDevicesPage .fault-location-new-row .medical-input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    #medicalDevicesPage .fault-location-proceed-btn {
+      border: 1px solid #14724e;
+      border-radius: 12px;
+      padding: 11px 16px;
+      background: #ffffff;
+      color: #14724e;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    #medicalDevicesPage .fault-location-proceed-btn:hover {
+      background: #14724e;
+      color: #ffffff;
+    }
+
+    #medicalDevicesPage .fault-location-question {
+      margin-top: 10px;
+      padding: 12px;
+      background: #f7faf8;
+      border: 1px solid #e2ebe7;
+      border-radius: 12px;
+    }
+
+    #medicalDevicesPage .fault-location-question-text {
+      margin: 0 0 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #4c5c55;
+    }
+
+    #medicalDevicesPage .fault-location-question-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    #medicalDevicesPage .fault-location-btn {
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      line-height: 1.4;
+    }
+
+    #medicalDevicesPage .fault-location-btn.is-save {
+      border: 0;
+      background: #14724e;
+      color: #ffffff;
+      box-shadow: 0 4px 10px rgba(20, 114, 78, .18);
+    }
+
+    #medicalDevicesPage .fault-location-btn.is-save:hover {
+      background: #0f5c3e;
+    }
+
+    #medicalDevicesPage .fault-location-btn.is-once {
+      border: 1px solid #dde5e1;
+      background: #ffffff;
+      color: #4c5c55;
+    }
+
+    #medicalDevicesPage .fault-location-btn.is-once:hover {
+      border-color: #14724e;
+      color: #14724e;
+    }
+
+    #medicalDevicesPage .fault-location-btn:disabled {
+      opacity: .6;
+      cursor: wait;
+    }
+
+    #medicalDevicesPage .fault-form-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid #eef3f0;
+    }
+
+    #medicalDevicesPage .save-fault-btn {
+      flex: 1;
+      border: 0;
+      border-radius: 12px;
+      padding: 14px;
+      background: #14724e;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(20, 114, 78, .2);
+    }
+
+    #medicalDevicesPage .save-fault-btn:disabled {
+      background: #9fb8ac;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    #medicalDevicesPage .cancel-fault-btn {
+      border: 1px solid #dde5e1;
+      border-radius: 12px;
+      padding: 14px 20px;
+      background: #ffffff;
+      color: #5f6f68;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+  /* REQUESTS LIST */
+
+    #medicalDevicesPage .medical-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #eef4f1;
+      color: #14724e;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    #medicalDevicesPage .medical-count.is-complete {
+      background: #e8f5ef;
+      color: #0f7a4e;
+    }
+
+    #medicalDevicesPage .requests-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    #medicalDevicesPage .requests-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      text-align: center;
+      background: #ffffff;
+      border: 1px dashed #d8e2dd;
+      border-radius: 16px;
+      padding: 26px 18px;
+    }
+
+    #medicalDevicesPage .requests-empty-icon {
+      font-size: 26px;
+      margin-bottom: 2px;
+    }
+
+    #medicalDevicesPage .requests-empty strong {
+      font-size: 14px;
+      font-weight: 800;
+      color: #3c4b45;
+    }
+
+    #medicalDevicesPage .requests-empty p {
+      font-size: 12px;
+      color: #83918a;
+    }
+
+    #medicalDevicesPage .request-card {
+      position: relative;
+      background: #ffffff;
+      border: 1px solid #e6ece9;
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 4px 14px rgba(24, 46, 37, .05);
+      transition: box-shadow .3s ease, border-color .3s ease;
+    }
+
+    /* تمييز مؤقت للبطاقة عند فتحها مباشرة من إشعار Push */
+    #medicalDevicesPage .request-card.is-highlighted-fault {
+      border-color: #2f9e6b;
+      box-shadow: 0 0 0 3px rgba(47, 158, 107, .25), 0 4px 14px rgba(24, 46, 37, .05);
+    }
+
+    #medicalDevicesPage .request-delete-icon-btn {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      width: 26px;
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #f3c9c2;
+      border-radius: 8px;
+      background: #fdeeec;
+      color: #c0392b;
+      font-size: 12px;
+      line-height: 1;
+      padding: 0;
+      cursor: pointer;
+      z-index: 1;
+    }
+
+    #medicalDevicesPage .request-delete-icon-btn:active {
+      transform: scale(.92);
+    }
+
+    #medicalDevicesPage .request-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      /* مساحة تفسح المجال لأيقونة حذف العطل الصغيرة بالزاوية (top-left) */
+      padding-left: 34px;
+    }
+
+    #medicalDevicesPage .request-id {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: .04em;
+      color: #14724e;
+      background: #eef4f1;
+      padding: 5px 10px;
+      border-radius: 8px;
+    }
+
+    #medicalDevicesPage .request-badges {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    #medicalDevicesPage .request-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .03em;
+      text-transform: uppercase;
+      border: 1px solid transparent;
+    }
+
+    #medicalDevicesPage .request-badge.is-status-NEW { background: #e8effc; color: #2554a6; border-color: #d3e0f8; }
+    #medicalDevicesPage .request-badge.is-status-IN-PROGRESS { background: #fdf1de; color: #b56a05; border-color: #f7e3c4; }
+    #medicalDevicesPage .request-badge.is-status-AWAITING-PARTS { background: #f3e9fb; color: #7a2fb0; border-color: #e7d7f6; }
+    #medicalDevicesPage .request-badge.is-status-COMPLETE { background: #e6f4ed; color: #0f7a4e; border-color: #d2eade; }
+
+    #medicalDevicesPage .request-badge.is-priority-CRITICAL { background: #fdeaea; color: #c03a2c; border-color: #f8d7d3; }
+    #medicalDevicesPage .request-badge.is-priority-HIGH { background: #fdf2e4; color: #e67e22; border-color: #f8e3c9; }
+    #medicalDevicesPage .request-badge.is-priority-MEDIUM { background: #fdf1de; color: #b56a05; border-color: #f7e3c4; }
+    #medicalDevicesPage .request-badge.is-priority-LOW { background: #e6f4ed; color: #0f7a4e; border-color: #d2eade; }
+
+    #medicalDevicesPage .request-device {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    #medicalDevicesPage .request-device-name {
+      font-size: 15px;
+      font-weight: 800;
+      color: #1c2b25;
+    }
+
+    #medicalDevicesPage .request-serial {
+      font-size: 11px;
+      font-weight: 700;
+      color: #7b8a83;
+      background: #f5f8f6;
+      border-radius: 6px;
+      padding: 3px 8px;
+    }
+
+    #medicalDevicesPage .request-meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px 14px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #eef2f0;
+    }
+
+    #medicalDevicesPage .request-meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    #medicalDevicesPage .request-meta-label {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: #93a19b;
+    }
+
+    #medicalDevicesPage .request-meta-value {
+      font-size: 13px;
+      font-weight: 600;
+      color: #33413b;
+      word-break: break-word;
+    }
+
+    #medicalDevicesPage .request-desc {
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: #f7faf8;
+      border-left: 3px solid #14724e;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #3c4b45;
+    }
+
+    #medicalDevicesPage .request-complete-btn {
+      width: 100%;
+      margin-top: 14px;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px;
+      background: #14724e;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    #medicalDevicesPage .request-complete-btn:active {
+      transform: scale(.99);
+    }
+
+    /* نفس تنسيق أزرار الجرد (inventory-btn/hint) لكن مُطبّق هنا أيضًا،
+       لأن زر "سحب ملف Excel" موجود فعليًا داخل #medicalDevicesPage
+       وليس داخل #deviceInventoryPage، وكانت القاعدة الأصلية لا تطاله. */
+    #medicalDevicesPage .inventory-btn {
+      border: 1px solid #dde5e1;
+      border-radius: 12px;
+      padding: 11px 16px;
+      background: #ffffff;
+      color: #5f6f68;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    #medicalDevicesPage .inventory-btn:hover {
+      border-color: #14724e;
+      color: #14724e;
+    }
+
+    #medicalDevicesPage .inventory-hint {
+      font-size: 12px;
+      font-weight: 700;
+      color: #83918a;
+    }
+
+    /* ==========================================================
+       MEDICAL DEVICE INVENTORY (Excel inventory, English / LTR)
+       كل التنسيقات محصورة داخل #deviceInventoryPage
+       ========================================================== */
+
+    /* زر فتح الجرد داخل قسم الأجهزة الطبية (بدون تغيير زر Add Fault) */
+
+    #medicalDevicesPage .medical-actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+    }
+
+    #medicalDevicesPage .device-inventory-btn {
+      width: 100%;
+      border: 2px solid #14724e;
+      border-radius: 16px;
+      padding: 14px 16px;
+      background: #ffffff;
+      color: #14724e;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: .02em;
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(20, 114, 78, .10);
+    }
+
+    #medicalDevicesPage .device-inventory-btn:active {
+      transform: scale(.99);
+    }
+
+    #deviceInventoryPage {
+      direction: ltr;
+      text-align: left;
+      padding-bottom: 30px;
+      color: #23302b;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Tahoma, Arial, sans-serif;
+    }
+
+    #deviceInventoryPage .medical-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 14px 16px 4px;
+    }
+
+    #deviceInventoryPage .medical-back-btn {
+      border: 1px solid #d6e2dc;
+      background: #ffffff;
+      color: #14724e;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 9px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    #deviceInventoryPage .inventory-source-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      color: #14724e;
+      background: #e8f5ef;
+      border: 1px solid #cfe9de;
+      padding: 7px 12px;
+      border-radius: 999px;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+
+    #deviceInventoryPage .medical-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin: 12px 16px 18px;
+      padding: 18px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #15704b, #0f5537);
+      color: #ffffff;
+      box-shadow: 0 10px 24px rgba(16, 79, 52, .22);
+    }
+
+    #deviceInventoryPage .medical-header-icon {
+      width: 52px;
+      height: 52px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      background: rgba(255, 255, 255, .16);
+      border: 1px solid rgba(255, 255, 255, .35);
+      border-radius: 16px;
+    }
+
+    #deviceInventoryPage .medical-header-text h2 {
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -.2px;
+    }
+
+    #deviceInventoryPage .medical-header-text p {
+      font-size: 12px;
+      opacity: .85;
+      margin-top: 4px;
+    }
+
+    /* SUMMARY CARDS */
+
+    #deviceInventoryPage .inventory-summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin: 0 16px 16px;
+    }
+
+    #deviceInventoryPage .inventory-summary-card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: #ffffff;
+      border: 1px solid #e6ece9;
+      border-top: 3px solid #cfd8d4;
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 4px 14px rgba(24, 46, 37, .05);
+    }
+
+    #deviceInventoryPage .inventory-summary-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: #7b8a83;
+    }
+
+    #deviceInventoryPage .inventory-summary-value {
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1;
+      color: #22302a;
+    }
+
+    #deviceInventoryPage .inventory-summary-card.is-total { border-top-color: #14724e; }
+    #deviceInventoryPage .inventory-summary-card.is-total .inventory-summary-value { color: #14724e; }
+    #deviceInventoryPage .inventory-summary-card.is-brands { border-top-color: #2554a6; }
+    #deviceInventoryPage .inventory-summary-card.is-brands .inventory-summary-value { color: #2554a6; }
+    #deviceInventoryPage .inventory-summary-card.is-countries { border-top-color: #b56a05; }
+    #deviceInventoryPage .inventory-summary-card.is-countries .inventory-summary-value { color: #b56a05; }
+
+    /* TOOLBAR / SEARCH */
+
+    #deviceInventoryPage .inventory-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 0 16px 12px;
+      padding: 12px;
+      background: #ffffff;
+      border: 1px solid #e6ece9;
+      border-radius: 16px;
+      box-shadow: 0 4px 14px rgba(24, 46, 37, .05);
+    }
+
+    #deviceInventoryPage .inventory-search {
+      position: relative;
+      flex: 1 1 260px;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+    }
+
+    #deviceInventoryPage .inventory-search-icon {
+      position: absolute;
+      left: 12px;
+      font-size: 14px;
+      opacity: .55;
+      pointer-events: none;
+    }
+
+    #deviceInventoryPage .inventory-search input {
+      width: 100%;
+      font-family: inherit;
+      font-size: 14px;
+      color: #23302b;
+      background: #ffffff;
+      border: 1px solid #dde5e1;
+      border-radius: 12px;
+      padding: 11px 12px 11px 36px;
+    }
+
+    #deviceInventoryPage .inventory-search input:focus {
+      outline: none;
+      border-color: #14724e;
+      box-shadow: 0 0 0 3px rgba(20, 114, 78, .12);
+    }
+
+    #deviceInventoryPage .inventory-btn {
+      border: 1px solid #dde5e1;
+      border-radius: 12px;
+      padding: 11px 16px;
+      background: #ffffff;
+      color: #5f6f68;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    #deviceInventoryPage .inventory-btn:hover {
+      border-color: #14724e;
+      color: #14724e;
+    }
+
+    #deviceInventoryPage .inventory-meta-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 0 16px 12px;
+    }
+
+    #deviceInventoryPage .inventory-count-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: #eef4f1;
+      color: #14724e;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    #deviceInventoryPage .inventory-count-pill.is-filtered {
+      background: #e8effc;
+      color: #2554a6;
+    }
+
+    #deviceInventoryPage .inventory-hint {
+      font-size: 12px;
+      font-weight: 700;
+      color: #83918a;
+    }
+
+    /* STATES (LOADING / ERROR / EMPTY) */
+
+    #deviceInventoryPage .inventory-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      text-align: center;
+      margin: 0 16px 20px;
+      background: #ffffff;
+      border: 1px dashed #d8e2dd;
+      border-radius: 16px;
+      padding: 26px 18px;
+    }
+
+    #deviceInventoryPage .inventory-state-icon {
+      font-size: 26px;
+    }
+
+    #deviceInventoryPage .inventory-state strong {
+      font-size: 14px;
+      font-weight: 800;
+      color: #3c4b45;
+    }
+
+    #deviceInventoryPage .inventory-state p {
+      font-size: 12px;
+      color: #83918a;
+      max-width: 680px;
+      overflow-wrap: anywhere;
+    }
+
+    #deviceInventoryPage .inventory-state.is-error {
+      border-style: solid;
+      border-color: #f1d3ce;
+      background: #fef7f6;
+    }
+
+    #deviceInventoryPage .inventory-retry-btn {
+      margin-top: 8px;
+      border: 0;
+      border-radius: 12px;
+      padding: 11px 18px;
+      background: #14724e;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    #deviceInventoryPage .inventory-spinner {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 3px solid #dbe7e1;
+      border-top-color: #14724e;
+      animation: inventorySpin .8s linear infinite;
+    }
+
+    @keyframes inventorySpin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* TABLE */
+
+    #deviceInventoryPage .inventory-table-wrap {
+      margin: 0 16px 22px;
+      background: #ffffff;
+      border: 1px solid #e6ece9;
+      border-radius: 16px;
+      box-shadow: 0 4px 14px rgba(24, 46, 37, .05);
+      overflow: hidden;
+    }
+
+    #deviceInventoryPage .inventory-table-scroll {
+      overflow-x: auto;
+      max-height: 70vh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    #deviceInventoryPage table.inventory-table {
+      width: 100%;
+      min-width: 700px;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    #deviceInventoryPage table.inventory-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: #f5f8f6;
+      color: #4c5c55;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid #e6ece9;
+      white-space: nowrap;
+    }
+
+    #deviceInventoryPage table.inventory-table tbody td {
+      padding: 11px 14px;
+      border-bottom: 1px solid #f1f5f3;
+      color: #33413b;
+      vertical-align: top;
+      word-break: break-word;
+    }
+
+    #deviceInventoryPage table.inventory-table tbody tr:nth-child(even) td {
+      background: #fbfdfc;
+    }
+
+    #deviceInventoryPage table.inventory-table tbody tr:hover td {
+      background: #f3f9f6;
+    }
+
+    #deviceInventoryPage .inventory-row-index {
+      font-weight: 800;
+      color: #14724e;
+      white-space: nowrap;
+    }
+
+    #deviceInventoryPage .inventory-device-name {
+      font-weight: 700;
+      color: #1c2b25;
+      min-width: 240px;
+    }
+
+    #deviceInventoryPage .inventory-cell-muted {
+      color: #93a19b;
+      font-weight: 700;
+    }
+
+    #deviceInventoryPage .inventory-qty {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #eef4f1;
+      color: #14724e;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    #deviceInventoryPage mark.inventory-hit {
+      background: #fdf1de;
+      color: inherit;
+      border-radius: 4px;
+      padding: 0 2px;
+    }
+
+    #deviceInventoryPage table.inventory-table thead th.inventory-th-index {
+      width: 64px;
+    }
+
+    #deviceInventoryPage table.inventory-table thead th.inventory-th-qty {
+      width: 96px;
+      text-align: center;
+    }
+
+    #deviceInventoryPage table.inventory-table td.inventory-qty-cell {
+      text-align: center;
+    }
+
+    #deviceInventoryPage .inventory-table-foot {
+      padding: 10px 14px;
+      border-top: 1px solid #e6ece9;
+      background: #fbfdfc;
+      color: #83918a;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    /* TABLET / MOBILE */
+
+    @media (max-width: 900px) {
+      #deviceInventoryPage .inventory-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      #deviceInventoryPage .medical-header {
+        padding: 16px;
+      }
+
+      #deviceInventoryPage .medical-header-text h2 {
+        font-size: 19px;
+      }
+
+      #deviceInventoryPage .inventory-summary {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      #deviceInventoryPage .inventory-toolbar {
+        padding: 10px;
+      }
+
+      #deviceInventoryPage .inventory-btn {
+        flex: 1 1 auto;
+      }
+    }
+
+    /* RESPONSIVE */
+
+    @media (max-width: 640px) {
+      #medicalDevicesPage .fault-form-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      #medicalDevicesPage .fault-field.is-wide {
+        grid-column: auto;
+      }
+
+      #medicalDevicesPage .medical-header {
+        padding: 16px;
+      }
+
+      #medicalDevicesPage .medical-header-text h2 {
+        font-size: 19px;
+      }
+    }
+
+    /* ============================================================
+       خزانات الكاز (Fuel Tanks) — لوحة التحكم
+       كل القواعد محصورة داخل #fuelTanksPage حتى لا تؤثر على بقية الأقسام
+       ============================================================ */
+
+    #fuelTanksPage { container-type: inline-size; --fuel-green: #14724e; --fuel-text: #1f2937; --fuel-muted: #6b7280; --fuel-border: #e5e7eb; }
+
+    /* "الأقسام الرئيسية" في الهيدر: ضغطة واحدة تعيد إلى القائمة الرئيسية */
+    .header-welcome #headerHomeLink { cursor: pointer; }
+    .header-welcome #headerHomeLink:focus-visible { outline: 2px solid rgba(255,255,255,.85); outline-offset: 3px; border-radius: 6px; }
+
+    #fuelTanksPage .fuel-muted { color: var(--fuel-muted); font-size: 13px; }
+    #fuelTanksPage .fuel-section { margin: 18px 4px 0; }
+    #fuelTanksPage .fuel-section-title { font-size: 17px; font-weight: 800; color: var(--fuel-text); margin: 0 0 10px; }
+
+    /* ---- بطاقات الملخص ---- */
+    #fuelTanksPage .fuel-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin: 14px 4px 0;
+    }
+    @container (min-width: 640px) { #fuelTanksPage .fuel-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @container (min-width: 1000px) { #fuelTanksPage .fuel-summary-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+    #fuelTanksPage .fuel-sum-card {
+      background: #fff; border: 1px solid var(--fuel-border); border-top: 4px solid var(--fuel-green);
+      border-radius: 14px; padding: 12px 12px 10px; display: flex; flex-direction: column; gap: 6px;
+      box-shadow: 0 2px 10px rgba(0,0,0,.05); min-width: 0;
+    }
+    #fuelTanksPage .fuel-sum-card.is-available { border-top-color: #0d9488; }
+    #fuelTanksPage .fuel-sum-card.is-empty { border-top-color: #b56a05; }
+    #fuelTanksPage .fuel-sum-card.is-capacity { border-top-color: #475569; }
+    #fuelTanksPage .fuel-sum-card.is-percent { border-top-color: #2554a6; }
+    #fuelTanksPage .fuel-sum-card.is-count { border-top-color: #7c3aed; }
+    #fuelTanksPage .fuel-sum-card.is-status.has-issue { border-top-color: #dc2626; }
+    #fuelTanksPage .fuel-sum-label { font-size: 12.5px; color: var(--fuel-muted); font-weight: 600; }
+    #fuelTanksPage .fuel-sum-value { font-size: 24px; font-weight: 800; color: var(--fuel-text); line-height: 1.15; overflow-wrap: anywhere; }
+    #fuelTanksPage .fuel-sum-value small { font-size: 12px; font-weight: 600; color: var(--fuel-muted); margin-inline-start: 4px; }
+    #fuelTanksPage .fuel-sum-value-sm { font-size: 16px; }
+    #fuelTanksPage .fuel-sum-sub { font-size: 12px; color: var(--fuel-muted); }
+    #fuelTanksPage .fuel-sum-card.has-issue .fuel-sum-sub { color: #b91c1c; font-weight: 700; }
+    #fuelTanksPage .fuel-sum-card.all-ok .fuel-sum-sub { color: #166534; font-weight: 700; }
+    #fuelTanksPage .fuel-prov { color: #b56a05; margin-inline-start: 2px; }
+    #fuelTanksPage .fuel-sum-bar { display: block; height: 8px; background: #eef2f7; border-radius: 6px; overflow: hidden; }
+    #fuelTanksPage .fuel-sum-bar > span { display: block; height: 100%; background: linear-gradient(90deg,#2554a6,#3b82f6); border-radius: 6px; transition: width .4s ease; }
+
+    /* ---- شريط التنبيه العام والتنبيهات ---- */
+    #fuelTanksPage .fuel-banner { margin: 12px 4px 0; padding: 10px 14px; border-radius: 12px; font-size: 13.5px; line-height: 1.6; }
+    #fuelTanksPage .fuel-banner[hidden] { display: none; }
+    #fuelTanksPage .fuel-banner.is-info { background: #e0f2fe; color: #075985; border: 1px solid #bae6fd; }
+    #fuelTanksPage .fuel-banner.is-warn { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+    #fuelTanksPage .fuel-alerts[hidden] { display: none; }
+    #fuelTanksPage .fuel-alerts { margin: 16px 4px 0; }
+    #fuelTanksPage .fuel-alert-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    #fuelTanksPage .fuel-alert { display: flex; gap: 8px; align-items: flex-start; padding: 8px 12px; border-radius: 10px; font-size: 13.5px; line-height: 1.55; }
+    #fuelTanksPage .fuel-alert.is-error { background: #fee2e2; color: #991b1b; }
+    #fuelTanksPage .fuel-alert.is-warn { background: #fef3c7; color: #92400e; }
+    #fuelTanksPage .fuel-alert.is-info { background: #e0f2fe; color: #075985; }
+
+    /* ---- بطاقات الخزانات ---- */
+    #fuelTanksPage .fuel-tanks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+    #fuelTanksPage .fuel-tank-card {
+      background: #fff; border-radius: 18px; border: 1px solid var(--fuel-border); border-top: 4px solid #cbd5e1;
+      padding: 16px; box-shadow: 0 4px 16px rgba(0,0,0,.06); display: flex; flex-direction: column; gap: 12px; min-width: 0;
+    }
+    #fuelTanksPage .fuel-tank-card.is-low { border-top-color: #ef4444; }
+    #fuelTanksPage .fuel-tank-card.is-medium { border-top-color: #f59e0b; }
+    #fuelTanksPage .fuel-tank-card.is-good { border-top-color: #10b981; }
+    #fuelTanksPage .fuel-tank-card.is-full { border-top-color: #0d9488; }
+    #fuelTanksPage .fuel-tank-card.is-over { border-top-color: #dc2626; }
+    #fuelTanksPage .fuel-tank-card-header { display: flex; align-items: center; gap: 10px; }
+    #fuelTanksPage .fuel-tank-no {
+      width: 34px; height: 34px; border-radius: 50%; background: #e8f5ef; color: var(--fuel-green);
+      font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    #fuelTanksPage .fuel-tank-header-text { flex: 1; min-width: 0; }
+    #fuelTanksPage .fuel-tank-name { font-size: 17px; font-weight: 800; color: var(--fuel-text); }
+    #fuelTanksPage .fuel-tank-note { font-size: 12.5px; color: var(--fuel-muted); margin-top: 1px; }
+    #fuelTanksPage .fuel-tank-capline { font-size: 13px; color: var(--fuel-muted); margin-top: 3px; }
+    #fuelTanksPage .fuel-tank-capline b { color: var(--fuel-text); font-weight: 800; }
+
+    #fuelTanksPage .fuel-badge { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; background: #f3f4f6; color: #374151; }
+    #fuelTanksPage .fuel-badge.is-low { background: #fee2e2; color: #991b1b; }
+    #fuelTanksPage .fuel-badge.is-medium { background: #fef3c7; color: #92400e; }
+    #fuelTanksPage .fuel-badge.is-good { background: #dcfce7; color: #166534; }
+    #fuelTanksPage .fuel-badge.is-full { background: #ccfbf1; color: #115e59; }
+    #fuelTanksPage .fuel-badge.is-over { background: #dc2626; color: #fff; }
+
+    #fuelTanksPage .fuel-tank-body { display: flex; align-items: center; gap: 14px; }
+    #fuelTanksPage .fuel-tank-visual { position: relative; width: 112px; flex-shrink: 0; text-align: center; }
+    #fuelTanksPage .fuel-svg { width: 112px; height: 112px; display: block; }
+    #fuelTanksPage .fuel-tank-percent { font-size: 15px; font-weight: 800; color: var(--fuel-text); margin-top: 2px; }
+    #fuelTanksPage .fuel-tank-figures { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    #fuelTanksPage .fuel-figure { display: flex; flex-direction: column; }
+    #fuelTanksPage .fuel-figure-label { font-size: 12.5px; color: var(--fuel-muted); font-weight: 600; }
+    #fuelTanksPage .fuel-figure-value { font-size: 28px; font-weight: 800; color: #0f766e; line-height: 1.15; overflow-wrap: anywhere; }
+    #fuelTanksPage .fuel-figure-value.is-empty { color: #b56a05; }
+    #fuelTanksPage .fuel-figure-value small { font-size: 13px; font-weight: 600; color: var(--fuel-muted); }
+
+    #fuelTanksPage .fuel-tank-meta { margin: 0; display: flex; flex-direction: column; gap: 5px; border-top: 1px dashed var(--fuel-border); padding-top: 10px; }
+    #fuelTanksPage .fuel-tank-meta > div { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }
+    #fuelTanksPage .fuel-tank-meta dt { color: var(--fuel-muted); flex-shrink: 0; }
+    #fuelTanksPage .fuel-tank-meta dd { margin: 0; color: var(--fuel-text); font-weight: 600; text-align: end; min-width: 0; overflow-wrap: anywhere; }
+    #fuelTanksPage .fuel-card-warn { background: #fee2e2; color: #991b1b; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; line-height: 1.5; margin: 6px 0 0; }
+
+    /* ---- أزرار ونماذج ---- */
+    #fuelTanksPage .fuel-btn {
+      border: 0; border-radius: 12px; padding: 11px 16px; background: var(--fuel-green); color: #fff;
+      font: inherit; font-weight: 700; cursor: pointer; width: 100%;
+    }
+    #fuelTanksPage .fuel-btn:disabled { opacity: .45; cursor: not-allowed; }
+    #fuelTanksPage .fuel-btn.is-secondary { background: #475569; width: auto; margin-top: 10px; }
+    #fuelTanksPage .fuel-panel { background: #fff; border: 1px solid var(--fuel-border); border-radius: 16px; padding: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.04); display: flex; flex-direction: column; gap: 12px; }
+    #fuelTanksPage .fuel-panel label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; color: var(--fuel-text); }
+    #fuelTanksPage .fuel-panel select,
+    #fuelTanksPage .fuel-input {
+      font: inherit; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; min-width: 0; width: 100%; box-sizing: border-box;
+    }
+    #fuelTanksPage .fuel-panel input[type="number"] { font: inherit; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; width: 100%; box-sizing: border-box; }
+    #fuelTanksPage .fuel-reading-label { font-size: 14px; font-weight: 800; color: var(--fuel-text); }
+    #fuelTanksPage .fuel-reading-row { display: flex; gap: 8px; }
+    #fuelTanksPage .fuel-reading-row .fuel-input { flex: 1; font-size: 20px; font-weight: 700; }
+    #fuelTanksPage .fuel-unit { width: 84px !important; flex-shrink: 0; font-weight: 700; }
+    #fuelTanksPage .fuel-hint { font-size: 12.5px; color: #92400e; background: #fffbeb; border-radius: 10px; padding: 8px 10px; margin: 0; line-height: 1.6; }
+    #fuelTanksPage .fuel-info-box { background: #f8fafc; border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.8; color: var(--fuel-text); }
+    #fuelTanksPage .fuel-config-box { background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px; padding: 12px; }
+    #fuelTanksPage .fuel-config-box[hidden] { display: none; }
+    #fuelTanksPage .fuel-config-box h4 { margin: 0 0 10px; font-size: 14px; color: #92400e; }
+    #fuelTanksPage .fuel-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    #fuelTanksPage .fuel-preview { border-radius: 12px; padding: 10px 12px; background: #f8fafc; font-size: 13px; }
+    #fuelTanksPage .fuel-preview.is-ok { background: #ecfdf5; border: 1px solid #a7f3d0; }
+    #fuelTanksPage .fuel-preview.is-warn { background: #fef2f2; border: 1px solid #fecaca; }
+    #fuelTanksPage .fuel-preview.is-error { background: #fee2e2; color: #991b1b; font-weight: 700; }
+    #fuelTanksPage .fuel-preview-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+    #fuelTanksPage .fuel-preview-grid > div { display: flex; flex-direction: column; }
+    #fuelTanksPage .fuel-preview-grid span { font-size: 12px; color: var(--fuel-muted); }
+    #fuelTanksPage .fuel-preview-grid b { font-size: 16px; color: var(--fuel-text); }
+    #fuelTanksPage .fuel-settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+
+    /* ---- الجداول ---- */
+    #fuelTanksPage .fuel-table-wrap { overflow-x: auto; background: #fff; border: 1px solid var(--fuel-border); border-radius: 14px; }
+    #fuelTanksPage .fuel-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    #fuelTanksPage .fuel-table th { background: #f1f5f9; color: #334155; font-weight: 800; text-align: start; padding: 10px 12px; white-space: nowrap; }
+    #fuelTanksPage .fuel-table td { padding: 9px 12px; border-top: 1px solid #eef2f7; color: var(--fuel-text); }
+    #fuelTanksPage .fuel-table tfoot td { background: #f0fdf4; font-weight: 800; border-top: 2px solid #86efac; }
+    #fuelTanksPage .fuel-move { font-weight: 700; white-space: nowrap; color: var(--fuel-muted); }
+    #fuelTanksPage .fuel-move.is-up { color: #166534; }
+    #fuelTanksPage .fuel-move.is-down { color: #b91c1c; }
+    #fuelTanksPage .fuel-move.is-first { color: #2554a6; }
+    #fuelTanksPage .fuel-up { color: #166534; font-weight: 700; }
+    #fuelTanksPage .fuel-down { color: #b91c1c; font-weight: 700; }
+    #fuelTanksPage .fuel-history-filter { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    #fuelTanksPage .fuel-history-filter select { font: inherit; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; }
+
+    #fuelTanksPage .fuel-del-btn { background: none; border: 0; border-radius: 6px; padding: 4px 8px; color: #dc2626; font-size: 13px; font-weight: 700; cursor: pointer; transition: background-color .15s, color .15s; }
+    #fuelTanksPage .fuel-del-btn:hover { background: #fee2e2; color: #991b1b; }
+    #fuelTanksPage .fuel-del-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+    #fuelTanksPage details.fuel-section > summary { cursor: pointer; font-size: 17px; font-weight: 800; color: var(--fuel-text); margin-bottom: 10px; }
+
+    /* ---- جدول توريد الكاز ---- */
+    #fuelTanksPage .fuel-dl-toggle { margin-inline-start: auto; align-self: center; border: 0; border-radius: 12px; padding: 9px 14px; background: var(--fuel-green); color: #fff; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    #fuelTanksPage .intro { flex-wrap: wrap; }
+    #fuelTanksPage .fuel-dl-form-title { margin: 0; font-size: 15px; color: var(--fuel-text); }
+    #fuelTanksPage .fuel-dl-form-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    #fuelTanksPage .fuel-dl-qty-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    #fuelTanksPage .fuel-dl-form-top input, #fuelTanksPage .fuel-dl-qty-grid input { font: inherit; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; width: 100%; box-sizing: border-box; }
+    #fuelTanksPage .fuel-dl-total { font-size: 15px; font-weight: 700; color: var(--fuel-text); }
+    #fuelTanksPage .fuel-dl-total strong { color: var(--fuel-green); font-size: 18px; }
+    #fuelTanksPage .fuel-dl-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    #fuelTanksPage .fuel-dl-actions .fuel-btn.is-secondary { margin-top: 0; }
+
+    /* نافذة تفاصيل الخزان (تُضاف إلى body لذلك لها بادئة مستقلة) */
+    .fuelx-overlay { position: fixed; inset: 0; z-index: 10000; background: rgba(15,23,42,.55); display: flex; align-items: flex-end; justify-content: center; direction: rtl; font-family: inherit; }
+    .fuelx-modal { background: #fff; width: 100%; max-width: 900px; max-height: 92vh; display: flex; flex-direction: column; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.25); }
+    @media (min-width: 700px) { .fuelx-overlay { align-items: center; } .fuelx-modal { border-radius: 16px; max-height: 88vh; } }
+    .fuelx-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 18px 12px; border-bottom: 1px solid #e5e7eb; }
+    .fuelx-title { font-size: 18px; font-weight: 800; color: #1f2937; }
+    .fuelx-sub { font-size: 13px; color: #6b7280; margin-top: 2px; }
+    .fuelx-close { border: 0; background: #f1f5f9; color: #334155; width: 36px; height: 36px; border-radius: 50%; font-size: 16px; cursor: pointer; flex: none; }
+    .fuelx-body { padding: 14px 18px 20px; overflow-y: auto; }
+    .fuelx-muted { color: #6b7280; font-size: 13px; }
+    .fuelx-h { margin: 18px 0 8px; font-size: 16px; font-weight: 800; color: #1f2937; }
+    .fuelx-tiles { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 640px) { .fuelx-tiles { grid-template-columns: repeat(3, 1fr); } }
+    .fuelx-tile { background: #f8fafc; border: 1px solid #e5e7eb; border-top: 4px solid #14724e; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
+    .fuelx-tl { font-size: 13px; color: #6b7280; font-weight: 700; }
+    .fuelx-tv { font-size: 24px; font-weight: 800; color: #1f2937; }
+    .fuelx-tv small { font-size: 13px; font-weight: 600; color: #6b7280; }
+    .fuelx-tn { font-size: 12px; color: #6b7280; line-height: 1.5; }
+    .fuelx-dead { margin: 10px 0 0; padding: 10px 12px; background: #fff7ed; border: 1px solid #fdba74; border-right: 4px solid #ea580c; border-radius: 10px; color: #7c2d12; font-size: 13px; line-height: 1.7; }
+    .fuelx-wrap { overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 10px; }
+    .fuelx-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .fuelx-table th, .fuelx-table td { padding: 9px 10px; text-align: right; border-bottom: 1px solid #eef2f7; white-space: nowrap; }
+    .fuelx-table th { background: #f1f5f9; color: #334155; font-weight: 800; position: sticky; top: 0; }
+    .fuelx-overlay .fuel-move { font-weight: 700; }
+    .fuelx-overlay .fuel-move.is-up { color: #047857; }
+    .fuelx-overlay .fuel-move.is-down { color: #b91c1c; }
+    #fuelTanksPage .fuel-tank-name.is-link { cursor: pointer; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 4px; }
+    #fuelTanksPage .fuel-tank-name.is-link:hover, #fuelTanksPage .fuel-tank-name.is-link:focus-visible { color: var(--fuel-green); outline: none; }
+    #fuelTanksPage .fuel-name-hint { font-size: .85em; text-decoration: none; display: inline-block; }
+    #fuelTanksPage #fuelDlForm { margin-bottom: 14px; }
+    #fuelTanksPage .fuel-dl-wrap { overflow-x: auto; background: #fff; border: 1px solid var(--fuel-border); border-radius: 14px; }
+    #fuelTanksPage .fuel-dl-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13.5px; text-align: center; }
+    #fuelTanksPage .fuel-dl-table th, #fuelTanksPage .fuel-dl-table td { border: 1px solid #d5e3d3; padding: 8px 8px; }
+    #fuelTanksPage .fuel-dl-table thead th { background: #d9ead3; color: #1f2937; font-weight: 800; white-space: nowrap; }
+    #fuelTanksPage .fuel-dl-tankhead span { display: block; font-size: 12px; font-weight: 700; color: #14532d; }
+    #fuelTanksPage .fuel-dl-table tbody tr:nth-child(even) td { background: #fafcf9; }
+    #fuelTanksPage .fuel-dl-total-cell { background: #f1f5f9; font-weight: 700; }
+    #fuelTanksPage .fuel-dl-driver { white-space: nowrap; }
+    #fuelTanksPage .fuel-dl-table tfoot td { background: #f0fdf4; font-weight: 800; border-top: 2px solid #86efac; }
+    #fuelTanksPage .fuel-dl-row-actions { white-space: nowrap; }
+    #fuelTanksPage .fuel-dl-row-actions button { border: 0; background: transparent; cursor: pointer; font-size: 16px; padding: 2px 6px; }
+
+    /* ---- الهاتف: الجداول كبطاقات مكدّسة ---- */
+    @container (max-width: 640px) {
+      #fuelTanksPage .fuel-tanks-grid { grid-template-columns: minmax(0, 1fr); }
+      #fuelTanksPage .fuel-table thead { display: none; }
+      #fuelTanksPage .fuel-table, #fuelTanksPage .fuel-table tbody, #fuelTanksPage .fuel-table tfoot,
+      #fuelTanksPage .fuel-table tr, #fuelTanksPage .fuel-table td { display: block; width: 100%; box-sizing: border-box; }
+      #fuelTanksPage .fuel-table tr { border-top: 1px solid var(--fuel-border); padding: 6px 0; }
+      #fuelTanksPage .fuel-table td { border: 0; display: flex; justify-content: space-between; gap: 10px; padding: 4px 12px; }
+      #fuelTanksPage .fuel-table td::before { content: attr(data-label); color: var(--fuel-muted); font-weight: 600; flex-shrink: 0; }
+      #fuelTanksPage .fuel-figure-value { font-size: 24px; }
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<div id="viewSwitch" aria-label="طريقة العرض">
+  <button type="button" data-mode="desktop" onclick="setViewMode('desktop')">💻 حاسبة</button>
+  <button type="button" data-mode="mobile" onclick="setViewMode('mobile')">📱 موبايل</button>
+</div>
+
+<div class="iphone-app">
+
+  <!-- HEADER -->
+
+  <header class="app-header">
+
+<div class="company-brand">
+
+  <div class="company-logo">
+
+    <img
+      src="icon.png"
+      alt="شعار شركة نوافذ البناء"
+    >
+
+  </div>
+
+  <div class="company-name">
+
+    <h1>شركة نـــوافــذ البــــناء</h1>
+
+    <p>Nawafth ALbnaa Company</p>
+
+  </div>
+
+</div>
+
+<div class="header-welcome">
+
+  <span>لوحة الشركة</span>
+
+  <strong
+    id="headerHomeLink"
+    role="button"
+    tabindex="0"
+    title="العودة إلى القائمة الرئيسية"
+    onclick="goHome()"
+    onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); goHome(); }"
+  >الأقسام الرئيسية</strong>
+
+  <div class="header-user-wrap" id="headerUserWrap" style="display:none;">
+
+    <button
+      type="button"
+      class="header-user-name"
+      id="headerUserName"
+      onclick="toggleUserMenu()"
+    ></button>
+
+    <div class="header-user-menu" id="headerUserMenu">
+      <button type="button" class="header-logout-btn" onclick="logoutUser()">
+        تسجيل خروج
+      </button>
+    </div>
+
+  </div>
+
+</div>
+
+<div class="header-notifications">
+
+  <button
+    type="button"
+    class="notif-bell"
+    onclick="openNotifications()"
+    aria-label="الإشعارات"
+  >
+
+    <span class="notif-bell-icon">🔔</span>
+
+    <span
+      id="notificationBadge"
+      class="notif-badge"
+    >
+      0
+    </span>
+
+  </button>
+
+  </div>
+
+  <div
+    class="header-auth"
+    id="headerAuth"
+  >
+
+    <button
+      type="button"
+      class="auth-header-btn"
+      onclick="openAuth()"
+      aria-label="تسجيل الدخول"
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" style="display:block;">
+        <rect x="4" y="11" width="16" height="10" rx="2" stroke="currentColor" stroke-width="2"></rect>
+        <path d="M8 11V7a4 4 0 0 1 7.6-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+      </svg>
+    </button>
+
+  </div>
+
+  </header>
+
+  <!-- AUTH PAGE (Arabic, RTL) -->
+
+  <section
+    id="authPage"
+    class="page"
+  >
+
+    <div class="navigation">
+
+      <button
+        type="button"
+        id="authBackButton"
+        onclick="closeAuthOverlay()"
+      >
+        → متابعة التصفح بدون تسجيل الدخول
+      </button>
+
+    </div>
+
+    <div class="auth-hero">
+
+      <div class="auth-hero-icon">🔐</div>
+
+      <h2 class="auth-title" id="authTitle">تسجيل الدخول</h2>
+
+      <p class="auth-subtitle" id="authSubtitle">
+        أدخل بريدك وكلمة المرور للمتابعة
+      </p>
+
+    </div>
+
+    <div class="auth-form-box">
+
+      <form
+        id="authForm"
+        autocomplete="off"
+        novalidate
+      >
+
+        <div class="auth-field">
+
+          <label for="authEmail">البريد الإلكتروني</label>
+
+          <input
+            type="email"
+            id="authEmail"
+            class="medical-input auth-input"
+            placeholder="example@email.com"
+            autocomplete="username"
+            dir="ltr"
+          >
+
+          <span class="field-error" id="error-authEmail"></span>
+
+        </div>
+
+        <div class="auth-field">
+
+          <label for="authPassword">كلمة المرور</label>
+
+          <input
+            type="password"
+            id="authPassword"
+            class="medical-input auth-input"
+            placeholder="••••••••"
+            autocomplete="current-password"
+          >
+
+          <span class="field-error" id="error-authPassword"></span>
+
+        </div>
+
+        <!-- Confirm Password (only visible in register mode) -->
+
+        <div
+          class="auth-field"
+          id="authConfirmField"
+          style="display: none;"
+        >
+
+          <label for="authConfirmPassword">تأكيد كلمة المرور</label>
+
+          <input
+            type="password"
+            id="authConfirmPassword"
+            class="medical-input auth-input"
+            placeholder="••••••••"
+            autocomplete="new-password"
+          >
+
+          <span class="field-error" id="error-authConfirmPassword"></span>
+
+        </div>
+
+        <div class="auth-actions">
+
+          <button
+            type="submit"
+            id="authSubmitBtn"
+            class="auth-submit-btn"
+          >
+            تسجيل الدخول
+          </button>
+
+          <button
+            type="button"
+            id="authToggleBtn"
+            class="auth-toggle-btn"
+            onclick="toggleAuthMode()"
+          >
+            إنشاء حساب
+          </button>
+
+        </div>
+
+      </form>
+
+      <div
+        id="authErrorBox"
+        class="auth-error-box"
+        style="display: none;"
+      >
+
+        <span id="authErrorText"></span>
+
+      </div>
+
+    </div>
+
+  </section>
+
+  <!-- HOME -->
+
+  <main
+    id="homePage"
+    class="page active"
+  >
+
+<section class="home-intro">
+
+  <div class="intro-icon">🏢</div>
+
+  <div>
+
+    <h2>الأقسام الرئيسية</h2>
+
+    <p>اختر القسم الذي تريد الدخول إليه</p>
+
+  </div>
+
+</section>
+
+
+<section class="main-grid">
+
+
+  <button
+    type="button"
+    class="main-card"
+    onclick="openStorage()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon green">🏢</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>المخازن</h3>
+
+      <p>إدارة المخازن والمواد</p>
+
+    </div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="main-card"
+    onclick="openFuelTanks()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon gray">🛢️</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>خزانات الكاز</h3>
+
+      <p>متابعة مستوى الكاز والكميات المطلوبة</p>
+
+    </div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="main-card"
+    onclick="openWater()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon gray">💧</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>معالجة المياه</h3>
+
+      <p>الفلاتر والملح والمواد الكيميائية والإضافات</p>
+
+    </div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="main-card"
+    onclick="openEms()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon gray">🛠️</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>أعمال EMS</h3>
+
+      <p>سجل الأعمال اليومية وملاحظات المنظومات</p>
+
+    </div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="main-card"
+    onclick="openMedWaste()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon gray">♻️</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>النفايات الطبية</h3>
+
+      <p>جداول النفايات الطبية الشهرية</p>
+
+    </div>
+
+  </button>
+
+
+
+  <button
+    type="button"
+    class="main-card"
+    onclick="openMedicalDevices()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon green">⚕️</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>الأجهزة الطبية</h3>
+
+      <p>متابعة الأجهزة والمعدات الطبية</p>
+
+    </div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="main-card"
+    onclick="openMechanics()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon green">⚙️</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>الميكانيك</h3>
+
+      <p>إدارة الأنظمة الميكانيكية والصيانة والأعطال</p>
+
+    </div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="main-card"
+    onclick="openHospitalBuildings()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon green">🏥</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>ابنية المستشفى</h3>
+
+      <p>الطوابق والبنايات والسطوح</p>
+
+    </div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="main-card"
+    onclick="openReports()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon gray">📋</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>التقرير اليومي</h3>
+
+      <p>تسجيل ومتابعة التقارير اليومية</p>
+
+    </div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="main-card"
+    onclick="openPurchases()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon green">🛒</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>المشتريات</h3>
+
+      <p>طلبات شراء المواد والمستلزمات</p>
+
+    </div>
+
+  </button>
+
+
+  <!-- المهام -->
+
+  <button
+    type="button"
+    class="main-card"
+    onclick="openTasks()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon green">✅</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>المهام</h3>
+
+      <p>إدارة ومتابعة مهام المهندسين</p>
+
+    </div>
+
+  </button>
+
+
+  <!-- خزانات الكاز -->
+
+  <button
+    type="button"
+    class="main-card"
+    onclick="openKitchen()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon gray">🍽️</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>المطبخ</h3>
+
+      <p>إدارة ومتابعة المطبخ</p>
+
+    </div>
+
+  </button>
+
+
+</section>
+
+  </main>
+
+  <!-- STORAGE -->
+
+  <main
+    id="storagePage"
+    class="page"
+  >
+
+<div class="navigation">
+
+  <button
+    type="button"
+    onclick="goHome()"
+  >
+    → الرئيسية
+  </button>
+
+</div>
+
+<section class="intro">
+
+  <div class="intro-icon">🏢</div>
+
+  <div>
+
+    <h2>المخازن</h2>
+
+    <p>اختر المخزن المطلوب</p>
+
+  </div>
+
+</section>
+
+
+<section class="storage-list">
+
+
+  <button
+    type="button"
+    class="storage-card"
+    onclick="openContainers()"
+  >
+
+    <div class="storage-icon">🚢</div>
+
+    <div class="storage-text">
+
+      <h3>الحاويات</h3>
+
+      <p>6 حاويات (حاوية رقم 1 … حاوية رقم 6)</p>
+
+    </div>
+
+    <div class="storage-arrow">←</div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="storage-card"
+    onclick="openWarehouse('hall')"
+  >
+
+    <div class="storage-icon">🏭</div>
+
+    <div class="storage-text">
+
+      <h3>القاعة</h3>
+
+      <p>مخزن القاعة</p>
+
+    </div>
+
+    <div class="storage-arrow">←</div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="storage-card"
+    onclick="openWarehouse('building6')"
+  >
+
+    <div class="storage-icon">🏢</div>
+
+    <div class="storage-text">
+
+      <h3>مخزن بناية 6</h3>
+
+      <p>مخزن بناية 6</p>
+
+    </div>
+
+    <div class="storage-arrow">←</div>
+
+  </button>
+
+
+</section>
+
+  </main>
+
+  <!-- CONTAINERS (حاويات المخازن: 1 إلى 6) -->
+
+  <main
+    id="containersPage"
+    class="page"
+  >
+
+<div class="navigation">
+
+  <button
+    type="button"
+    onclick="openStorage()"
+  >
+    → المخازن
+  </button>
+
+</div>
+
+<section class="intro">
+
+  <div class="intro-icon">🚢</div>
+
+  <div>
+
+    <h2>الحاويات</h2>
+
+    <p>اختر الحاوية المطلوبة</p>
+
+  </div>
+
+</section>
+
+<section class="storage-list">
+
+  <button
+    type="button"
+    class="storage-card"
+    onclick="openWarehouse('container1')"
+  >
+
+    <div class="storage-icon">🚢</div>
+
+    <div class="storage-text">
+
+      <h3>حاوية رقم 1</h3>
+
+      <p>مخزن حاوية رقم 1</p>
+
+    </div>
+
+    <div class="storage-arrow">←</div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="storage-card"
+    onclick="openWarehouse('container2')"
+  >
+
+    <div class="storage-icon">🚢</div>
+
+    <div class="storage-text">
+
+      <h3>حاوية رقم 2</h3>
+
+      <p>مخزن حاوية رقم 2</p>
+
+    </div>
+
+    <div class="storage-arrow">←</div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="storage-card"
+    onclick="openWarehouse('container3')"
+  >
+
+    <div class="storage-icon">🚢</div>
+
+    <div class="storage-text">
+
+      <h3>حاوية رقم 3</h3>
+
+      <p>مخزن حاوية رقم 3</p>
+
+    </div>
+
+    <div class="storage-arrow">←</div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="storage-card"
+    onclick="openWarehouse('container4')"
+  >
+
+    <div class="storage-icon">🚢</div>
+
+    <div class="storage-text">
+
+      <h3>حاوية رقم 4</h3>
+
+      <p>مخزن حاوية رقم 4</p>
+
+    </div>
+
+    <div class="storage-arrow">←</div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="storage-card"
+    onclick="openWarehouse('container5')"
+  >
+
+    <div class="storage-icon">🚢</div>
+
+    <div class="storage-text">
+
+      <h3>حاوية رقم 5</h3>
+
+      <p>مخزن حاوية رقم 5</p>
+
+    </div>
+
+    <div class="storage-arrow">←</div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="storage-card"
+    onclick="openWarehouse('container6')"
+  >
+
+    <div class="storage-icon">🚢</div>
+
+    <div class="storage-text">
+
+      <h3>حاوية رقم 6</h3>
+
+      <p>مخزن حاوية رقم 6</p>
+
+    </div>
+
+    <div class="storage-arrow">←</div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="storage-card"
+    id="legacyContainersCard"
+    style="display:none;"
+    onclick="openWarehouse('containers')"
+  >
+
+    <div class="storage-icon">🗂️</div>
+
+    <div class="storage-text">
+
+      <h3>سجلات الحاويات السابقة</h3>
+
+      <p>حركات مسجلة قبل ترقيم الحاويات</p>
+
+    </div>
+
+    <div class="storage-arrow">←</div>
+
+  </button>
+
+</section>
+
+  </main>
+
+  <!-- INVENTORY (المخازن والمطبخ) -->
+
+  <main
+    id="inventoryPage"
+    class="page"
+  >
+
+<div class="navigation">
+
+  <button
+    type="button"
+    id="inventoryBackButton"
+    onclick="openStorage()"
+  >
+    → المخازن
+  </button>
+
+</div>
+
+
+<section class="intro">
+
+  <div
+    class="intro-icon"
+    id="inventoryPageIcon"
+  >
+    🏢
+  </div>
+
+  <div>
+
+    <h2 id="inventoryPageTitle">
+      المخزن
+    </h2>
+
+    <p id="inventoryPageSub">
+      إدارة المواد في المخزن
+    </p>
+
+  </div>
+
+</section>
+
+
+<!-- الرصيد الحالي -->
+
+<section
+  id="stockSummary"
+  class="stock-summary-section"
+></section>
+
+
+<!-- أزرار الإضافة والسحب -->
+
+<section class="inventory-actions">
+
+  <button
+    type="button"
+    class="add-material-button"
+    onclick="openMaterialForm('add')"
+  >
+
+    <span class="action-icon">＋</span>
+
+    إضافة مادة
+
+  </button>
+
+
+  <button
+    type="button"
+    class="withdraw-material-button"
+    onclick="openMaterialForm('withdraw')"
+  >
+
+    <span class="action-icon">－</span>
+
+    سحب مادة
+
+  </button>
+
+</section>
+
+
+<!-- نموذج إضافة / سحب مادة -->
+
+<section
+  id="materialForm"
+  class="material-form"
+  style="display: none;"
+>
+
+  <div class="material-form-header">
+
+    <div>
+
+      <h3 id="materialFormTitle">
+        إضافة مادة
+      </h3>
+
+      <p>
+        أدخل بيانات المادة
+      </p>
+
+    </div>
+
+    <button
+      type="button"
+      class="close-material-form"
+      onclick="closeMaterialForm()"
+      aria-label="إغلاق"
+    >
+      ×
+    </button>
+
+  </div>
+
+
+  <div class="form-group">
+
+    <label for="materialItem">
+      اسم المادة
+    </label>
+
+    <input
+      id="materialItem"
+      type="text"
+      placeholder="مثال: إسمنت، حديد، طعام..."
+      autocomplete="off"
+    >
+
+  </div>
+
+
+  <div class="form-group">
+
+    <label for="materialUnit">
+      الوحدة
+    </label>
+
+    <input
+      id="materialUnit"
+      type="text"
+      placeholder="مثال: كيس، قطعة، متر، لتر"
+      autocomplete="off"
+    >
+
+  </div>
+
+
+  <div class="form-group">
+
+    <label for="materialQuantity">
+      الكمية
+    </label>
+
+    <input
+      id="materialQuantity"
+      type="number"
+      min="0.01"
+      step="any"
+      placeholder="أدخل الكمية"
+    >
+
+  </div>
+
+
+  <div class="form-group">
+
+    <label for="materialDate">
+      تاريخ العملية
+    </label>
+
+    <input
+      id="materialDate"
+      type="date"
+    >
+
+  </div>
+
+
+  <div class="form-group">
+
+    <label for="materialNotes">
+      ملاحظات (اختياري)
+    </label>
+
+    <input
+      id="materialNotes"
+      type="text"
+      placeholder="أي تفاصيل إضافية"
+      autocomplete="off"
+    >
+
+  </div>
+
+
+  <div class="material-form-buttons">
+
+    <button
+      type="button"
+      class="save-material-button"
+      onclick="saveMaterial()"
+    >
+      حفظ
+    </button>
+
+    <button
+      type="button"
+      class="cancel-material-button"
+      onclick="closeMaterialForm()"
+    >
+      إلغاء
+    </button>
+
+  </div>
+
+</section>
+
+
+<!-- سجل الحركات -->
+
+<section class="material-section">
+
+  <div class="material-section-header">
+
+    <div>
+
+      <h3>📋 سجل الحركات</h3>
+
+      <p>
+        جميع عمليات الإضافة والسحب مع التواريخ
+      </p>
+
+    </div>
+
+  </div>
+
+
+  <div
+    id="materialsTableWrap"
+    class="materials-table-wrap"
+  >
+
+    <div class="empty-materials">
+
+      <div class="empty-materials-icon">📦</div>
+
+      <strong>لا توجد حركات بعد</strong>
+
+      <span>
+        استخدم "إضافة مادة" أو "سحب مادة" لتسجيل أول حركة
+      </span>
+
+    </div>
+
+  </div>
+
+</section>
+
+  </main>
+
+  <!-- MEDICAL DEVICES -->
+
+  <main
+    id="medicalDevicesPage"
+    class="page"
+  >
+
+    <div class="medical-topbar">
+      <button type="button" class="medical-back-btn" onclick="goHome()">
+        ← Back to Home
+      </button>
+      <span class="medical-live-badge">
+        <span class="medical-live-dot"></span>
+        Live Data
+      </span>
+    </div>
+
+    <!-- PAGE HEADER -->
+    <header class="medical-header">
+      <div class="medical-header-icon">⚕️</div>
+      <div class="medical-header-text">
+        <h2>Medical Devices</h2>
+        <p>Medical Equipment Maintenance &amp; Fault Management</p>
+      </div>
+    </header>
+
+    <!-- TICKET SUMMARY -->
+    <section class="medical-block">
+      <div class="summary-grid">
+        <div class="summary-card is-total">
+          <div class="summary-card-top">
+            <span class="summary-icon">📋</span>
+            <span class="summary-label">Total Tickets</span>
+          </div>
+          <span id="stat-total-tickets" class="summary-value">0</span>
+        </div>
+
+        <div class="summary-card is-new">
+          <div class="summary-card-top">
+            <span class="summary-icon">🆕</span>
+            <span class="summary-label">New Tickets</span>
+          </div>
+          <span id="stat-new-tickets" class="summary-value">0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- DEVICE STATUS (SUMMARY CARDS) -->
+    <section class="medical-block">
+      <div class="medical-block-head">
+        <h3>Status Summary</h3>
+        <p>Status Summary</p>
+      </div>
+
+      <div class="summary-grid">         <div
+           class="summary-card is-new"
+           data-status="NEW"
+           role="button"
+           tabindex="0"
+           aria-pressed="false"
+           title="Click to show New faults only"
+           onclick="toggleFaultStatusFilter('NEW')"
+           onkeydown="handleStatusCardKeydown(event, 'NEW')"
+         >
+           <div class="summary-card-top">
+             <span class="summary-icon">📝</span>
+             <span class="summary-label">New</span>
+           </div>
+           <span id="stat-new" class="summary-value">0</span>
+         </div>
+
+
+        <div
+          class="summary-card is-progress"
+          data-status="IN PROGRESS"
+          role="button"
+          tabindex="0"
+          aria-pressed="false"
+          title="Click to show IN PROGRESS faults only"
+          onclick="toggleFaultStatusFilter('IN PROGRESS')"
+          onkeydown="handleStatusCardKeydown(event, 'IN PROGRESS')"
+        >
+          <div class="summary-card-top">
+            <span class="summary-icon">🔧</span>
+            <span class="summary-label">In Progress</span>
+          </div>
+          <span id="stat-in_progress" class="summary-value">0</span>
+        </div>
+
+        <div
+          class="summary-card is-parts"
+          data-status="AWAITING PARTS"
+          role="button"
+          tabindex="0"
+          aria-pressed="false"
+          title="Click to show AWAITING PARTS faults only"
+          onclick="toggleFaultStatusFilter('AWAITING PARTS')"
+          onkeydown="handleStatusCardKeydown(event, 'AWAITING PARTS')"
+        >
+          <div class="summary-card-top">
+            <span class="summary-icon">📦</span>
+            <span class="summary-label">Awaiting Parts</span>
+          </div>
+          <span id="stat-awaiting_parts" class="summary-value">0</span>
+        </div>
+
+        <div
+          class="summary-card is-complete"
+          data-status="COMPLETE"
+          role="button"
+          tabindex="0"
+          aria-pressed="false"
+          title="Click to show COMPLETE faults only"
+          onclick="toggleFaultStatusFilter('COMPLETE')"
+          onkeydown="handleStatusCardKeydown(event, 'COMPLETE')"
+        >
+          <div class="summary-card-top">
+            <span class="summary-icon">✅</span>
+            <span class="summary-label">Completed</span>
+          </div>
+          <span id="stat-complete" class="summary-value">0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRIORITY OVERVIEW -->
+    <section class="medical-block">
+      <div class="medical-block-head">
+        <h3>Priority Overview</h3>
+        <p>Distribution of maintenance requests by priority level</p>
+      </div>
+
+      <div class="priority-grid">
+        <div
+          class="priority-card is-critical"
+          data-priority="CRITICAL"
+          role="button"
+          tabindex="0"
+          aria-pressed="false"
+          title="Click to show Critical faults only"
+          onclick="toggleFaultPriorityFilter('CRITICAL')"
+          onkeydown="handlePriorityCardKeydown(event, 'CRITICAL')"
+        >
+          <span class="priority-icon">🚨</span>
+          <div class="priority-info">
+            <span class="priority-label">Critical</span>
+            <span id="stat-critical" class="priority-value">0</span>
+          </div>
+        </div>
+
+        <div
+          class="priority-card is-high"
+          data-priority="HIGH"
+          role="button"
+          tabindex="0"
+          aria-pressed="false"
+          title="Click to show High faults only"
+          onclick="toggleFaultPriorityFilter('HIGH')"
+          onkeydown="handlePriorityCardKeydown(event, 'HIGH')"
+        >
+          <span class="priority-icon">⚠️</span>
+          <div class="priority-info">
+            <span class="priority-label">High</span>
+            <span id="stat-high" class="priority-value">0</span>
+          </div>
+        </div>
+
+        <div
+          class="priority-card is-medium"
+          data-priority="MEDIUM"
+          role="button"
+          tabindex="0"
+          aria-pressed="false"
+          title="Click to show Medium faults only"
+          onclick="toggleFaultPriorityFilter('MEDIUM')"
+          onkeydown="handlePriorityCardKeydown(event, 'MEDIUM')"
+        >
+          <span class="priority-icon">🔔</span>
+          <div class="priority-info">
+            <span class="priority-label">Medium</span>
+            <span id="stat-medium" class="priority-value">0</span>
+          </div>
+        </div>
+
+        <div
+          class="priority-card is-low"
+          data-priority="LOW"
+          role="button"
+          tabindex="0"
+          aria-pressed="false"
+          title="Click to show Low faults only"
+          onclick="toggleFaultPriorityFilter('LOW')"
+          onkeydown="handlePriorityCardKeydown(event, 'LOW')"
+        >
+          <span class="priority-icon">📉</span>
+          <div class="priority-info">
+            <span class="priority-label">Low</span>
+            <span id="stat-low" class="priority-value">0</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADD FAULT + DEVICE INVENTORY -->
+    <section class="medical-actions">
+      <button
+        type="button"
+        class="add-fault-btn"
+        onclick="openFaultForm()"
+      >
+        + Add Fault
+      </button>
+
+      <button
+        type="button"
+        class="device-inventory-btn"
+        onclick="openDeviceInventory()"
+      >
+        📋 Device Inventory
+      </button>
+    </section>
+
+    <!-- FAULT REGISTRATION FORM (existing workflow, English labels) -->
+    <section
+      id="faultForm"
+      class="fault-form"
+      style="display:none;"
+    >
+      <div class="fault-form-head">
+        <div class="fault-form-title">
+          <div class="fault-form-icon">🩺</div>
+          <div>
+            <h3>Report Medical Device Fault</h3>
+            <p>Record the device details and a full description of the reported fault.</p>
+          </div>
+        </div>
+        <button type="button" class="fault-form-close" onclick="closeFaultForm()" aria-label="Close form">×</button>
+      </div>
+
+      <p class="fault-required-note">
+        Fields marked with <span class="required-mark">*</span> are required.
+      </p>
+
+      <!-- DEVICE INFORMATION -->
+      <div class="form-section">
+        <div class="form-section-title">
+          <span class="form-section-icon">🔧</span>
+          Device Information
+        </div>
+
+        <div class="fault-form-grid">
+          <div class="fault-field">
+            <label for="faultDevice">Device Name <span class="required-mark">*</span></label>
+            <select id="faultDevice" class="medical-input" onchange="onDeviceSelectChange(); clearFaultFieldError(this);">
+              <option value="">Select device...</option>
+            </select>
+            <span id="error-faultDevice" class="field-error"></span>
+            <span id="faultDeviceHint" class="fault-device-hint"></span>
+          </div>
+
+          <div class="fault-field">
+            <label for="faultSerial">Serial Number <span class="required-mark">*</span></label>
+            <input type="text" id="faultSerial" class="medical-input" placeholder="Enter the device serial number" autocomplete="off" oninput="clearFaultFieldError(this)">
+            <span id="error-faultSerial" class="field-error"></span>
+          </div>
+
+          <div class="fault-field">
+            <label for="faultBrand">Brand</label>
+            <input type="text" id="faultBrand" class="medical-input" readonly placeholder="Filled automatically">
+          </div>
+
+          <div class="fault-field">
+            <label for="faultOrigin">Country of Origin</label>
+            <input type="text" id="faultOrigin" class="medical-input" readonly placeholder="Filled automatically">
+          </div>
+
+          <!-- LOCATION (base list + locations saved in Firestore) -->
+          <div class="fault-field is-wide">
+            <label for="faultLocation">Location</label>
+            <select id="faultLocation" class="medical-input" onchange="onFaultLocationChange(); clearFaultFieldError(this);">
+              <option value="">Select location...</option>
+            </select>
+            <span id="error-faultLocation" class="field-error"></span>
+
+            <!-- إدخال موقع جديد (يظهر عند اختيار "+ Add New Location") -->
+            <div id="faultLocationNewRow" class="fault-location-new-row" style="display:none;">
+              <input type="text" id="faultLocationNewName" class="medical-input" placeholder="Enter the new location name" autocomplete="off" onkeydown="onFaultLocationNewNameKeydown(event)" oninput="clearFaultFieldError(this)">
+              <button type="button" id="faultLocationProceedBtn" class="fault-location-proceed-btn" onclick="proceedWithNewFaultLocation()">متابعة</button>
+            </div>
+            <span id="error-faultLocationNewName" class="field-error"></span>
+
+            <!-- سؤال حفظ الموقع الجديد -->
+            <div id="faultLocationSaveQuestion" class="fault-location-question" style="display:none;">
+              <p class="fault-location-question-text">هل تريد حفظ هذا الموقع إلى القائمة المنسدلة؟</p>
+              <div class="fault-location-question-actions">
+                <button type="button" id="faultLocationSaveBtn" class="fault-location-btn is-save" onclick="saveNewFaultLocationToList()">نعم، حفظ</button>
+                <button type="button" id="faultLocationUseOnceBtn" class="fault-location-btn is-once" onclick="useNewFaultLocationOnce()">لا، استخدام لهذا الجهاز فقط</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FAULT DETAILS -->
+      <div class="form-section">
+        <div class="form-section-title">
+          <span class="form-section-icon">📝</span>
+          Fault Details
+        </div>
+
+        <div class="fault-form-grid">
+          <div class="fault-field is-wide">
+            <label for="faultDescription">Fault Description <span class="required-mark">*</span></label>
+            <textarea id="faultDescription" class="medical-input" rows="6" placeholder="Describe the fault, its symptoms and any relevant observations..." oninput="clearFaultFieldError(this)"></textarea>
+            <span id="error-faultDescription" class="field-error"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- REPORTING INFORMATION -->
+      <div class="form-section">
+        <div class="form-section-title">
+          <span class="form-section-icon">👤</span>
+          Reporting Information
+        </div>
+
+        <div class="fault-form-grid">
+          <div class="fault-field">
+            <label for="faultReportedBy">Reported By <span class="required-mark">*</span></label>
+            <input type="text" id="faultReportedBy" class="medical-input" placeholder="Name of the person reporting the fault" autocomplete="off" oninput="clearFaultFieldError(this)">
+            <span id="error-faultReportedBy" class="field-error"></span>
+          </div>
+
+        <div class="fault-field">
+            <label for="faultPriority">Priority <span class="required-mark">*</span></label>
+            <select id="faultPriority" class="medical-input" onchange="clearFaultFieldError(this)">
+              <option value="">Select priority...</option>
+              <option value="CRITICAL">Critical</option>
+              <option value="HIGH">High</option>
+              <option value="MEDIUM" selected>Medium</option>
+              <option value="LOW">Low</option>
+            </select>
+            <span id="error-faultPriority" class="field-error"></span>
+          </div>
+
+          <div class="fault-field">
+            <label for="faultStatus">Status <span class="required-mark">*</span></label>
+            <select id="faultStatus" class="medical-input" onchange="clearFaultFieldError(this)">
+              <option value="">Select status...</option>
+              <option value="NEW" selected>New</option>
+              <option value="IN PROGRESS">In Progress</option>
+              <option value="AWAITING PARTS">Awaiting Parts</option>
+              <option value="COMPLETE">Complete</option>
+            </select>
+            <span id="error-faultStatus" class="field-error"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="fault-form-actions">
+        <button type="button" id="saveFaultBtn" class="save-fault-btn" onclick="addFault()">
+          Save Request
+        </button>
+        <button type="button" class="cancel-fault-btn" onclick="closeFaultForm()">
+          Cancel
+        </button>
+      </div>
+    </section>
+
+    <!-- MAINTENANCE REQUESTS -->
+    <section class="medical-block" id="maintenanceRequestsSection">
+      <div class="medical-block-head is-row">
+        <div>
+          <h3>Maintenance Requests</h3>
+          <p>Open requests currently under maintenance</p>
+        </div>
+        <span id="pendingFaultCount" class="medical-count">0</span>
+      </div>
+
+      <!-- شريط فلتر الأولوية (يظهر فقط عند الضغط على بطاقة في Priority Overview) -->
+      <div
+        id="faultPriorityFilterBar"
+        class="fault-priority-filter-bar"
+        style="display:none;"
+        role="status"
+        aria-live="polite"
+      >
+        <span class="fault-priority-filter-info">
+          <span class="fault-priority-filter-tag">Priority: <strong id="faultPriorityFilterLabel">All</strong></span>
+          <span id="faultPriorityFilterCount" class="fault-priority-filter-count">0 faults</span>
+        </span>
+        <button
+          type="button"
+          class="fault-priority-filter-clear"
+          onclick="clearFaultPriorityFilter()"
+          title="Remove the priority filter and show all requests"
+        >
+          ✕ All Priorities
+        </button>
+      </div>
+
+      <!-- شريط فلتر الحالة (يظهر فقط عند الضغط على بطاقة في Status Summary) -->
+      <div
+        id="faultStatusFilterBar"
+        class="fault-status-filter-bar"
+        style="display:none;"
+        role="status"
+        aria-live="polite"
+      >
+        <span class="fault-status-filter-info">
+          <span class="fault-status-filter-tag">Status: <strong id="faultStatusFilterLabel">All</strong></span>
+          <span id="faultStatusFilterCount" class="fault-status-filter-count">0 faults</span>
+        </span>
+        <button
+          type="button"
+          class="fault-status-filter-clear"
+          onclick="clearFaultStatusFilter()"
+          title="Remove the status filter and show all requests"
+        >
+          ✕ All Statuses
+        </button>
+      </div>
+
+      <div id="pendingFaults" class="requests-grid">
+        <div class="requests-empty">
+          <div class="requests-empty-icon">🛠️</div>
+          <strong>No maintenance requests found.</strong>
+          <p>Use “+ Add Fault” to register a new maintenance request.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- RECENT (COMPLETED) REQUESTS -->
+    <section class="medical-block" id="completedRequestsSection">
+      <div
+        class="medical-block-head is-row"
+        id="completedRequestsToggle"
+        role="button"
+        tabindex="0"
+        aria-expanded="false"
+        aria-controls="completedFaults"
+        onclick="toggleCompletedRequestsSection()"
+        onkeydown="handleCompletedRequestsToggleKeydown(event)"
+      >
+        <div>
+          <h3>Complete Request</h3>
+          <p>Requests that have been fully serviced</p>
+        </div>
+        <div class="medical-block-head-right">
+          <span id="completedFaultCount" class="medical-count is-complete">0</span>
+          <span class="medical-block-chevron" id="completedRequestsChevron" aria-hidden="true">▸</span>
+        </div>
+      </div>
+
+      <div id="completedFaults" class="requests-grid is-collapsed">
+        <div class="requests-empty">
+          <div class="requests-empty-icon">✅</div>
+          <strong>No completed requests yet.</strong>
+          <p>Serviced requests will appear here.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- EXCEL PULL ACTIVITY -->
+    <section class="medical-block">
+      <div class="medical-block-head">
+        <h3>Excel Data Pull</h3>
+        <p>Pull medical device data from the official Excel inventory file</p>
+      </div>
+      <div class="medical-actions" style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button type="button" class="inventory-btn" onclick="pullMedicalDevicesFromExcel()">
+          سحب ملف Excel
+        </button>
+        <span id="excelPullStatus" class="inventory-hint"></span>
+        <button type="button" id="excelDownloadBtn" class="inventory-btn" style="display:none;" onclick="downloadMedicalExportFile()">
+          ⬇️ تنزيل ملف Excel
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MEDICAL DEVICE INVENTORY (real Excel inventory, English / LTR) -->
+
+  <main
+    id="deviceInventoryPage"
+    class="page"
+  >
+
+    <div class="medical-topbar">
+      <button type="button" class="medical-back-btn" onclick="openMedicalDevices()">
+        ← Back to Medical Devices
+      </button>
+      <span id="inventorySourceBadge" class="inventory-source-badge">Excel inventory</span>
+    </div>
+
+    <!-- PAGE HEADER -->
+    <header class="medical-header">
+      <div class="medical-header-icon">🧾</div>
+      <div class="medical-header-text">
+        <h2>Device Inventory</h2>
+        <p>Complete medical device list loaded from the official Excel inventory file</p>
+      </div>
+    </header>
+
+    <!-- SUMMARY -->
+    <section class="inventory-summary">
+      <div class="inventory-summary-card is-total">
+        <span class="inventory-summary-label">Total Devices</span>
+        <span id="inventoryTotalCount" class="inventory-summary-value">0</span>
+      </div>
+
+      <div class="inventory-summary-card is-brands">
+        <span class="inventory-summary-label">Brands / Manufacturers</span>
+        <span id="inventoryBrandCount" class="inventory-summary-value">0</span>
+      </div>
+
+      <div class="inventory-summary-card is-countries">
+        <span class="inventory-summary-label">Countries of Origin</span>
+        <span id="inventoryCountryCount" class="inventory-summary-value">0</span>
+      </div>
+    </section>
+
+    <!-- SEARCH -->
+    <section class="inventory-toolbar">
+      <div class="inventory-search">
+        <span class="inventory-search-icon">🔍</span>
+        <input
+          type="text"
+          id="inventorySearch"
+          placeholder="Search by device name, brand or country of origin..."
+          autocomplete="off"
+          oninput="onMedicalInventorySearch(this.value)"
+        >
+      </div>
+
+      <button type="button" class="inventory-btn" onclick="clearMedicalInventorySearch()">
+        Clear
+      </button>
+
+      <button type="button" class="inventory-btn" onclick="reloadMedicalInventory()">
+        Reload
+      </button>
+    </section>
+
+    <!-- COUNT -->
+    <div class="inventory-meta-line">
+      <span id="inventoryCountLabel" class="inventory-count-pill">Total Devices: 0</span>
+      <span id="inventoryResultHint" class="inventory-hint"></span>
+    </div>
+
+    <!-- LOADING STATE -->
+    <div id="inventoryLoading" class="inventory-state">
+      <div class="inventory-spinner"></div>
+      <strong>Loading device inventory…</strong>
+      <p>Reading the Excel inventory file. This may take a moment.</p>
+    </div>
+
+    <!-- ERROR STATE -->
+    <div id="inventoryError" class="inventory-state is-error" style="display:none;">
+      <div class="inventory-state-icon">⚠️</div>
+      <strong>Unable to load the device inventory.</strong>
+      <p id="inventoryErrorText">Unknown error.</p>
+      <button type="button" class="inventory-retry-btn" onclick="reloadMedicalInventory()">
+        Try Again
+      </button>
+    </div>
+
+    <!-- EMPTY STATE (NO RESULTS) -->
+    <div id="inventoryEmpty" class="inventory-state" style="display:none;">
+      <div class="inventory-state-icon">🔎</div>
+      <strong>No matching devices found.</strong>
+      <p>No device matches your search. Try another device name, brand or country of origin.</p>
+    </div>
+
+    <!-- INVENTORY TABLE -->
+    <section id="inventoryTableWrap" class="inventory-table-wrap" style="display:none;">
+      <div class="inventory-table-scroll">
+        <table class="inventory-table">
+          <thead>
+            <tr>
+              <th class="inventory-th-index">#</th>
+              <th>Device Name</th>
+              <th>Brand / Manufacturer</th>
+              <th>Country of Origin</th>
+              <th class="inventory-th-qty">Quantity</th>
+            </tr>
+          </thead>
+          <tbody id="inventoryTableBody"></tbody>
+        </table>
+      </div>
+      <div class="inventory-table-foot">
+        <span>Data source: official Excel inventory file — one row per physical Excel record (duplicate names stay separate).</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- PURCHASES -->
+
+  <main
+    id="purchasesPage"
+    class="page"
+  >
+
+<div class="navigation">
+
+  <button
+    type="button"
+    onclick="goHome()"
+  >
+    → الرئيسية
+  </button>
+
+</div>
+
+
+<section class="intro">
+
+  <div class="intro-icon">🛒</div>
+
+  <div>
+
+    <h2>المشتريات</h2>
+
+    <p>إدارة طلبات شراء المواد والمستلزمات</p>
+
+  </div>
+
+</section>
+
+
+<section class="purchase-action">
+
+  <button
+    type="button"
+    class="add-purchase-button"
+    onclick="openPurchaseForm()"
+  >
+
+    <span class="add-purchase-icon">+</span>
+
+    <span>طلب شراء</span>
+
+  </button>
+
+</section>
+
+
+<section
+  id="purchaseForm"
+  class="purchase-form"
+  style="display: none;"
+>
+
+  <div class="purchase-form-header">
+
+    <div>
+
+      <h3>طلب شراء جديد</h3>
+
+      <p>أدخل تفاصيل المادة المطلوبة</p>
+
+    </div>
+
+    <button
+      type="button"
+      class="close-purchase-form"
+      onclick="closePurchaseForm()"
+      aria-label="إغلاق"
+    >
+      ×
+    </button>
+
+  </div>
+
+
+  <div class="form-group">
+
+    <label for="purchaseItem">
+      المادة المطلوبة
+    </label>
+
+    <input
+      id="purchaseItem"
+      type="text"
+      placeholder="مثال: إسمنت"
+      autocomplete="off"
+    >
+
+  </div>
+
+
+  <div class="form-group">
+
+    <label for="purchaseUnit">
+      الوحدة
+    </label>
+
+    <input
+      id="purchaseUnit"
+      type="text"
+      placeholder="مثال: كيس، قطعة، متر، لتر"
+      autocomplete="off"
+    >
+
+  </div>
+
+
+  <div class="form-group">
+
+    <label for="purchaseQuantity">
+      العدد
+    </label>
+
+    <input
+      id="purchaseQuantity"
+      type="number"
+      min="0.01"
+      step="any"
+      placeholder="أدخل العدد"
+    >
+
+  </div>
+
+
+  <div class="purchase-form-buttons">
+
+    <button
+      type="button"
+      class="save-purchase-button"
+      onclick="addPurchase()"
+    >
+      إضافة
+    </button>
+
+    <button
+      type="button"
+      class="cancel-purchase-button"
+      onclick="closePurchaseForm()"
+    >
+      إلغاء
+    </button>
+
+  </div>
+
+</section>
+
+
+<section class="purchase-section">
+
+  <div class="purchase-section-header">
+
+    <div>
+
+      <h3>طلبات الشراء</h3>
+
+      <p>الطلبات التي لم يتم شراؤها بعد</p>
+
+    </div>
+
+    <span
+      id="pendingPurchaseCount"
+      class="purchase-count"
+    >
+      0
+    </span>
+
+  </div>
+
+
+  <div
+    id="pendingPurchases"
+    class="purchases-list"
+  >
+
+    <div class="empty-purchases">
+
+      <div class="empty-purchases-icon">🛒</div>
+
+      <strong>لا توجد طلبات شراء</strong>
+
+      <span>
+        اضغط على "طلب شراء" لإضافة مادة جديدة
+      </span>
+
+    </div>
+
+  </div>
+
+</section>
+
+
+<section class="purchase-section completed-purchases-section">
+
+  <div class="purchase-section-header">
+
+    <div>
+
+      <h3>تم تجهيزه</h3>
+
+      <p>المواد التي تم شراؤها وتجهيزها</p>
+
+    </div>
+
+    <span
+      id="completedPurchaseCount"
+      class="purchase-count completed-count"
+    >
+      0
+    </span>
+
+  </div>
+
+
+  <div
+    id="completedPurchases"
+    class="purchases-list"
+  >
+
+    <div class="empty-purchases completed-empty">
+
+      <div class="empty-purchases-icon">📦</div>
+
+      <strong>لا توجد مواد مجهزة</strong>
+
+      <span>
+        الطلبات التي يتم شراؤها ستظهر هنا
+      </span>
+
+    </div>
+
+  </div>
+
+</section>
+
+  </main>
+
+  <!-- REPORTS -->
+
+  <main
+    id="reportsPage"
+    class="page"
+  >
+
+<div class="navigation">
+
+  <button
+    type="button"
+    onclick="goHome()"
+  >
+    → الرئيسية
+  </button>
+
+</div>
+
+
+<section class="intro">
+
+  <div class="intro-icon">📋</div>
+
+  <div>
+
+    <h2>التقرير اليومي</h2>
+
+    <p>تسجيل ومتابعة التقارير اليومية</p>
+
+  </div>
+
+</section>
+
+
+<div class="report-action">
+
+  <button
+    type="button"
+    class="add-report-button"
+    onclick="openAddReport()"
+  >
+
+    <span>+</span>
+
+    إضافة تقرير
+
+  </button>
+
+</div>
+
+
+<section
+  id="reportsList"
+  class="reports-list"
+>
+
+  <div class="empty-reports">
+
+    <div class="empty-reports-icon">📋</div>
+
+    <strong>لا توجد تقارير حالياً</strong>
+
+    <span>
+      اضغط على "إضافة تقرير" لإنشاء أول تقرير
+    </span>
+
+  </div>
+
+</section>
+
+  </main>
+
+  <!-- ADD REPORT -->
+
+  <main
+    id="addReportPage"
+    class="page"
+  >
+
+<div class="navigation">
+
+  <button
+    type="button"
+    onclick="openReports()"
+  >
+    → التقارير
+  </button>
+
+</div>
+
+
+<section class="intro">
+
+  <div class="intro-icon">📝</div>
+
+  <div>
+
+    <h2>إضافة تقرير</h2>
+
+    <p>أدخل تفاصيل التقرير اليومي</p>
+
+  </div>
+
+</section>
+
+
+<section class="report-form">
+
+  <div class="form-group">
+
+    <label for="reportDay">
+      اليوم
+    </label>
+
+    <input
+      id="reportDay"
+      type="text"
+      readonly
+      placeholder="سيظهر اليوم تلقائياً"
+    >
+
+  </div>
+
+
+  <div class="form-group">
+
+    <label for="reportDate">
+      التاريخ
+    </label>
+
+    <select
+      id="reportDate"
+      onchange="updateDayFromDate()"
+    >
+      <option value="">
+        اختر التاريخ
+      </option>
+
+    </select>
+
+  </div>
+
+
+  <div class="form-group">
+
+    <label for="reportText">
+      تفاصيل التقرير
+    </label>
+
+    <textarea
+      id="reportText"
+      rows="7"
+      placeholder="اكتب تفاصيل التقرير هنا..."
+    ></textarea>
+
+  </div>
+
+
+  <div class="report-form-buttons">
+
+    <button
+      type="button"
+      class="save-report-button"
+      onclick="saveReport()"
+    >
+      حفظ التقرير
+    </button>
+
+    <button
+      type="button"
+      class="cancel-report-button"
+      onclick="openReports()"
+    >
+      إلغاء
+    </button>
+
+  </div>
+
+</section>
+
+  </main>
+
+  <!-- ===================================================
+  TASKS - ENGINEERS
+  ==================================================== -->
+
+  <main
+    id="tasksPage"
+    class="page"
+  >
+
+<div class="navigation">
+
+  <button
+    type="button"
+    onclick="goHome()"
+  >
+    → الرئيسية
+  </button>
+
+</div>
+
+
+<section class="intro">
+
+  <div class="intro-icon">✅</div>
+
+  <div>
+
+    <h2>المهام</h2>
+
+    <p>اختر المهندس لمتابعة وإضافة المهام</p>
+
+  </div>
+
+</section>
+
+
+<section class="engineers-grid">
+
+  <button
+    type="button"
+    class="engineer-card"
+    onclick="openEngineerTasks('م. يوسف')"
+    data-engineer="م. يوسف"
+  >
+    <div class="engineer-icon">👨‍💼</div>
+    <div class="engineer-name">م. يوسف</div>
+    <div class="engineer-stats">
+      <span class="engineer-stat">المضاف: <b class="engineer-added-count">0</b></span>
+      <span class="engineer-stat done">المنجز: <b class="engineer-done-count">0</b></span>
+    </div>
+  </button>
+
+
+  <button
+    type="button"
+    class="engineer-card"
+    onclick="openEngineerTasks('م. محمد')"
+    data-engineer="م. محمد"
+  >
+    <div class="engineer-icon">👨‍💼</div>
+    <div class="engineer-name">م. محمد</div>
+    <div class="engineer-stats">
+      <span class="engineer-stat">المضاف: <b class="engineer-added-count">0</b></span>
+      <span class="engineer-stat done">المنجز: <b class="engineer-done-count">0</b></span>
+    </div>
+  </button>
+
+
+  <button
+    type="button"
+    class="engineer-card"
+    onclick="openEngineerTasks('م. أحمد')"
+    data-engineer="م. أحمد"
+  >
+    <div class="engineer-icon">👨‍💼</div>
+    <div class="engineer-name">م. أحمد</div>
+    <div class="engineer-stats">
+      <span class="engineer-stat">المضاف: <b class="engineer-added-count">0</b></span>
+      <span class="engineer-stat done">المنجز: <b class="engineer-done-count">0</b></span>
+    </div>
+  </button>
+
+
+  <button
+    type="button"
+    class="engineer-card"
+    onclick="openEngineerTasks('م. بلال')"
+    data-engineer="م. بلال"
+  >
+    <div class="engineer-icon">👨‍💼</div>
+    <div class="engineer-name">م. بلال</div>
+    <div class="engineer-stats">
+      <span class="engineer-stat">المضاف: <b class="engineer-added-count">0</b></span>
+      <span class="engineer-stat done">المنجز: <b class="engineer-done-count">0</b></span>
+    </div>
+  </button>
+
+
+  <button
+    type="button"
+    class="engineer-card"
+    onclick="openEngineerTasks('م. حسين')"
+    data-engineer="م. حسين"
+  >
+    <div class="engineer-icon">👨‍💼</div>
+    <div class="engineer-name">م. حسين</div>
+    <div class="engineer-stats">
+      <span class="engineer-stat">المضاف: <b class="engineer-added-count">0</b></span>
+      <span class="engineer-stat done">المنجز: <b class="engineer-done-count">0</b></span>
+    </div>
+  </button>
+
+
+  <button
+    type="button"
+    class="engineer-card"
+    onclick="openEngineerTasks('د. إبراهيم')"
+    data-engineer="د. إبراهيم"
+  >
+    <div class="engineer-icon">👨‍⚕️</div>
+    <div class="engineer-name">د. إبراهيم</div>
+    <div class="engineer-stats">
+      <span class="engineer-stat">المضاف: <b class="engineer-added-count">0</b></span>
+      <span class="engineer-stat done">المنجز: <b class="engineer-done-count">0</b></span>
+    </div>
+  </button>
+
+
+  <button
+    type="button"
+    class="engineer-card"
+    onclick="openEngineerTasks('م. نور')"
+    data-engineer="م. نور"
+  >
+    <div class="engineer-icon">👨‍💼</div>
+    <div class="engineer-name">م. نور</div>
+    <div class="engineer-stats">
+      <span class="engineer-stat">المضاف: <b class="engineer-added-count">0</b></span>
+      <span class="engineer-stat done">المنجز: <b class="engineer-done-count">0</b></span>
+    </div>
+  </button>
+
+</section>
+
+  </main>
+
+  <!-- ===================================================
+  ENGINEER TASKS
+  ==================================================== -->
+
+  <main
+    id="engineerTasksPage"
+    class="page"
+  >
+
+<div class="navigation">
+
+  <button
+    type="button"
+    onclick="openTasks()"
+  >
+    → المهندسين
+  </button>
+
+</div>
+
+
+<section class="selected-engineer">
+
+  <strong id="selectedEngineerName">
+    المهندس
+  </strong>
+
+  <button
+    type="button"
+    class="back-engineers-button"
+    onclick="openTasks()"
+  >
+    تغيير المهندس
+  </button>
+
+</section>
+
+
+<section class="tasks-action">
+
+  <button
+    type="button"
+    class="add-task-button"
+    onclick="openTaskForm()"
+  >
+    ＋ إضافة مهمة
+  </button>
+
+</section>
+
+
+<!-- نموذج إضافة المهمة -->
+
+<section
+  id="taskForm"
+  class="task-form"
+  style="display:none;"
+>
+
+  <div class="task-form-header">
+
+    <div>
+
+      <h3>إضافة مهمة جديدة</h3>
+
+      <p id="taskFormEngineer">
+        المهمة للمهندس
+      </p>
+
+    </div>
+
+    <button
+      type="button"
+      class="close-task-form"
+      onclick="closeTaskForm()"
+    >
+      ×
+    </button>
+
+  </div>
+
+
+  <div class="form-group">
+
+    <label for="taskText">
+      تفاصيل المهمة
+    </label>
+
+    <textarea
+      id="taskText"
+      rows="5"
+      placeholder="اكتب تفاصيل المهمة هنا..."
+    ></textarea>
+
+  </div>
+
+
+  <div class="task-form-buttons">
+
+    <button
+      type="button"
+      class="save-task-button"
+      onclick="addTask()"
+    >
+      إضافة المهمة
+    </button>
+
+    <button
+      type="button"
+      class="cancel-task-button"
+      onclick="closeTaskForm()"
+    >
+      إلغاء
+    </button>
+
+  </div>
+
+</section>
+
+
+<!-- المهام الحالية -->
+
+<section class="tasks-section">
+
+  <div class="tasks-section-header">
+
+    <div>
+
+      <h3>المهام الحالية</h3>
+
+      <p>المهام التي لم يتم إنجازها بعد</p>
+
+    </div>
+
+    <span
+      id="pendingTaskCount"
+      class="task-count"
+    >
+      0
+    </span>
+
+  </div>
+
+
+  <div id="pendingTasks">
+
+    <div class="empty-tasks">
+
+      <div class="empty-tasks-icon">📋</div>
+
+      <strong>لا توجد مهام حالياً</strong>
+
+      <p>اضغط على إضافة مهمة لإنشاء مهمة جديدة</p>
+
+    </div>
+
+  </div>
+
+</section>
+
+
+<!-- المهام المنجزة -->
+
+<section class="tasks-section">
+
+  <div class="tasks-section-header">
+
+    <div>
+
+      <h3>المهام المنجزة</h3>
+
+      <p>المهام التي تم إنجازها</p>
+
+    </div>
+
+    <span
+      id="completedTaskCount"
+      class="task-count completed-task-count"
+    >
+      0
+    </span>
+
+  </div>
+
+
+  <div id="completedTasks">
+
+    <div class="empty-tasks">
+
+      <div class="empty-tasks-icon">✅</div>
+
+      <strong>لا توجد مهام منجزة</strong>
+
+      <p>المهام المكتملة ستظهر هنا</p>
+
+    </div>
+
+  </div>
+
+</section>
+
+  </main>
+
+  <!-- ===================================================
+  NOTIFICATIONS
+  ==================================================== -->
+
+  <main
+    id="notificationsPage"
+    class="page"
+  >
+
+<div class="navigation">
+
+  <button
+    type="button"
+    onclick="goHome()"
+  >
+    → الرئيسية
+  </button>
+
+</div>
+
+
+<section class="intro">
+
+  <div class="intro-icon">🔔</div>
+
+  <div>
+
+    <h2>الإشعارات</h2>
+
+    <p>آخر التحديثات والتنبيهات</p>
+
+  </div>
+
+</section>
+
+
+<section class="notif-action">
+
+  <button
+    type="button"
+    class="enable-notifications-button"
+    onclick="enablePushNotifications()"
+  >
+    🔔 تفعيل الإشعارات على الموبايل
+  </button>
+
+</section>
+
+
+<section
+  id="notificationsList"
+  class="notifications-list"
+>
+
+  <div class="empty-notifications">
+
+    <div class="empty-notifications-icon">🔔</div>
+
+    <strong>لا توجد إشعارات بعد</strong>
+
+    <span>ستظهر هنا التحديثات فور حدوثها</span>
+
+  </div>
+
+</section>
+
+  </main>
+
+  <!-- =====================================================
+  MECHANICS (قسم الميكانيك)
+  ====================================================== -->
+
+  <main
+    id="mechanicsPage"
+    class="page"
+  >
+
+  <style>
+    #mechanicsPage { --mech-green:#14724e; --mech-dark:#25312b; --mech-muted:#89928d; --mech-border:#e1e6e3; --mech-ink:#1f2937; }
+    #mechanicsPage .mech-back { display:inline-block; margin:14px 16px 4px; padding:8px 14px; border:1px solid var(--mech-border); border-radius:12px; background:#fff; color:var(--mech-green); font:inherit; font-weight:700; cursor:pointer; }
+    #mechanicsPage .mech-head { display:flex; align-items:center; gap:14px; padding:12px 18px 16px; }
+    #mechanicsPage .mech-head-icon { width:54px; height:54px; flex-shrink:0; display:flex; align-items:center; justify-content:center; border-radius:17px; background:#e2f0e9; font-size:28px; }
+    #mechanicsPage .mech-head h2 { margin:0; font-size:23px; font-weight:850; color:var(--mech-dark); letter-spacing:-.4px; }
+    #mechanicsPage .mech-head p { margin:4px 0 0; font-size:12px; color:var(--mech-muted); }
+
+    #mechanicsPage .mech-stat-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:0 16px; }
+    @media (min-width:760px){ #mechanicsPage .mech-stat-grid{ grid-template-columns:repeat(4,minmax(0,1fr)); } }
+    #mechanicsPage .mech-stat { display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:13px 12px; border:1px solid var(--mech-border); border-top:4px solid #cbd5e1; border-radius:15px; background:#fff; text-align:right; font:inherit; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,.05); transition:transform .12s ease; }
+    #mechanicsPage .mech-stat:active { transform:scale(.97); }
+    #mechanicsPage .mech-stat.is-active { outline:2px solid var(--mech-green); }
+    #mechanicsPage .mech-stat-top { display:flex; align-items:center; gap:7px; color:var(--mech-muted); font-size:12px; font-weight:700; }
+    #mechanicsPage .mech-stat-icon { font-size:17px; }
+    #mechanicsPage .mech-stat-val { font-size:25px; font-weight:850; color:var(--mech-dark); line-height:1; }
+    #mechanicsPage .mech-stat.is-danger { border-top-color:#dc2626; } #mechanicsPage .mech-stat.is-danger .mech-stat-val { color:#dc2626; }
+    #mechanicsPage .mech-stat.is-warn { border-top-color:#b56a05; } #mechanicsPage .mech-stat.is-warn .mech-stat-val { color:#b56a05; }
+    #mechanicsPage .mech-stat.is-ok { border-top-color:var(--mech-green); } #mechanicsPage .mech-stat.is-ok .mech-stat-val { color:var(--mech-green); }
+
+    #mechanicsPage .mech-section { margin:20px 16px 0; padding:15px; background:#fff; border:1px solid var(--mech-border); border-radius:18px; box-shadow:0 2px 10px rgba(0,0,0,.05); }
+    #mechanicsPage .mech-section-title { margin:0 0 4px; font-size:16px; font-weight:800; color:var(--mech-dark); }
+    #mechanicsPage .mech-section-sub { margin:0 0 12px; font-size:12px; color:var(--mech-muted); }
+    #mechanicsPage .mech-followup-item { padding:11px 0; border-bottom:1px solid var(--mech-border); }
+    #mechanicsPage .mech-followup-item:last-child { border-bottom:0; }
+    #mechanicsPage .mech-followup-title { font-weight:700; color:var(--mech-ink); font-size:14px; }
+    #mechanicsPage .mech-followup-meta { margin-top:4px; font-size:12px; color:var(--mech-muted); }
+    #mechanicsPage .mech-pill { display:inline-block; padding:2px 9px; border-radius:999px; font-size:11px; font-weight:700; }
+    #mechanicsPage .mech-pill.p-CRITICAL { background:#fee2e2; color:#b91c1c; }
+    #mechanicsPage .mech-pill.p-HIGH { background:#ffedd5; color:#b56a05; }
+    #mechanicsPage .mech-pill.p-MEDIUM { background:#e0e7ff; color:#3730a3; }
+    #mechanicsPage .mech-pill.p-LOW { background:#e5e7eb; color:#374151; }
+
+    #mechanicsPage .mech-dept-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; padding:0 16px; }
+    @media (min-width:640px){ #mechanicsPage .mech-dept-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media (min-width:1000px){ #mechanicsPage .mech-dept-grid{ grid-template-columns:repeat(3,minmax(0,1fr)); } }
+    #mechanicsPage .mech-dept { display:flex; flex-direction:column; gap:8px; padding:16px; border:1px solid var(--mech-border); border-top:4px solid var(--mech-green); border-radius:18px; background:#fff; text-align:right; font:inherit; cursor:pointer; box-shadow:0 4px 14px rgba(30,45,37,.06); transition:transform .14s ease; }
+    #mechanicsPage .mech-dept:active { transform:scale(.98); }
+    #mechanicsPage .mech-dept-top { display:flex; align-items:center; gap:12px; }
+    #mechanicsPage .mech-dept-icon { width:48px; height:48px; flex-shrink:0; display:flex; align-items:center; justify-content:center; border-radius:15px; background:#e2f0e9; font-size:25px; }
+    #mechanicsPage .mech-dept-name { font-size:16px; font-weight:800; color:var(--mech-dark); }
+    #mechanicsPage .mech-dept-en { font-size:11px; color:var(--mech-muted); font-weight:600; letter-spacing:.3px; }
+    #mechanicsPage .mech-dept-counts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 10px; margin-top:2px; }
+    #mechanicsPage .mech-count { display:flex; justify-content:space-between; font-size:12px; color:var(--mech-muted); }
+    #mechanicsPage .mech-count b { color:var(--mech-ink); font-weight:800; }
+    #mechanicsPage .mech-count.is-danger b { color:#dc2626; }
+    #mechanicsPage .mech-count.is-warn b { color:#b56a05; }
+    #mechanicsPage .mech-empty { padding:34px 16px; text-align:center; color:var(--mech-muted); }
+    #mechanicsPage .mech-empty-icon { font-size:40px; margin-bottom:8px; }
+    #mechanicsPage .mech-state { padding:12px 16px; margin:0 16px; border-radius:12px; font-size:13px; text-align:center; }
+    #mechanicsPage .mech-state.is-error { background:#fee2e2; color:#b91c1c; }
+    #mechanicsPage .mech-state.is-loading { background:#eef2f0; color:var(--mech-muted); }
+
+    #mechanicsPage .mech-tabs { display:flex; gap:8px; flex-wrap:wrap; padding:0 16px; margin:6px 0 12px; }
+    #mechanicsPage .mech-tab { flex:1 1 auto; min-width:110px; padding:10px 12px; border:1px solid var(--mech-border); border-radius:12px; background:#fff; color:var(--mech-dark); font:inherit; font-weight:700; font-size:13px; cursor:pointer; }
+    #mechanicsPage .mech-tab.is-active { background:var(--mech-green); border-color:var(--mech-green); color:#fff; }
+
+    #mechanicsPage .mech-toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:0 16px 12px; }
+    #mechanicsPage .mech-toolbar select, #mechanicsPage .mech-toolbar input[type="search"], #mechanicsPage .mech-toolbar input[type="text"] { font:inherit; padding:9px 11px; border:1px solid #cbd5e1; border-radius:10px; background:#fff; color:var(--mech-ink); }
+    #mechanicsPage .mech-toolbar .mech-btn { width:auto; }
+    #mechanicsPage .mech-btn { border:0; border-radius:12px; padding:11px 16px; background:var(--mech-green); color:#fff; font:inherit; font-weight:700; cursor:pointer; }
+    #mechanicsPage .mech-btn.is-secondary { background:#e5e7eb; color:#374151; }
+    #mechanicsPage .mech-btn:disabled { opacity:.6; cursor:not-allowed; }
+
+    #mechanicsPage .mech-card { padding:13px 14px; border:1px solid var(--mech-border); border-radius:15px; background:#fff; margin:0 16px 10px; box-shadow:0 2px 8px rgba(0,0,0,.04); }
+    #mechanicsPage .mech-card-title { margin:0; font-size:15px; font-weight:800; color:var(--mech-dark); }
+    #mechanicsPage .mech-card-meta { margin-top:5px; font-size:12px; color:var(--mech-muted); line-height:1.7; }
+    #mechanicsPage .mech-card-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+    #mechanicsPage .mech-card-actions .mech-btn { padding:8px 12px; font-size:13px; }
+    #mechanicsPage .mech-tagline { display:flex; gap:6px; flex-wrap:wrap; margin-top:7px; }
+
+    #mechanicsPage .mech-form-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:11px; }
+    @media (min-width:640px){ #mechanicsPage .mech-form-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    #mechanicsPage .mech-form-grid .full { grid-column:1/-1; }
+    #mechanicsPage .mech-form-grid label { display:flex; flex-direction:column; gap:5px; font-size:12px; font-weight:700; color:var(--mech-dark); }
+    #mechanicsPage .mech-form-grid input, #mechanicsPage .mech-form-grid select, #mechanicsPage .mech-form-grid textarea { font:inherit; font-weight:500; padding:9px 11px; border:1px solid #cbd5e1; border-radius:10px; background:#fff; color:var(--mech-ink); width:100%; }
+    #mechanicsPage .mech-form-grid textarea { resize:vertical; }
+    #mechanicsPage .mech-actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+
+    #mechanicsPage .mech-kv { display:grid; grid-template-columns:auto 1fr; gap:4px 10px; margin-top:8px; font-size:12.5px; }
+    #mechanicsPage .mech-kv dt { color:var(--mech-muted); font-weight:600; }
+    #mechanicsPage .mech-kv dd { margin:0; color:var(--mech-ink); font-weight:600; }
+
+    #mechanicsPage .mech-section { container-type: inline-size; }
+    #mechanicsPage .mech-hist-item { padding:9px 0; border-bottom:1px solid var(--mech-border); font-size:13px; }
+    #mechanicsPage .mech-hist-item:last-child { border-bottom:0; }
+    #mechanicsPage .mech-hist-status { font-weight:800; color:var(--mech-ink); }
+    #mechanicsPage .mech-hist-meta { font-size:11.5px; color:var(--mech-muted); margin-top:3px; }
+    #mechanicsPage .mech-field-error { color:#b91c1c; font-size:11.5px; margin-top:3px; }
+
+    /* ===== تنسيق احترافي للوحة المعلومات والأنظمة ===== */
+    #mechanicsPage #mechStats.mech-stat-grid { display:block; padding:0; }
+    #mechanicsPage .mech-stat-groups { display:flex; flex-direction:column; gap:14px; }
+    #mechanicsPage .mech-stat-group-title { display:flex; align-items:center; gap:8px; margin:0 0 8px; font-size:12.5px; font-weight:800; color:var(--mech-muted); letter-spacing:.2px; }
+    #mechanicsPage .mech-stat-group-title::after { content:""; flex:1; height:1px; background:var(--mech-border); }
+    #mechanicsPage .mech-stat-grid { padding:0; gap:10px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    #mechanicsPage .mech-stat-grid.is-three > .mech-stat:first-child { grid-column:1 / -1; }
+    #mechanicsPage .mech-stat { display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-areas:"icon val" "label label"; align-items:center; column-gap:8px; row-gap:8px; padding:12px; border:1px solid var(--mech-border); border-top:3px solid #cbd5e1; border-radius:14px; box-shadow:0 1px 6px rgba(0,0,0,.04); min-width:0; text-align:right; }
+    #mechanicsPage .mech-stat.is-danger { border-top-color:#dc2626; }
+    #mechanicsPage .mech-stat.is-warn { border-top-color:#b56a05; }
+    #mechanicsPage .mech-stat.is-ok { border-top-color:var(--mech-green); }
+    #mechanicsPage .mech-stat-top { display:contents; }
+    #mechanicsPage .mech-stat-icon { grid-area:icon; width:32px; height:32px; display:flex; align-items:center; justify-content:center; border-radius:10px; background:#f1f5f3; font-size:16px; }
+    #mechanicsPage .mech-stat-val { grid-area:val; justify-self:end; font-size:28px; font-weight:850; line-height:1; }
+    #mechanicsPage .mech-stat-label { grid-area:label; display:flex; flex-direction:column; gap:1px; line-height:1.35; min-width:0; font-size:12.5px; font-weight:700; color:var(--mech-muted); overflow-wrap:anywhere; }
+    #mechanicsPage .mech-stat-label small { font-size:10.5px; font-weight:600; color:#a3aaa6; direction:ltr; text-align:right; unicode-bidi:plaintext; }
+
+    #mechanicsPage .mech-dept-grid { grid-template-columns:minmax(0,1fr); }
+    #mechanicsPage .mech-dept { position:relative; gap:12px; }
+    #mechanicsPage .mech-dept-top { align-items:center; }
+    #mechanicsPage .mech-dept-top > div:nth-child(2) { flex:1 1 auto; min-width:0; }
+    #mechanicsPage .mech-dept::after { content:"←"; color:var(--mech-muted); font-size:18px; position:absolute; inset-inline-end:16px; top:24px; }
+    #mechanicsPage .mech-dept-en { direction:ltr; text-align:right; unicode-bidi:plaintext; }
+    #mechanicsPage .mech-dept-counts { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:0; }
+    #mechanicsPage .mech-count { flex-direction:column; justify-content:flex-start; align-items:flex-start; gap:3px; padding:8px 10px; background:#f6f8f7; border-radius:10px; font-size:11px; line-height:1.3; }
+    #mechanicsPage .mech-count b { font-size:19px; line-height:1.1; }
+    #mechanicsPage .mech-subhead { margin:22px 16px 10px; display:flex; flex-direction:column; gap:2px; }
+    #mechanicsPage .mech-subhead h3 { margin:0; font-size:16px; font-weight:800; color:var(--mech-dark); }
+    #mechanicsPage .mech-subhead span { font-size:12px; color:var(--mech-muted); }
+    #mechanicsPage .mech-followup-title { display:flex; flex-wrap:wrap; align-items:center; gap:6px; line-height:1.5; }
+    #mechanicsPage .mech-followup-meta { line-height:1.7; overflow-wrap:anywhere; }
+  </style>
+
+    <button type="button" class="mech-back" onclick="goHome()">→ الرئيسية</button>
+
+    <header class="mech-head">
+      <div class="mech-head-icon">⚙️</div>
+      <div>
+        <h2>الميكانيك</h2>
+        <p>إدارة ومتابعة الأنظمة الميكانيكية والصيانة والأعطال</p>
+      </div>
+    </header>
+
+    <div id="mechState" class="mech-state is-loading" hidden></div>
+
+    <div id="mechDashboardView">
+
+    <!-- لوحة الإحصائيات -->
+    <section class="mech-section" style="margin-bottom:4px;">
+      <h3 class="mech-section-title">لوحة المعلومات</h3>
+      <p class="mech-section-sub">اضغط على أي إحصائية لعرض السجلات المرتبطة بها</p>
+      <div class="mech-stat-grid" id="mechStats"></div>
+    </section>
+
+    <!-- الأعمال التي تحتاج إلى متابعة -->
+    <section class="mech-section">
+      <h3 class="mech-section-title">الأعمال التي تحتاج إلى متابعة</h3>
+      <p class="mech-section-sub">الأولويات العالية والأعمال المتأخرة أولاً</p>
+      <div id="mechFollowUp"></div>
+    </section>
+
+    <!-- الأقسام الفرعية الخمسة -->
+    <div class="mech-subhead"><h3>الأنظمة الميكانيكية</h3><span>Mechanical Systems — اضغط على النظام لفتحه</span></div>
+    <div class="mech-dept-grid" id="mechDepts"></div>
+
+    </div><!-- /mechDashboardView -->
+
+    <!-- عرض تفصيلي لإحصائية مختارة -->
+    <div id="mechStatView" hidden></div>
+
+    <!-- استعراض قسم: تبويبات + محتوى + نموذج -->
+    <div id="mechTabHost" hidden>
+      <section class="mech-section" style="margin-bottom:4px;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <button type="button" class="mech-back" style="margin:0;" onclick="mechGoDashboard()">→ رجوع</button>
+          <h3 class="mech-section-title" style="margin:0;" id="mechTabTitle"></h3>
+        </div>
+      </section>
+      <div class="mech-tabs" id="mechTabs">
+        <button type="button" class="mech-tab is-active" data-tab="equipment" onclick="mechSwitchTab('equipment')">المعدات</button>
+        <button type="button" class="mech-tab" data-tab="orders" onclick="mechSwitchTab('orders')">أوامر العمل</button>
+        <button type="button" class="mech-tab" data-tab="pm" onclick="mechSwitchTab('pm')">الصيانة الوقائية</button>
+        <button type="button" class="mech-tab" data-tab="reports" onclick="mechSwitchTab('reports')">التقارير</button>
+      </div>
+      <div id="mechTabContent"></div>
+      <div id="mechFormHost" data-form="" data-open="0" style="padding:0 16px;"></div>
+    </div>
+
+  </main>
+
+  <!-- ابنية المستشفى -->
+  <main id="hospitalBuildingsPage" class="page">
+  <style>
+    #hospitalBuildingsPage { --hb-green:#14724e; --hb-dark:#25312b; --hb-muted:#89928d; --hb-border:#e1e6e3; }
+    #hospitalBuildingsPage .hb-back { display:inline-block; margin:14px 16px 4px; padding:8px 14px; border:1px solid var(--hb-border); border-radius:12px; background:#fff; color:var(--hb-green); font:inherit; font-weight:700; cursor:pointer; }
+    #hospitalBuildingsPage .hb-head { display:flex; align-items:center; gap:14px; padding:12px 18px 14px; }
+    #hospitalBuildingsPage .hb-head-icon { width:54px; height:54px; flex-shrink:0; display:flex; align-items:center; justify-content:center; border-radius:17px; background:#e2f0e9; font-size:28px; }
+    #hospitalBuildingsPage .hb-head h2 { margin:0; font-size:23px; font-weight:850; color:var(--hb-dark); }
+    #hospitalBuildingsPage .hb-head p { margin:4px 0 0; font-size:12px; color:var(--hb-muted); }
+    #hospitalBuildingsPage .hb-floors { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:0 16px 12px; }
+    #hospitalBuildingsPage .hb-floor { display:flex; flex-direction:column; gap:4px; padding:13px 12px; border:1px solid var(--hb-border); border-top:4px solid #cbd5e1; border-radius:15px; background:#fff; text-align:right; font:inherit; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,.05); }
+    #hospitalBuildingsPage .hb-floor.is-active { border-top-color:var(--hb-green); outline:2px solid var(--hb-green); }
+    #hospitalBuildingsPage .hb-floor b { font-size:15px; color:var(--hb-dark); }
+    #hospitalBuildingsPage .hb-floor span { font-size:12px; color:var(--hb-muted); }
+    #hospitalBuildingsPage .hb-sub { padding:0 18px 8px; font-size:13px; font-weight:800; color:var(--hb-dark); }
+    #hospitalBuildingsPage .hb-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:0 16px 16px; }
+    #hospitalBuildingsPage .hb-bld { display:flex; flex-direction:column; align-items:center; gap:4px; padding:12px 6px; border:1px solid var(--hb-border); border-radius:14px; background:#fff; font:inherit; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.04); }
+    #hospitalBuildingsPage .hb-bld .hb-ico { font-size:22px; }
+    #hospitalBuildingsPage .hb-bld b { font-size:13px; color:var(--hb-dark); }
+    #hospitalBuildingsPage .hb-bld .hb-name { font-size:12px; font-weight:700; color:var(--hb-green); text-align:center; line-height:1.4; }
+    #hospitalBuildingsPage .hb-bld small { font-size:11px; color:var(--hb-muted); }
+    #hospitalBuildingsPage .hb-bld.st-ok { border-color:#86d3a8; }
+    #hospitalBuildingsPage .hb-bld.st-maint { border-color:#f2c36b; background:#fffaf0; }
+    #hospitalBuildingsPage .hb-bld.st-issue { border-color:#f1a1a1; background:#fff5f5; }
+    #hospitalBuildingsPage .hb-detail { margin:0 16px 20px; padding:14px; border:1px solid var(--hb-border); border-radius:15px; background:#fff; }
+    #hospitalBuildingsPage .hb-detail h3 { margin:0 0 10px; font-size:16px; color:var(--hb-dark); }
+    #hospitalBuildingsPage .hb-detail label { display:block; margin:10px 0 4px; font-size:12px; font-weight:700; color:var(--hb-muted); }
+    #hospitalBuildingsPage .hb-detail select, #hospitalBuildingsPage .hb-detail textarea { width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--hb-border); border-radius:10px; font:inherit; }
+    #hospitalBuildingsPage .hb-rows { border:1px solid var(--hb-border); border-radius:12px; overflow:hidden; }
+    #hospitalBuildingsPage .hb-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border-bottom:1px solid var(--hb-border); font-size:13px; }
+    #hospitalBuildingsPage .hb-row:last-child { border-bottom:0; }
+    #hospitalBuildingsPage .hb-row:nth-child(even) { background:#f8faf9; }
+    #hospitalBuildingsPage .hb-k small { display:block; margin-top:2px; font-size:11px; font-weight:600; color:#a3aba7; unicode-bidi:plaintext; direction:ltr; text-align:right; }
+    #hospitalBuildingsPage .hb-k { color:var(--hb-muted); font-weight:700; flex-shrink:0; }
+    #hospitalBuildingsPage .hb-v { color:var(--hb-dark); font-weight:800; text-align:left; overflow-wrap:anywhere; unicode-bidi:plaintext; }
+    #hospitalBuildingsPage .hb-v.is-empty { color:#c0c7c3; font-weight:400; }
+    #hospitalBuildingsPage .hb-units-title { margin:14px 0 8px; font-size:13px; font-weight:800; color:var(--hb-dark); }
+    #hospitalBuildingsPage .hb-units-title small, #hospitalBuildingsPage .hb-unit em { font-size:11px; font-weight:600; font-style:normal; color:#a3aba7; }
+    #hospitalBuildingsPage .hb-units { display:flex; flex-direction:column; gap:8px; }
+    #hospitalBuildingsPage .hb-unit { padding:10px 12px; border:1px solid var(--hb-border); border-radius:12px; background:#f8faf9; font-size:13px; }
+    #hospitalBuildingsPage .hb-unit b { display:block; margin-bottom:6px; color:var(--hb-green); font-size:14px; }
+    #hospitalBuildingsPage .hb-unit span { display:flex; justify-content:space-between; gap:10px; padding:3px 0; color:var(--hb-muted); font-weight:700; }
+    #hospitalBuildingsPage .hb-unit i { font-style:normal; color:var(--hb-dark); font-weight:800; overflow-wrap:anywhere; }
+    #hospitalBuildingsPage .hb-unit.us-working { border-color:#86d3a8; }
+    #hospitalBuildingsPage .hb-unit.us-faulty { border-color:#f1a1a1; background:#fff5f5; }
+    #hospitalBuildingsPage .hb-unit select { padding:5px 8px; border:1px solid var(--hb-border); border-radius:8px; background:#fff; font:inherit; font-size:12px; font-weight:800; color:var(--hb-dark); }
+    #hospitalBuildingsPage .hb-unit.us-working select { color:#14724e; }
+    #hospitalBuildingsPage .hb-unit.us-faulty select { color:#dc2626; }
+    #hospitalBuildingsPage .hb-unit .hb-unit-pump { width:90px; box-sizing:border-box; padding:5px 8px; border:1px solid var(--hb-border); border-radius:8px; background:#fff; font:inherit; font-size:12px; font-weight:800; color:var(--hb-dark); text-align:center; }
+    #hospitalBuildingsPage .hb-specs { margin-top:8px; border-top:1px dashed var(--hb-border); padding-top:6px; }
+    #hospitalBuildingsPage .hb-specs summary { cursor:pointer; font-size:12px; font-weight:800; color:var(--hb-green); padding:4px 0; }
+    #hospitalBuildingsPage .hb-spec-row { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding:5px 0; border-bottom:1px solid #eef1ef; font-size:12px; color:var(--hb-muted); font-weight:700; }
+    #hospitalBuildingsPage .hb-spec-row:last-child { border-bottom:0; }
+    #hospitalBuildingsPage .hb-spec-row small { display:block; font-size:10px; font-weight:600; color:#a3aba7; direction:ltr; text-align:right; }
+    #hospitalBuildingsPage .hb-spec-row b { color:var(--hb-dark); font-weight:800; text-align:left; overflow-wrap:break-word; word-break:normal; max-width:64%; }
+    #hospitalBuildingsPage .hb-ltr { direction:ltr; unicode-bidi:isolate; }
+    #hospitalBuildingsPage .hb-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 10px; }
+    #hospitalBuildingsPage .hb-fields .hb-wide { grid-column:1 / -1; }
+    #hospitalBuildingsPage .hb-detail input { width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--hb-border); border-radius:10px; font:inherit; }
+    #hospitalBuildingsPage .hb-actions { display:flex; gap:8px; margin-top:12px; }
+    #hospitalBuildingsPage .hb-actions button { flex:1; padding:10px; border-radius:10px; border:1px solid var(--hb-border); background:#fff; font:inherit; font-weight:700; cursor:pointer; }
+    #hospitalBuildingsPage .hb-actions .hb-save { background:var(--hb-green); border-color:var(--hb-green); color:#fff; }
+    #hospitalBuildingsPage .hb-state { margin:0 16px 10px; font-size:12px; color:#b45309; }
+  </style>
+
+    <button type="button" class="hb-back" onclick="goHome()">→ الرئيسية</button>
+
+    <header class="hb-head">
+      <div class="hb-head-icon">🏥</div>
+      <div>
+        <h2>ابنية المستشفى</h2>
+        <p>Hospital Buildings — الطوابق والبنايات</p>
+      </div>
+    </header>
+
+    <div id="hbState" class="hb-state" hidden></div>
+    <div class="hb-floors" id="hbFloors"></div>
+    <div class="hb-sub" id="hbSub"></div>
+    <div class="hb-grid" id="hbGrid"></div>
+    <div class="hb-detail" id="hbDetail" hidden></div>
+
+  </main>
+
+  <!-- FIRE FIGHTING (منظومة مكافحة الحريق) -->
+
+  <main
+    id="fireFightingPage"
+    class="page"
+  >
+
+  <style>
+    #fireFightingPage {
+      --ff-green: #14724e;
+      --ff-green-light: #e8f5ee;
+      --ff-dark: #202b25;
+      --ff-muted: #64748b;
+      --ff-border: #e2e8f0;
+      --ff-ink: #1e293b;
+      --ff-card-bg: #ffffff;
+      --ff-red: #dc2626;
+      --ff-red-bg: #fee2e2;
+      --ff-amber: #b45309;
+      --ff-amber-bg: #fef3c7;
+      --ff-blue: #2563eb;
+      --ff-blue-bg: #dbeafe;
+      --ff-purple: #7c3aed;
+      --ff-purple-bg: #ede9fe;
+      direction: rtl;
+      font-family: inherit;
+      color: var(--ff-ink);
+      padding-bottom: 40px;
+    }
+    #fireFightingPage .ff-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 14px 16px 4px;
+      padding: 8px 16px;
+      border: 1px solid var(--ff-border);
+      border-radius: 12px;
+      background: #fff;
+      color: var(--ff-green);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0,0,0,.04);
+      transition: background .15s ease;
+    }
+    #fireFightingPage .ff-back:hover { background: #f8fafc; }
+    #fireFightingPage .ff-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 18px 10px;
+    }
+    #fireFightingPage .ff-head-icon {
+      width: 56px;
+      height: 56px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #fee2e2, #fecaca);
+      font-size: 30px;
+      box-shadow: 0 4px 12px rgba(220,38,38,.12);
+    }
+    #fireFightingPage .ff-head h2 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 850;
+      color: var(--ff-dark);
+      letter-spacing: -.4px;
+    }
+    #fireFightingPage .ff-head-en {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ff-green);
+      letter-spacing: .4px;
+    }
+    #fireFightingPage .ff-head p {
+      margin: 4px 0 0;
+      font-size: 12.5px;
+      color: var(--ff-muted);
+      line-height: 1.6;
+    }
+    #fireFightingPage .ff-state {
+      padding: 12px 16px;
+      margin: 0 16px 10px;
+      border-radius: 12px;
+      font-size: 13px;
+      text-align: center;
+      font-weight: 600;
+    }
+    #fireFightingPage .ff-state.is-loading { background: #f1f5f9; color: var(--ff-muted); }
+    #fireFightingPage .ff-state.is-error { background: #fee2e2; color: #b91c1c; }
+    #fireFightingPage .ff-state .ff-retry {
+      margin-top: 8px;
+      border: 0;
+      border-radius: 10px;
+      padding: 8px 16px;
+      background: #b91c1c;
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Sub-navigation tabs */
+    #fireFightingPage .ff-subnav {
+      display: flex;
+      gap: 8px;
+      padding: 6px 16px 10px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    #fireFightingPage .ff-subnav-btn {
+      flex: 1 1 auto;
+      white-space: nowrap;
+      padding: 10px 14px;
+      border: 1px solid var(--ff-border);
+      border-radius: 12px;
+      background: #fff;
+      color: var(--ff-ink);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .15s ease;
+      text-align: center;
+    }
+    #fireFightingPage .ff-subnav-btn:hover { background: #f8fafc; }
+    #fireFightingPage .ff-subnav-btn.is-active {
+      background: var(--ff-green);
+      color: #fff;
+      border-color: var(--ff-green);
+      box-shadow: 0 2px 8px rgba(20,114,78,.25);
+    }
+
+    /* Statistics Cards Grid */
+    #fireFightingPage .ff-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      padding: 4px 16px 10px;
+    }
+    @media (min-width: 680px) {
+      #fireFightingPage .ff-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    #fireFightingPage .ff-stat {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 5px;
+      padding: 12px 13px;
+      border: 1px solid var(--ff-border);
+      border-top: 4px solid #cbd5e1;
+      border-radius: 14px;
+      background: #fff;
+      box-shadow: 0 2px 8px rgba(0,0,0,.04);
+      text-align: right;
+      cursor: pointer;
+      transition: transform .12s ease;
+    }
+    #fireFightingPage .ff-stat:hover { transform: translateY(-1px); }
+    #fireFightingPage .ff-stat-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--ff-muted);
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    #fireFightingPage .ff-stat-icon { font-size: 16px; }
+    #fireFightingPage .ff-stat-val {
+      font-size: 23px;
+      font-weight: 850;
+      color: var(--ff-dark);
+      line-height: 1;
+    }
+    #fireFightingPage .ff-stat.is-danger { border-top-color: var(--ff-red); }
+    #fireFightingPage .ff-stat.is-danger .ff-stat-val { color: var(--ff-red); }
+    #fireFightingPage .ff-stat.is-warn { border-top-color: var(--ff-amber); }
+    #fireFightingPage .ff-stat.is-warn .ff-stat-val { color: var(--ff-amber); }
+    #fireFightingPage .ff-stat.is-ok { border-top-color: var(--ff-green); }
+    #fireFightingPage .ff-stat.is-ok .ff-stat-val { color: var(--ff-green); }
+    #fireFightingPage .ff-stat.is-blue { border-top-color: var(--ff-blue); }
+    #fireFightingPage .ff-stat.is-blue .ff-stat-val { color: var(--ff-blue); }
+
+    /* Toolbar / Filters */
+    #fireFightingPage .ff-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 16px 12px;
+    }
+    #fireFightingPage .ff-toolbar input[type="search"],
+    #fireFightingPage .ff-toolbar select {
+      font: inherit;
+      font-size: 13px;
+      padding: 9px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 11px;
+      background: #fff;
+      color: var(--ff-ink);
+    }
+    #fireFightingPage .ff-toolbar input[type="search"] { flex: 1 1 200px; min-width: 0; }
+    #fireFightingPage .ff-toolbar select { flex: 0 1 auto; }
+    #fireFightingPage .ff-toolbar .ff-reset {
+      border: 1px solid var(--ff-border);
+      background: #f8fafc;
+      color: var(--ff-dark);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 9px 14px;
+      border-radius: 11px;
+      cursor: pointer;
+    }
+    #fireFightingPage .ff-toolbar .ff-reset:hover { background: #e2e8f0; }
+
+    /* Section titles & hints */
+    #fireFightingPage .ff-section-title {
+      margin: 16px 16px 8px;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--ff-dark);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #fireFightingPage .ff-section-subtitle {
+      margin: 0 16px 12px;
+      font-size: 12.5px;
+      color: var(--ff-muted);
+      line-height: 1.6;
+    }
+
+    /* Group Cards Grid */
+    #fireFightingPage .ff-groups {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+      padding: 0 16px;
+    }
+    @media (min-width: 640px) {
+      #fireFightingPage .ff-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    #fireFightingPage .ff-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 16px;
+      border: 1px solid var(--ff-border);
+      border-top: 4px solid var(--ff-red);
+      border-radius: 18px;
+      background: #fff;
+      text-align: right;
+      cursor: pointer;
+      box-shadow: 0 3px 12px rgba(30,45,37,.06);
+      font: inherit;
+      transition: transform .14s ease, box-shadow .14s ease;
+    }
+    #fireFightingPage .ff-group:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 18px rgba(30,45,37,.1);
+    }
+    #fireFightingPage .ff-group:active { transform: scale(.98); }
+    #fireFightingPage .ff-group-top { display: flex; align-items: center; gap: 12px; }
+    #fireFightingPage .ff-group-icon {
+      width: 48px;
+      height: 48px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 15px;
+      background: var(--ff-red-bg);
+      font-size: 25px;
+    }
+    #fireFightingPage .ff-group-name { font-size: 15.5px; font-weight: 800; color: var(--ff-dark); }
+    #fireFightingPage .ff-group-en { font-size: 11px; color: var(--ff-muted); font-weight: 600; letter-spacing: .3px; }
+    #fireFightingPage .ff-group-counts { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 4px; }
+    #fireFightingPage .ff-count {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex: 1 1 auto;
+      font-size: 12px;
+      color: var(--ff-muted);
+      background: #f8fafc;
+      border-radius: 9px;
+      padding: 5px 9px;
+    }
+    #fireFightingPage .ff-count b { color: var(--ff-dark); font-weight: 800; }
+    #fireFightingPage .ff-count.is-danger b { color: var(--ff-red); }
+
+    /* Pump Set Layout */
+    #fireFightingPage .ff-pumpset-box {
+      margin: 12px 16px;
+      padding: 16px;
+      border: 1px solid var(--ff-border);
+      border-radius: 18px;
+      background: #fff;
+      box-shadow: 0 3px 14px rgba(0,0,0,.05);
+    }
+    #fireFightingPage .ff-pumpset-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--ff-border);
+      margin-bottom: 14px;
+    }
+    #fireFightingPage .ff-pumpset-head-icon {
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 13px;
+      background: var(--ff-red-bg);
+      font-size: 22px;
+    }
+    #fireFightingPage .ff-pumpset-title {
+      font-size: 16px;
+      font-weight: 850;
+      color: var(--ff-dark);
+    }
+    #fireFightingPage .ff-pumpset-sub {
+      font-size: 11.5px;
+      color: var(--ff-muted);
+    }
+    #fireFightingPage .ff-pump-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+    @media (min-width: 760px) {
+      #fireFightingPage .ff-pump-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    #fireFightingPage .ff-pump-card {
+      border: 1px solid var(--ff-border);
+      border-radius: 14px;
+      padding: 14px;
+      background: #fafcfb;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+      transition: all .15s ease;
+      text-align: right;
+    }
+    #fireFightingPage .ff-pump-card:hover {
+      border-color: var(--ff-green);
+      background: #fff;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(20,114,78,.1);
+    }
+    #fireFightingPage .ff-pump-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    #fireFightingPage .ff-pump-name {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--ff-dark);
+    }
+    #fireFightingPage .ff-pump-en {
+      font-size: 11px;
+      color: var(--ff-muted);
+      font-weight: 600;
+    }
+    #fireFightingPage .ff-specs-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      margin: 4px 0;
+      font-size: 11.5px;
+      background: #f1f5f9;
+      padding: 8px 10px;
+      border-radius: 10px;
+    }
+    #fireFightingPage .ff-spec-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    #fireFightingPage .ff-spec-lbl { font-size: 10.5px; color: var(--ff-muted); }
+    #fireFightingPage .ff-spec-val { font-weight: 800; color: var(--ff-dark); }
+    #fireFightingPage .ff-review-note {
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: var(--ff-amber-bg);
+      color: #92400e;
+      font-size: 11px;
+      line-height: 1.5;
+      font-weight: 600;
+    }
+    #fireFightingPage .ff-pump-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: auto;
+      padding-top: 6px;
+      font-size: 12px;
+      color: var(--ff-green);
+      font-weight: 700;
+    }
+
+    /* Pump Accessories Box */
+    #fireFightingPage .ff-accessories-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border: 1px dashed var(--ff-border);
+      border-radius: 12px;
+      background: #f8fafc;
+    }
+    #fireFightingPage .ff-accessories-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ff-dark);
+      margin-bottom: 6px;
+    }
+    #fireFightingPage .ff-accessories-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    #fireFightingPage .ff-chip {
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid var(--ff-border);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ff-ink);
+    }
+    #fireFightingPage .ff-accessories-note {
+      font-size: 11px;
+      color: var(--ff-muted);
+      line-height: 1.5;
+      margin: 0;
+    }
+
+    /* Catalog Cards (Extinguishers & Fixed) */
+    #fireFightingPage .ff-catalog-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+      padding: 0 16px 12px;
+    }
+    @media (min-width: 680px) {
+      #fireFightingPage .ff-catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    #fireFightingPage .ff-type-card {
+      padding: 14px 16px;
+      border: 1px solid var(--ff-border);
+      border-radius: 15px;
+      background: #fff;
+      box-shadow: 0 2px 8px rgba(0,0,0,.04);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-align: right;
+      transition: all .15s ease;
+    }
+    #fireFightingPage .ff-type-card:hover {
+      border-color: #cbd5e1;
+      box-shadow: 0 4px 14px rgba(0,0,0,.06);
+    }
+    #fireFightingPage .ff-type-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    #fireFightingPage .ff-type-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--ff-dark);
+    }
+    #fireFightingPage .ff-type-meta {
+      font-size: 11.5px;
+      color: var(--ff-muted);
+      line-height: 1.6;
+    }
+    #fireFightingPage .ff-qty-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #f1f5f9;
+      font-size: 12px;
+    }
+    #fireFightingPage .ff-qty-bar b { color: var(--ff-dark); font-weight: 800; }
+    #fireFightingPage .ff-type-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    #fireFightingPage .ff-btn-sm {
+      padding: 6px 12px;
+      border-radius: 9px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid var(--ff-border);
+      background: #fff;
+      color: var(--ff-ink);
+    }
+    #fireFightingPage .ff-btn-sm:hover { background: #f8fafc; }
+    #fireFightingPage .ff-btn-sm.is-primary {
+      background: var(--ff-green);
+      color: #fff;
+      border-color: var(--ff-green);
+    }
+
+    /* Generic Rows & Cards */
+    #fireFightingPage .ff-row {
+      padding: 12px 14px;
+      border: 1px solid var(--ff-border);
+      border-radius: 14px;
+      background: #fff;
+      margin: 0 16px 9px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.04);
+      cursor: pointer;
+      transition: all .14s ease;
+      text-align: right;
+    }
+    #fireFightingPage .ff-row:hover {
+      border-color: var(--ff-green);
+      transform: translateY(-1px);
+    }
+    #fireFightingPage .ff-row-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--ff-dark);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    #fireFightingPage .ff-row-meta {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--ff-muted);
+      line-height: 1.7;
+    }
+
+    /* Status Pills */
+    #fireFightingPage .ff-pill {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    #fireFightingPage .ff-pill.st-OPERATIONAL { background: #d1fae5; color: #065f46; }
+    #fireFightingPage .ff-pill.st-STOPPED { background: #fee2e2; color: #b91c1c; }
+    #fireFightingPage .ff-pill.st-UNDER_MAINTENANCE { background: #fef3c7; color: #92400e; }
+    #fireFightingPage .ff-pill.st-OUT_OF_SERVICE { background: #e5e7eb; color: #374151; }
+    #fireFightingPage .ff-pill.st-UNVERIFIED { background: #ede9fe; color: #5b21b6; }
+
+    #fireFightingPage .ff-pill.p-LOW { background: #e0f2fe; color: #0369a1; }
+    #fireFightingPage .ff-pill.p-MEDIUM { background: #fef3c7; color: #92400e; }
+    #fireFightingPage .ff-pill.p-HIGH { background: #fed7aa; color: #c2410c; }
+    #fireFightingPage .ff-pill.p-CRITICAL { background: #fee2e2; color: #b91c1c; }
+
+    #fireFightingPage .ff-pill.st-NEW { background: #e0e7ff; color: #3730a3; }
+    #fireFightingPage .ff-pill.st-IN_PROGRESS,
+    #fireFightingPage .ff-pill.st-IN-PROGRESS { background: #fef3c7; color: #92400e; }
+    #fireFightingPage .ff-pill.st-AWAITING_PARTS,
+    #fireFightingPage .ff-pill.st-AWAITING-PARTS { background: #ffedd5; color: #9a3412; }
+    #fireFightingPage .ff-pill.st-COMPLETE { background: #d1fae5; color: #065f46; }
+
+    /* Empty states */
+    #fireFightingPage .ff-empty {
+      padding: 34px 16px;
+      text-align: center;
+      color: var(--ff-muted);
+      font-size: 13.5px;
+      line-height: 1.9;
+    }
+    #fireFightingPage .ff-empty-icon { font-size: 38px; margin-bottom: 6px; }
+
+    /* Detail View */
+    #fireFightingPage .ff-detail-page {
+      padding: 0 16px 20px;
+    }
+    #fireFightingPage .ff-detail-hero {
+      border: 1px solid var(--ff-border);
+      border-radius: 18px;
+      background: #fff;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 3px 12px rgba(0,0,0,.05);
+      text-align: right;
+    }
+    #fireFightingPage .ff-detail-hero-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    #fireFightingPage .ff-detail-title {
+      font-size: 18px;
+      font-weight: 850;
+      color: var(--ff-dark);
+      margin: 0;
+    }
+    #fireFightingPage .ff-detail-subtitle {
+      font-size: 12px;
+      color: var(--ff-muted);
+      margin-top: 3px;
+    }
+    #fireFightingPage .ff-detail-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--ff-border);
+    }
+    #fireFightingPage .ff-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid var(--ff-border);
+      background: #fff;
+      color: var(--ff-ink);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all .15s ease;
+    }
+    #fireFightingPage .ff-btn:hover { background: #f8fafc; }
+    #fireFightingPage .ff-btn.is-primary {
+      background: var(--ff-green);
+      color: #fff;
+      border-color: var(--ff-green);
+    }
+    #fireFightingPage .ff-btn.is-danger {
+      background: var(--ff-red);
+      color: #fff;
+      border-color: var(--ff-red);
+    }
+    #fireFightingPage .ff-detail-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      margin-bottom: 12px;
+      padding-bottom: 4px;
+    }
+    #fireFightingPage .ff-detail-tab-btn {
+      padding: 8px 14px;
+      border: 1px solid var(--ff-border);
+      border-radius: 11px;
+      background: #fff;
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ff-muted);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    #fireFightingPage .ff-detail-tab-btn.is-active {
+      background: var(--ff-dark);
+      color: #fff;
+      border-color: var(--ff-dark);
+    }
+
+    /* Modal System */
+    .ff-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, .6);
+      backdrop-filter: blur(4px);
+      z-index: 10000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      direction: rtl;
+    }
+    .ff-modal {
+      background: #fff;
+      border-radius: 20px;
+      max-width: 540px;
+      width: 100%;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 40px rgba(0,0,0,.25);
+      animation: ffModalIn .2s ease-out;
+      overflow: hidden;
+      text-align: right;
+    }
+    @keyframes ffModalIn {
+      from { opacity: 0; transform: translateY(12px) scale(.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .ff-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid #e2e8f0;
+      background: #f8fafc;
+    }
+    .ff-modal-title {
+      font-size: 16px;
+      font-weight: 850;
+      color: var(--ff-dark);
+      margin: 0;
+    }
+    .ff-modal-close {
+      border: 0;
+      background: transparent;
+      font-size: 20px;
+      color: var(--ff-muted);
+      cursor: pointer;
+      padding: 4px;
+      line-height: 1;
+    }
+    .ff-modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .ff-modal-foot {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 14px 20px;
+      border-top: 1px solid #e2e8f0;
+      background: #f8fafc;
+    }
+    .ff-form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .ff-form-label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ff-dark);
+    }
+    .ff-form-hint {
+      font-size: 11px;
+      color: var(--ff-muted);
+      line-height: 1.5;
+    }
+    .ff-form-input,
+    .ff-form-select,
+    .ff-form-textarea {
+      font: inherit;
+      font-size: 13.5px;
+      padding: 9px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 11px;
+      background: #fff;
+      color: var(--ff-ink);
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .ff-form-input:focus,
+    .ff-form-select:focus,
+    .ff-form-textarea:focus {
+      outline: 0;
+      border-color: var(--ff-green);
+      box-shadow: 0 0 0 3px rgba(20,114,78,.15);
+    }
+    .ff-form-textarea { min-height: 80px; resize: vertical; }
+
+    /* ===== فصل الجهات (المستشفى / المجمع) وعناصر التنظيم ===== */
+    #fireFightingPage .ff-facility-bar {
+      display: flex; gap: 8px; padding: 10px 16px 2px; flex-wrap: wrap;
+    }
+    #fireFightingPage .ff-fac-btn {
+      flex: 1 1 140px; display: flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 11px 14px; border: 1.5px solid var(--ff-border, #e2e8f0); border-radius: 14px;
+      background: #fff; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
+      color: var(--ff-dark); min-height: 44px;
+    }
+    #fireFightingPage .ff-fac-btn small { font-weight: 600; color: var(--ff-muted); font-size: 11px; }
+    #fireFightingPage .ff-fac-btn.is-active { background: var(--ff-dark); border-color: var(--ff-dark); color: #fff; }
+    #fireFightingPage .ff-fac-btn.is-active small { color: #cbd5e1; }
+    #fireFightingPage .ff-fac-note {
+      margin: 6px 16px 0; font-size: 11.5px; color: var(--ff-muted); line-height: 1.6;
+    }
+    #fireFightingPage .ff-mode-badge {
+      display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      background: #e0f2fe; color: #0369a1; margin-inline-start: 6px; vertical-align: middle;
+    }
+    #fireFightingPage .ff-mode-badge.is-auto { background: #fef3c7; color: #92400e; }
+    #fireFightingPage .ff-subgroup-title {
+      margin: 14px 16px 4px; font-size: 13.5px; font-weight: 800; color: var(--ff-dark);
+    }
+    #fireFightingPage .ff-data-note {
+      margin: 8px 16px; padding: 9px 12px; border-radius: 10px; font-size: 12px; line-height: 1.7;
+      background: var(--ff-amber-bg, #fef3c7); color: #92400e;
+    }
+    #fireFightingPage .ff-group.is-muted { opacity: .72; }
+    #fireFightingPage .ff-title-sub { margin: -4px 16px 4px; font-size: 12px; font-weight: 700; color: var(--ff-muted); direction: ltr; unicode-bidi: plaintext; text-align: right; }
+    /* ===== ترتيب داخلي موحّد لبطاقات الأنواع والوحدات ===== */
+    #fireFightingPage .ff-qty-bar {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0; background: transparent;
+    }
+    #fireFightingPage .ff-qty-bar > span {
+      display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px;
+      background: #f1f5f9; font-size: 11.5px; color: var(--ff-muted); line-height: 1.3; min-width: 0;
+    }
+    #fireFightingPage .ff-qty-bar > span i { font-style: normal; }
+    #fireFightingPage .ff-qty-bar > span b { font-size: 17px; line-height: 1.15; color: var(--ff-dark); }
+    #fireFightingPage .ff-mi { display: inline-block; margin-inline-end: 14px; margin-top: 2px; }
+    #fireFightingPage .ff-mi b { color: var(--ff-dark); }
+    #fireFightingPage .ff-row-meta { line-height: 1.8; overflow-wrap: anywhere; }
+    #fireFightingPage .ff-info-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 8px; }
+    #fireFightingPage .ff-info-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; background: #f8fafc; border-radius: 10px; min-width: 0; }
+    #fireFightingPage .ff-info-lbl { font-size: 11.5px; color: var(--ff-muted); }
+    #fireFightingPage .ff-info-val { font-size: 13px; font-weight: 700; color: var(--ff-dark); overflow-wrap: anywhere; unicode-bidi: plaintext; text-align: right; }
+    #fireFightingPage .ff-spec-val { unicode-bidi: plaintext; text-align: right; overflow-wrap: anywhere; }
+    #fireFightingPage .ff-type-top, #fireFightingPage .ff-row-title { gap: 10px; }
+    #fireFightingPage .ff-type-title { overflow-wrap: anywhere; line-height: 1.5; }
+    #fireFightingPage .ff-type-meta { direction: ltr; unicode-bidi: plaintext; text-align: right; overflow-wrap: anywhere; line-height: 1.5; }
+    #fireFightingPage .ff-type-actions { flex-wrap: wrap; }
+    #fireFightingPage .ff-type-actions .ff-btn-sm { flex: 1 1 130px; text-align: center; }
+    #fireFightingPage .ff-catalog-grid { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+
+    /* بطاقات المجموعات: شبكة 2×2 مرتبة (العنوان فوق الرقم) بدل الشرائح المتناثرة */
+    #fireFightingPage .ff-groups { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
+    #fireFightingPage .ff-group { min-width: 0; }
+    #fireFightingPage .ff-group-top > div:last-child { min-width: 0; flex: 1 1 auto; }
+    #fireFightingPage .ff-group-name, #fireFightingPage .ff-group-en { overflow-wrap: anywhere; }
+    #fireFightingPage .ff-group-counts {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px;
+    }
+    #fireFightingPage .ff-group-counts .ff-count {
+      flex-direction: column; justify-content: flex-start; align-items: flex-start; gap: 2px;
+      padding: 8px 10px; font-size: 11.5px; line-height: 1.3;
+    }
+    #fireFightingPage .ff-group-counts .ff-count b { font-size: 18px; line-height: 1.1; }
+    #fireFightingPage .ff-toolbar select { max-width: 100%; }
+
+    /* التطبيق عمود ضيق على كل الشاشات: لا نزيد عدد الأعمدة بزيادة عرض المتصفح */
+    #fireFightingPage .ff-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #fireFightingPage .ff-pump-grid { grid-template-columns: minmax(0, 1fr); }
+    #fireFightingPage .ff-groups { grid-template-columns: minmax(0, 1fr); }
+    #fireFightingPage .ff-catalog-grid { grid-template-columns: minmax(0, 1fr); }
+    /* شريط البحث والتصفية: شبكة مرتبة بعمودين */
+    #fireFightingPage .ff-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    #fireFightingPage .ff-toolbar input[type="search"] { grid-column: 1 / -1; width: 100%; box-sizing: border-box; }
+    #fireFightingPage .ff-toolbar select { width: 100%; min-width: 0; }
+    #fireFightingPage .ff-toolbar .ff-reset { grid-column: 1 / -1; }
+    @media (max-width: 560px) {
+      #fireFightingPage .ff-facility-bar { padding: 10px 14px 2px; }
+      #fireFightingPage .ff-fac-note, #fireFightingPage .ff-subgroup-title, #fireFightingPage .ff-data-note { margin-inline: 14px; }
+    }
+
+    @media (max-width: 560px) {
+      #fireFightingPage .ff-head { padding: 10px 14px; }
+      #fireFightingPage .ff-toolbar { padding: 8px 14px; }
+      #fireFightingPage .ff-subnav { padding: 4px 14px 8px; }
+      #fireFightingPage .ff-stats { padding: 4px 14px; }
+      #fireFightingPage .ff-groups { padding: 0 14px; }
+      #fireFightingPage .ff-pumpset-box { margin: 10px 14px; }
+      #fireFightingPage .ff-catalog-grid { padding: 0 14px 12px; }
+      #fireFightingPage .ff-row { margin: 0 14px 8px; }
+      #fireFightingPage .ff-detail-page { padding: 0 14px 16px; }
+    }
+  </style>
+
+    <button type="button" class="ff-back" onclick="ffBack()">→ رجوع للميكانيك</button>
+
+    <header class="ff-head">
+      <div class="ff-head-icon">🧯</div>
+      <div>
+        <h2>منظومة مكافحة الحريق</h2>
+        <div class="ff-head-en">Fire Fighting System</div>
+        <p>إدارة معدات مكافحة الحريق والمضخات والفحوصات والصيانة والأعطال.</p>
+      </div>
+    </header>
+
+    <div id="ffState" class="ff-state is-loading" hidden></div>
+
+    <!-- اختيار الجهة: بيانات المستشفى والمجمع منفصلة ولا تُدمج أعدادهما -->
+    <div class="ff-facility-bar" id="ffFacilityBar" role="tablist" aria-label="الجهة"></div>
+
+    <section class="ff-stats" id="ffStats" aria-label="إحصائيات المنظومة"></section>
+
+    <!-- تبويبات التنقل السريع داخل القسم -->
+    <nav class="ff-subnav" id="ffSubNav" aria-label="أقسام منظومة مكافحة الحريق">
+      <button type="button" class="ff-subnav-btn is-active" id="ffTabBtn-groups" onclick="ffSwitchView('groups')">🏢 المجموعات والمعدات</button>
+      <button type="button" class="ff-subnav-btn" id="ffTabBtn-tracker" onclick="ffSwitchView('tracker')">📊 متابعة الفحص والصيانة</button>
+      <button type="button" class="ff-subnav-btn" id="ffTabBtn-orders" onclick="ffSwitchView('orders')">📋 أوامر العمل</button>
+    </nav>
+
+    <!-- شريط البحث والتصفية -->
+    <section class="ff-toolbar" id="ffToolbar" aria-label="البحث والتصفية">
+      <input type="search" id="ffSearch" placeholder="🔍 ابحث باسم المعدة (عربي/English)، رقم Tag، الرمز، الموقع، أو أمر العمل..." oninput="ffOnSearch(this.value)">
+      <select id="ffGroupFilter" onchange="ffOnGroupFilter(this.value)" aria-label="تصفية بالمجموعة">
+        <option value="">كل المجموعات</option>
+        <option value="pump-set">مضخات الحريق — Fire Pumps</option>
+        <option value="extinguishers">مطافئ الحريق — Extinguishers</option>
+        <option value="hydrants">حنفيات الحريق — Hydrants</option>
+        <option value="hose-cabinets">صناديق الخراطيم — Hose Cabinets</option>
+        <option value="foam">معدات الرغوة — Foam</option>
+        <option value="fixed">معدات ثابتة أخرى</option>
+      </select>
+      <select id="ffStatus" onchange="ffOnStatus(this.value)" aria-label="تصفية بالحالة التشغيلية"></select>
+      <select id="ffMaint" onchange="ffOnMaint(this.value)" aria-label="تصفية بحالة الصيانة">
+        <option value="">كل حالات الصيانة</option>
+        <option value="needs">تحتاج إلى صيانة</option>
+        <option value="faults">عليها أعطال مفتوحة</option>
+        <option value="ok">لا صيانة مطلوبة</option>
+      </select>
+      <select id="ffInsp" onchange="ffOnInsp(this.value)" aria-label="تصفية بموعد الفحص">
+        <option value="">كل مواعيد الفحص</option>
+        <option value="overdue">فحص متأخر</option>
+        <option value="soon">فحص خلال 14 يوماً</option>
+        <option value="never">لم تُفحص بعد</option>
+        <option value="ok">فحص غير مستحق</option>
+      </select>
+      <select id="ffType" onchange="ffOnType(this.value)" aria-label="تصفية بنوع المعدة"></select>
+      <button type="button" class="ff-reset" onclick="ffResetFilters()">إعادة تعيين</button>
+    </section>
+
+    <div id="ffContent"></div>
+    <div id="ffModalHost"></div>
+
+  </main>
+
+  <!-- WATER TREATMENT (معالجة المياه) -->
+
+  <main
+    id="waterPage"
+    class="page"
+  >
+
+<div class="navigation">
+
+  <button
+    type="button"
+    onclick="goHome()"
+  >
+    → الرئيسية
+  </button>
+
+</div>
+
+<section class="intro">
+
+  <div class="intro-icon">💧</div>
+
+  <div>
+
+    <h2>معالجة المياه</h2>
+
+    <p>المخزون والمشتريات والصرف: فلاتر، ملح، مواد كيميائية، إضافات</p>
+
+  </div>
+
+</section>
+
+<div id="waterContent"></div>
+
+  </main>
+
+  <!-- MEDICAL WASTE (النفايات الطبية) -->
+
+  <main
+    id="medWastePage"
+    class="page"
+  >
+
+<div class="navigation">
+
+  <button
+    type="button"
+    onclick="goHome()"
+  >
+    → الرئيسية
+  </button>
+
+</div>
+
+<section class="intro">
+
+  <div class="intro-icon">♻️</div>
+
+  <div>
+
+    <h2>النفايات الطبية</h2>
+
+    <p>اختر الشهر ليظهر جدول الأوزان</p>
+
+  </div>
+
+</section>
+
+<div id="medWasteContent"></div>
+
+  </main>
+
+  <!-- EMS WORK LOG (أعمال EMS — عرض فقط) -->
+
+  <main
+    id="emsPage"
+    class="page"
+  >
+
+<div class="navigation">
+
+  <button
+    type="button"
+    onclick="goHome()"
+  >
+    → الرئيسية
+  </button>
+
+</div>
+
+<section class="intro">
+
+  <div class="intro-icon">🛠️</div>
+
+  <div>
+
+    <h2>أعمال EMS</h2>
+
+    <p>سجل الأعمال اليومية وملاحظات المنظومات (للعرض فقط)</p>
+
+  </div>
+
+</section>
+
+<div id="emsContent"></div>
+
+  </main>
+
+  <!-- FUEL TANKS (خزانات الكاز) -->
+
+  <main
+    id="fuelTanksPage"
+    class="page"
+  >
+
+<div class="navigation">
+
+  <button
+    type="button"
+    onclick="goHome()"
+  >
+    → الرئيسية
+  </button>
+
+</div>
+
+<section class="intro">
+
+  <div class="intro-icon">🛢️</div>
+
+  <div>
+
+    <h2>خزانات الكاز</h2>
+
+    <p>الكاز المتوفر والفارغ في الخزانات السبعة، محسوبان هندسياً من آخر قراءة صحيحة</p>
+
+  </div>
+
+  <button type="button" id="fuelDlToggle" class="fuel-dl-toggle" onclick="toggleFuelDeliveries()">📋 جدول التوريد</button>
+
+</section>
+
+<div id="fuelViewOnly" class="fuel-banner is-info" hidden></div>
+
+<div id="fuelDashboardView">
+
+<div id="fuelIncompleteBanner" class="fuel-banner is-warn" hidden></div>
+
+<section class="fuel-summary-grid" id="fuelSummary">
+  <!-- تُبنى بطاقات الملخص من script.js -->
+</section>
+
+<section class="fuel-alerts" id="fuelAlerts" hidden></section>
+
+<section class="fuel-section">
+  <h3 class="fuel-section-title">الخزانات</h3>
+  <div class="fuel-tanks-grid" id="fuelTanksGrid">
+    <!-- تُبنى بطاقات الخزانات السبعة ديناميكياً من script.js -->
+  </div>
+</section>
+
+<details class="fuel-section" id="fuelInventoryBox">
+  <summary>جدول المخزون الإجمالي</summary>
+  <div id="fuelInventory"></div>
+</details>
+
+<section class="fuel-section" id="fuelReadingPanel">
+  <h3 class="fuel-section-title">تحديث قراءة</h3>
+  <div class="fuel-panel">
+    <label for="fuelReadingTank">الخزان
+      <select id="fuelReadingTank" onchange="onFuelReadingTankChange()"></select>
+    </label>
+    <div id="fuelReadingInfo" class="fuel-info-box"></div>
+    <div id="fuelConfigBox" class="fuel-config-box" hidden></div>
+    <div id="fuelReadingEntry"></div>
+  </div>
+</section>
+
+<details class="fuel-section" id="fuelHistoryBox">
+  <summary>سجل الحركات</summary>
+  <div class="fuel-history-filter">
+    <label for="fuelHistoryFilter" class="fuel-muted">الخزان:</label>
+    <select id="fuelHistoryFilter" onchange="renderFuelHistory()"></select>
+  </div>
+  <div id="fuelHistory"></div>
+</details>
+
+<details class="fuel-section" id="fuelSettingsBox">
+  <summary>إعدادات التنبيهات</summary>
+  <div class="fuel-panel">
+    <div class="fuel-settings-grid">
+      <label>تنبيه الانخفاض عند أقل من (%)<input type="number" id="fuelSetLow" min="0" max="100" step="1"></label>
+      <label>تنبيه قرب الامتلاء عند (%)<input type="number" id="fuelSetHigh" min="0" max="100" step="1"></label>
+      <label>تنبيه عدم التحديث بعد (يوم)<input type="number" id="fuelSetStale" min="0" step="1"></label>
+    </div>
+    <button type="button" class="fuel-btn" onclick="saveFuelSettings()">💾 حفظ الإعدادات</button>
+  </div>
+</details>
+
+</div><!-- /fuelDashboardView -->
+
+<div id="fuelDeliveriesView" hidden>
+  <section class="fuel-section">
+    <h3 class="fuel-section-title">📋 جدول توريد الكاز</h3>
+    <p class="fuel-muted">كل صف حمولة واصلة (التاريخ، السائق، وتوزيعها على الخزانات). الكمية الواصلة تُحسب تلقائياً من مجموع الخزانات. هذا الجدول سجل توريد ولا يغيّر قراءات الخزانات.</p>
+    <div id="fuelDlForm"></div>
+    <div id="fuelDlTable"></div>
+  </section>
+</div>
+
+  </main>
+
+  <!-- FOOTER -->
+
+  <footer class="app-footer">
+
+<strong>شركة نوافذ البناء</strong>
+
+<span>Nawafth ALbnaa Company</span>
+
+  </footer>
+
+</div>
+
+<!-- =====================================================
+FIREBASE
+====================================================== -->
+
+<script src="fuel-calc.js"></script>
+
+<script src="mechanics-calc.js"></script>
+
+<script src="water-calc.js"></script>
+
+<script src="water-seed.js"></script>
+
+<script src="water.js"></script>
+
+<script src="ems.js"></script>
+
+<script src="medwaste-data.js"></script>
+
+<script src="medwaste.js"></script>
+
+<script type="module">
+
+    import { initializeApp }
+    from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
+
+  import { getFirestore }
+    from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+
+  import { getAuth, onAuthStateChanged }
+    from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
+
+  const firebaseConfig = {
+
+    apiKey:
+      "AIzaSyBFvj67nyPbUgze8WJ4MxEMA4Ncj8tQ-z8",
+
+    authDomain:
+      "nawafth-albnaa.firebaseapp.com",
+
+    projectId:
+      "nawafth-albnaa",
+
+    storageBucket:
+      "nawafth-albnaa.firebasestorage.app",
+
+    messagingSenderId:
+      "627282438766",
+
+    appId:
+      "1:627282438766:web:d9ac1f126b9b2252aa547f",
+
+    measurementId:
+      "G-QC9ZTEQHGH"
+
+  };
+
+    try {
+
+    const app =
+      initializeApp(
+        firebaseConfig
+      );
+
+    const db =
+      getFirestore(
+        app
+      );
+
+    const auth =
+      getAuth(
+        app
+      );
+
+    window.firebaseApp =
+      app;
+
+    window.firebaseDb =
+      db;
+
+    window.firebaseAuth =
+      auth;
+
+    console.log(
+      "Firebase connected successfully"
+    );
+
+        console.log(
+      "Firebase Project:",
+      "nawafth-albnaa"
+    );
+
+    // مراقبة حالة تسجيل الدخول — يستدعي منطقًا موجودًا في script.js
+    // ملاحظة: onAuthStateChanged قد يُطلق قبل اكتمال تحميل script.js
+    // (خصوصًا عند وجود جلسة دخول محفوظة مسبقًا)، فإذا كانت
+    // handleAuthStateChanged غير معرّفة بعد نخزّن آخر حالة ونُعيد
+    // تطبيقها بعد تحميل script.js بدل تجاهلها بصمت.
+    window.__pendingAuthUser = undefined;
+    window.__pendingAuthUserSet = false;
+
+    if (typeof onAuthStateChanged === "function") {
+
+      onAuthStateChanged(
+        window.firebaseAuth,
+        function (user) {
+
+          if (typeof handleAuthStateChanged === "function") {
+
+            handleAuthStateChanged(
+              user,
+              window.firebaseAuth
+            );
+
+          } else {
+
+            window.__pendingAuthUser = user;
+            window.__pendingAuthUserSet = true;
+
+          }
+
+        }
+      );
+
+    }
+
+    const script =
+      document.createElement(
+        "script"
+      );
+
+    script.src =
+      "script.js";
+
+    script.onload =
+      function() {
+
+        console.log(
+          "script.js loaded successfully"
+        );
+
+        if (
+          window.__pendingAuthUserSet &&
+          typeof handleAuthStateChanged === "function"
+        ) {
+
+          handleAuthStateChanged(
+            window.__pendingAuthUser,
+            window.firebaseAuth
+          );
+
+          window.__pendingAuthUserSet = false;
+
+        }
+
+      };
+
+    script.onerror =
+      function() {
+
+        console.error(
+          "Failed to load script.js"
+        );
+
+      };
+
+    document.body.appendChild(
+      script
+    );
+
+  } catch (error) {
+
+    console.error(
+      "Firebase initialization failed:",
+      error
+    );
+
+    alert(
+      "حدث خطأ في الاتصال بقاعدة البيانات. افتح Console لمعرفة التفاصيل."
+    );
+
+  }
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,30 @@
+/* إدارة الصلاحيات — كل القواعد محصورة بـ #permissionsPage و .perms-* */
+#permissionsPage #permsContent { padding: 0 16px 28px; box-sizing: border-box; }
+.perms-notice { margin: 0 16px 14px; padding: 12px 14px; border-radius: 12px; background: #fff7e6; color: #8a5a00; font-size: 14px; line-height: 1.7; }
+#permissionsPage .perms-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 14px; margin: 0 0 12px; }
+#permissionsPage .perms-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+#permissionsPage .perms-muted { color: #6b7280; font-size: 13px; margin: 6px 0; line-height: 1.7; }
+#permissionsPage .perms-on { color: #14724e; } #permissionsPage .perms-off { color: #b45309; }
+#permissionsPage .perms-bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+#permissionsPage .perms-bar input { flex: 1 1 220px; padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 10px; font: inherit; }
+#permissionsPage .perms-btn { border: 0; border-radius: 10px; padding: 10px 16px; font: inherit; font-weight: 700; cursor: pointer; background: #14724e; color: #fff; }
+#permissionsPage .perms-btn.is-secondary { background: #f1f5f9; color: #334155; }
+#permissionsPage .perms-btn.is-danger { background: #fee2e2; color: #b91c1c; }
+#permissionsPage .perms-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 14px; }
+#permissionsPage .perms-user { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: right; padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; font: inherit; cursor: pointer; }
+#permissionsPage .perms-user.is-selected { border-color: #14724e; box-shadow: 0 0 0 2px rgba(20,114,78,.15); }
+#permissionsPage .perms-user-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#permissionsPage .perms-user-main b { overflow-wrap: anywhere; }
+#permissionsPage .perms-user-main small { color: #6b7280; }
+#permissionsPage .perms-badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; background: #f1f5f9; color: #475569; margin-inline-start: 4px; }
+#permissionsPage .perms-badge.is-ok { background: #dcfce7; color: #166534; }
+#permissionsPage .perms-badge.is-admin { background: #dbeafe; color: #1e40af; }
+#permissionsPage .perms-badge.is-off { background: #fee2e2; color: #b91c1c; }
+#permissionsPage .perms-table-wrap { overflow-x: auto; margin: 10px 0; }
+#permissionsPage .perms-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+#permissionsPage .perms-table th { background: #f8fafc; color: #6b7280; font-size: 12px; padding: 8px; border-bottom: 1px solid #e5e7eb; }
+#permissionsPage .perms-table td { padding: 9px 8px; border-top: 1px solid #f1f5f9; text-align: center; }
+#permissionsPage .perms-table td:first-child, #permissionsPage .perms-table th:first-child { text-align: right; }
+#permissionsPage .perms-table input[type=checkbox] { width: 18px; height: 18px; }
+#permissionsPage .perms-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+#permissionsPage code { font-size: 12px; overflow-wrap: anywhere; }

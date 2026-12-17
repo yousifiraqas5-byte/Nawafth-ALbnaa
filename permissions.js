@@ -1,0 +1,352 @@
+/* ============================================================
+   permissions.js — إدارة الصلاحيات حسب المستخدم والقسم (الواجهة والربط)
+   ------------------------------------------------------------
+   يعتمد على: perm-calc.js (المنطق) + script.js (getFirestoreDB, showMessage,
+   showPage, escapeHTML, currentUser, handleAuthStateChanged).
+   البيانات في Firestore:
+     permissions/{uid}  settings/access  users/{uid}
+   التطبيق الفعلي للمنع يتم في firestore.rules؛ ما هنا يضيف رسائل واضحة وإخفاء
+   الأقسام غير المسموحة فقط.
+   ============================================================ */
+(function () {
+    "use strict";
+
+    var FS_URL = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+    var FN_URL = "https://www.gstatic.com/firebasejs/12.19.0/firebase-functions.js";
+
+    // أزرار الصفحة الرئيسية -> القسم
+    var OPENERS = {
+        openStorage: "storage", openKitchen: "kitchen", openFuelTanks: "fuel", openWater: "water",
+        openEms: "ems", openMedWaste: "medwaste", openMedicalDevices: "medical", openMechanics: "mechanics",
+        openHospitalBuildings: "buildings", openReports: "reports", openPurchases: "purchases", openTasks: "tasks"
+    };
+
+    var state = {
+        loaded: false, enforce: false, signedIn: false, uid: null, email: null,
+        isAdmin: false, perms: null,
+        users: [], permsByUid: {}, selectedUid: null, draft: null, filter: ""
+    };
+    window.PermState = state;
+
+    function db() { return typeof getFirestoreDB === "function" ? getFirestoreDB() : null; }
+    function esc(t) { return typeof escapeHTML === "function" ? escapeHTML(t) : String(t == null ? "" : t); }
+    function msg(t, kind) { if (typeof showMessage === "function") showMessage(t, kind); }
+    function sectionName(key) {
+        var s = PermCalc.SECTIONS.filter(function (x) { return x.key === key; })[0];
+        return s ? s.name : key;
+    }
+
+    // ---------- واجهة برمجية عامة يستخدمها script.js ----------
+    window.permCan = function (section, action) {
+        return PermCalc.can({
+            signedIn: state.signedIn, isAdmin: state.isAdmin, enforce: state.enforce, perms: state.perms
+        }, section, action);
+    };
+
+    // تُستدعى من requireLoginForWrite بعد التأكد من تسجيل الدخول
+    window.permCheckWrite = function (section, action) {
+        if (!section) return true;
+        if (window.permCan(section, action || "edit")) return true;
+        var labels = PermCalc.ACTION_LABELS;
+        msg("ليست لديك صلاحية (" + (labels[action || "edit"] || "تعديل") + ") في قسم «" + sectionName(section) + "». تواصل مع المدير.", "error");
+        return false;
+    };
+
+    // ---------- تحميل الحالة عند تغيّر المستخدم ----------
+    window.permsOnAuth = async function (user) {
+        state.signedIn = !!user;
+        state.uid = user ? user.uid : null;
+        state.email = user ? (user.email || "") : null;
+        state.isAdmin = !!user && PermCalc.isAdminEmail(user.email);
+        state.perms = null;
+
+        var database = db();
+        if (!database) { state.loaded = true; applyUi(); return; }
+
+        try {
+            var fs = await import(FS_URL);
+
+            // هل الفرض مفعّل؟ (قراءة مفتوحة حتى للزائر)
+            try {
+                var s = await fs.getDoc(fs.doc(database, "settings", "access"));
+                state.enforce = s.exists() && s.data().enforce === true;
+            } catch (e) { console.warn("تعذر قراءة إعدادات الوصول:", e); }
+
+            if (user) {
+                // صلاحيات هذا المستخدم (مرتبطة بـ uid)
+                try {
+                    var p = await fs.getDoc(fs.doc(database, "permissions", user.uid));
+                    state.perms = p.exists() ? p.data() : null;
+                } catch (e) { console.warn("تعذر قراءة الصلاحيات:", e); }
+
+                // ملف تعريف المستخدم (البريد يتحدّث تلقائياً عند تغييره؛ الصلاحيات تبقى على uid)
+                try {
+                    var profile = {
+                        uid: user.uid, email: user.email || "", displayName: user.displayName || "",
+                        lastLoginAt: fs.serverTimestamp()
+                    };
+                    await fs.setDoc(fs.doc(database, "users", user.uid), profile, { merge: true });
+                } catch (e) { console.warn("تعذر تحديث ملف المستخدم:", e); }
+            }
+        } catch (e) {
+            console.error("خطأ تحميل الصلاحيات:", e);
+        }
+
+        state.loaded = true;
+        applyUi();
+    };
+
+    // ---------- تطبيق الواجهة: إخفاء الأقسام غير المسموحة وتغليف الفتح ----------
+    function wrapOpeners() {
+        Object.keys(OPENERS).forEach(function (fn) {
+            var orig = window[fn];
+            if (typeof orig !== "function" || orig.__permWrapped) return;
+            var wrapped = function () {
+                if (!window.permCan(OPENERS[fn], "view")) {
+                    msg("ليست لديك صلاحية عرض قسم «" + sectionName(OPENERS[fn]) + "».", "error");
+                    return;
+                }
+                return orig.apply(this, arguments);
+            };
+            wrapped.__permWrapped = true;
+            window[fn] = wrapped;
+        });
+    }
+
+    function applyUi() {
+        wrapOpeners();
+
+        var cards = document.querySelectorAll(".main-card[onclick]");
+        var anyVisible = false;
+        Array.prototype.forEach.call(cards, function (card) {
+            var m = (card.getAttribute("onclick") || "").match(/^\s*([A-Za-z0-9_]+)\s*\(/);
+            var section = m && OPENERS[m[1]];
+            if (!section) return;                              // بطاقات أخرى (مثل الصلاحيات نفسها) لا تُمسّ
+            var ok = window.permCan(section, "view");
+            card.style.display = ok ? "" : "none";
+            if (ok) anyVisible = true;
+        });
+
+        var adminCard = document.getElementById("permissionsCard");
+        if (adminCard) adminCard.style.display = state.isAdmin ? "" : "none";
+
+        // رسالة توضيحية عند الفرض
+        var notice = document.getElementById("permsNotice");
+        var grid = document.querySelector("#homePage .main-grid") || document.querySelector(".main-grid");
+        if (state.enforce && !state.isAdmin && !anyVisible) {
+            if (!notice && grid && grid.parentNode) {
+                notice = document.createElement("div");
+                notice.id = "permsNotice";
+                notice.className = "perms-notice";
+                grid.parentNode.insertBefore(notice, grid);
+            }
+            if (notice) {
+                notice.textContent = state.signedIn
+                    ? "لا توجد أقسام مفعّلة لحسابك حالياً. تواصل مع المدير لمنحك الصلاحيات."
+                    : "تم تفعيل نظام الصلاحيات. سجّل الدخول لعرض الأقسام المتاحة لك.";
+                notice.style.display = "";
+            }
+        } else if (notice) {
+            notice.style.display = "none";
+        }
+    }
+
+    // ============================================================
+    // شاشة إدارة الصلاحيات (للمدير فقط)
+    // ============================================================
+    window.openPermissions = function () {
+        if (!state.isAdmin) { msg("هذه الشاشة للمدير فقط.", "error"); return; }
+        showPage("permissionsPage");
+        loadAdminData();
+    };
+
+    async function loadAdminData() {
+        var box = document.getElementById("permsContent");
+        if (box) box.innerHTML = '<p class="perms-muted">جارٍ تحميل المستخدمين…</p>';
+        var database = db();
+        if (!database) return;
+        try {
+            var fs = await import(FS_URL);
+            var res = await Promise.all([
+                fs.getDocs(fs.collection(database, "users")),
+                fs.getDocs(fs.collection(database, "permissions"))
+            ]);
+            state.users = [];
+            res[0].forEach(function (d) { state.users.push(Object.assign({ id: d.id }, d.data())); });
+            state.permsByUid = {};
+            res[1].forEach(function (d) { state.permsByUid[d.id] = d.data(); });
+            state.users.sort(function (a, b) { return String(a.email || "").localeCompare(String(b.email || "")); });
+            render();
+        } catch (e) {
+            console.error(e);
+            if (box) box.innerHTML = '<p class="perms-muted">تعذر تحميل المستخدمين: ' + esc(e.code || e.message) +
+                " — تأكد من نشر قواعد Firestore الجديدة.</p>";
+        }
+    }
+
+    function fmtDate(ts) {
+        var d = ts && ts.toDate ? ts.toDate() : null;
+        if (!d) return "—";
+        return d.getFullYear() + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + String(d.getDate()).padStart(2, "0");
+    }
+
+    function render() {
+        var box = document.getElementById("permsContent");
+        if (!box) return;
+
+        var q = state.filter.trim().toLowerCase();
+        var users = state.users.filter(function (u) {
+            return !q || String(u.email || "").toLowerCase().indexOf(q) !== -1 || String(u.displayName || "").toLowerCase().indexOf(q) !== -1;
+        });
+
+        var rows = users.map(function (u) {
+            var isAdminUser = PermCalc.isAdminEmail(u.email);
+            var n = PermCalc.summary(PermCalc.normalize(state.permsByUid[u.id]));
+            var badge = isAdminUser ? '<span class="perms-badge is-admin">مدير</span>'
+                : (n ? '<span class="perms-badge is-ok">' + n + " قسم</span>" : '<span class="perms-badge">بدون صلاحيات</span>');
+            var status = u.status === "disabled" ? '<span class="perms-badge is-off">معطّل</span>' : "";
+            return '<button type="button" class="perms-user' + (u.id === state.selectedUid ? " is-selected" : "") +
+                '" onclick="permsSelect(\'' + esc(u.id) + '\')">' +
+                '<span class="perms-user-main"><b>' + esc(u.email || "(بدون بريد)") + "</b>" +
+                '<small>' + esc(u.displayName || "") + (u.displayName ? " · " : "") + "آخر دخول: " + fmtDate(u.lastLoginAt || u.lastSignInAt) + "</small></span>" +
+                '<span>' + badge + status + "</span></button>";
+        }).join("");
+
+        var withPerms = Object.keys(state.permsByUid).filter(function (k) {
+            return PermCalc.summary(PermCalc.normalize(state.permsByUid[k])) > 0;
+        }).length;
+
+        box.innerHTML =
+            '<div class="perms-card">' +
+              '<div class="perms-row"><div><b>فرض الصلاحيات: ' + (state.enforce ? '<span class="perms-on">مفعّل</span>' : '<span class="perms-off">غير مفعّل (الوضع الحالي المفتوح)</span>') + "</b>" +
+              '<p class="perms-muted">' + (state.enforce
+                    ? "كل مستخدم يعمل فقط ضمن ما مُنح له. المدير يملك كل شيء."
+                    : "ما زال أي مستخدم مسجّل يستطيع الإضافة والتعديل كما كان. حدّد صلاحيات المستخدمين أولاً ثم فعّل الفرض.") + "</p></div>" +
+              '<button type="button" class="perms-btn ' + (state.enforce ? "is-secondary" : "") + '" onclick="permsToggleEnforce()">' +
+                (state.enforce ? "إيقاف الفرض" : "تفعيل الفرض") + "</button></div>" +
+            "</div>" +
+            '<div class="perms-bar">' +
+              '<input id="permsSearch" type="search" placeholder="ابحث بالبريد الإلكتروني…" value="' + esc(state.filter) + '" oninput="permsSearch(this.value)">' +
+              '<button type="button" class="perms-btn is-secondary" onclick="permsSync()">🔄 مزامنة المستخدمين</button>' +
+            "</div>" +
+            '<p class="perms-muted">' + state.users.length + " مستخدم — " + withPerms + " لديهم صلاحيات. المستخدمون الذين لم يفتحوا التطبيق بعد يظهرون بزر المزامنة.</p>" +
+            '<div class="perms-list">' + (rows || '<p class="perms-muted">لا يوجد مستخدمون مطابقون.</p>') + "</div>" +
+            '<div id="permsEditor">' + editorHtml() + "</div>";
+
+        // إبقاء المؤشر في خانة البحث بعد إعادة الرسم
+        var s = document.getElementById("permsSearch");
+        if (s && state.filter) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+    }
+
+    function editorHtml() {
+        if (!state.selectedUid) return "";
+        var u = state.users.filter(function (x) { return x.id === state.selectedUid; })[0];
+        if (!u) return "";
+        if (PermCalc.isAdminEmail(u.email)) {
+            return '<div class="perms-card"><b>' + esc(u.email) + '</b><p class="perms-muted">حساب المدير: يملك كل الصلاحيات دائماً ولا يمكن تقييدها أو تعديلها من هنا.</p></div>';
+        }
+        var d = state.draft;
+        var head = "<tr><th>القسم</th>" + PermCalc.ACTIONS.map(function (a) { return "<th>" + PermCalc.ACTION_LABELS[a] + "</th>"; }).join("") + "</tr>";
+        var body = PermCalc.SECTIONS.map(function (s) {
+            return "<tr><td>" + esc(s.name) + "</td>" + PermCalc.ACTIONS.map(function (a) {
+                var disabled = s.viewOnly && a !== "view";
+                return '<td><input type="checkbox" ' + (d[s.key][a] ? "checked " : "") + (disabled ? "disabled " : "") +
+                    'onchange="permsToggle(\'' + s.key + "','" + a + "',this.checked)\"></td>";
+            }).join("") + "</tr>";
+        }).join("");
+        return '<div class="perms-card">' +
+            '<div class="perms-row"><div><b>' + esc(u.email || "") + '</b><p class="perms-muted">معرّف الحساب (UID): <code>' + esc(u.id) + "</code></p></div></div>" +
+            '<div class="perms-table-wrap"><table class="perms-table"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div>" +
+            '<div class="perms-actions">' +
+              '<button type="button" class="perms-btn" onclick="permsSave()">حفظ الصلاحيات</button>' +
+              '<button type="button" class="perms-btn is-danger" onclick="permsRevokeAll()">سحب كل الصلاحيات</button>' +
+            "</div></div>";
+    }
+
+    window.permsSearch = function (v) { state.filter = v || ""; render(); };
+
+    window.permsSelect = function (uid) {
+        state.selectedUid = uid;
+        state.draft = PermCalc.normalize(state.permsByUid[uid]);
+        render();
+        var ed = document.getElementById("permsEditor");
+        if (ed && ed.scrollIntoView) ed.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    };
+
+    window.permsToggle = function (section, action, checked) {
+        if (state.draft && state.draft[section]) state.draft[section][action] = !!checked;
+    };
+
+    async function writePerms(uid, email, sections, okText) {
+        var database = db();
+        if (!database || !state.isAdmin) return;
+        try {
+            var fs = await import(FS_URL);
+            await fs.setDoc(fs.doc(database, "permissions", uid), {
+                uid: uid, email: email || "", sections: sections,
+                updatedAt: fs.serverTimestamp(), updatedBy: state.email || ""
+            });
+            state.permsByUid[uid] = { uid: uid, email: email, sections: sections };
+            state.draft = PermCalc.normalize(state.permsByUid[uid]);
+            msg(okText);
+            render();
+        } catch (e) {
+            console.error(e);
+            msg("تعذر حفظ الصلاحيات: " + (e.code || e.message), "error");
+        }
+    }
+
+    window.permsSave = function () {
+        var u = state.users.filter(function (x) { return x.id === state.selectedUid; })[0];
+        if (!u || PermCalc.isAdminEmail(u.email)) return;
+        writePerms(u.id, u.email, PermCalc.toStored(state.draft), "تم حفظ صلاحيات " + (u.email || "المستخدم"));
+    };
+
+    window.permsRevokeAll = function () {
+        var u = state.users.filter(function (x) { return x.id === state.selectedUid; })[0];
+        if (!u || PermCalc.isAdminEmail(u.email)) return;
+        if (!window.confirm("سحب كل صلاحيات " + (u.email || "هذا المستخدم") + "؟")) return;
+        writePerms(u.id, u.email, {}, "تم سحب كل صلاحيات " + (u.email || "المستخدم"));
+    };
+
+    window.permsToggleEnforce = async function () {
+        var database = db();
+        if (!database || !state.isAdmin) return;
+        var turnOn = !state.enforce;
+        var text = turnOn
+            ? "تفعيل الفرض: بعدها لن يستطيع أي مستخدم (غير المدير) العرض أو الإضافة أو التعديل أو الحذف إلا حسب ما مُنح له. هل حدّدت صلاحيات المستخدمين؟ متابعة؟"
+            : "إيقاف الفرض: يرجع النظام للوضع المفتوح (أي مستخدم مسجّل يكتب). متابعة؟";
+        if (!window.confirm(text)) return;
+        try {
+            var fs = await import(FS_URL);
+            await fs.setDoc(fs.doc(database, "settings", "access"), {
+                enforce: turnOn, updatedAt: fs.serverTimestamp(), updatedBy: state.email || ""
+            }, { merge: true });
+            state.enforce = turnOn;
+            msg(turnOn ? "تم تفعيل فرض الصلاحيات" : "تم إيقاف فرض الصلاحيات");
+            applyUi();
+            render();
+        } catch (e) {
+            console.error(e);
+            msg("تعذر تغيير الإعداد: " + (e.code || e.message), "error");
+        }
+    };
+
+    // مزامنة كل حسابات Firebase Authentication إلى users (تحتاج نشر الدالة syncAuthUsers)
+    window.permsSync = async function () {
+        if (!state.isAdmin) return;
+        try {
+            var fn = await import(FN_URL);
+            var functions = fn.getFunctions(window.firebaseApp);
+            var res = await fn.httpsCallable(functions, "syncAuthUsers")({});
+            msg("تمت مزامنة " + ((res.data && res.data.synced) || 0) + " مستخدم");
+            loadAdminData();
+        } catch (e) {
+            console.error(e);
+            msg("تعذرت المزامنة: " + (e.code || e.message) + " — انشر الدالة بالأمر firebase deploy --only functions. المستخدمون الذين يسجّلون الدخول يظهرون تلقائياً.", "error");
+        }
+    };
+
+    // ربط الحالة: إن كان script.js قد استدعى handleAuthStateChanged قبل تحميل هذا الملف
+    document.addEventListener("DOMContentLoaded", function () { applyUi(); });
+})();

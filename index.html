@@ -56,6 +56,16 @@ content="default"
     href="viewmode.css"
   >
 
+  <link
+    rel="stylesheet"
+    href="permissions.css"
+  >
+
+  <link
+    rel="stylesheet"
+    href="fuel-report.css"
+  >
+
   <!-- تنسيقات قسم المهام -->
 
   <style>
@@ -2674,6 +2684,34 @@ content="default"
     </div>
 
   </button>
+
+  <button
+    type="button"
+    class="main-card"
+    id="permissionsCard"
+    style="display:none"
+    onclick="openPermissions()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon gray">🔐</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>إدارة الصلاحيات</h3>
+
+      <p>صلاحيات كل مستخدم حسب القسم (للمدير فقط)</p>
+
+    </div>
+
+  </button>
+
+
 
 
 </section>
@@ -5919,6 +5957,42 @@ content="default"
 
   </main>
 
+  <!-- PERMISSIONS (إدارة الصلاحيات — للمدير فقط) -->
+
+  <main
+    id="permissionsPage"
+    class="page"
+  >
+
+<div class="navigation">
+
+  <button
+    type="button"
+    onclick="goHome()"
+  >
+    → الرئيسية
+  </button>
+
+</div>
+
+<section class="intro">
+
+  <div class="intro-icon">🔐</div>
+
+  <div>
+
+    <h2>إدارة الصلاحيات</h2>
+
+    <p>حدّد لكل مستخدم ما يستطيع عرضه وإضافته وتعديله وحذفه في كل قسم</p>
+
+  </div>
+
+</section>
+
+<div id="permsContent"></div>
+
+  </main>
+
   <!-- MEDICAL WASTE (النفايات الطبية) -->
 
   <main
@@ -6023,6 +6097,8 @@ content="default"
 
   <button type="button" id="fuelDlToggle" class="fuel-dl-toggle" onclick="toggleFuelDeliveries()">📋 جدول التوريد</button>
 
+  <button type="button" id="fuelReportBtn" class="fuel-dl-toggle" onclick="openFuelReport()">📊 تقرير الصرف</button>
+
 </section>
 
 <div id="fuelViewOnly" class="fuel-banner is-info" hidden></div>
@@ -6111,7 +6187,12 @@ content="default"
 FIREBASE
 ====================================================== -->
 
+<script src="perm-calc.js"></script>
+<script src="permissions.js"></script>
+
 <script src="fuel-calc.js"></script>
+<script src="fuel-report-calc.js"></script>
+<script src="fuel-report.js"></script>
 
 <script src="mechanics-calc.js"></script>
 

@@ -23,13 +23,13 @@ const messaging = firebase.messaging();
 messaging.onBackgroundMessage(function (payload) {
     console.log("تم استلام إشعار في الخلفية:", payload);
 
-    const title = payload.notification && payload.notification.title
-        ? payload.notification.title
-        : "شركة نوافذ البناء";
+    // الإرسال الآن «بيانات فقط» (data.title / data.body) كي لا يظهر الإشعار مرتين
+    const n = payload.notification || {};
+    const d = payload.data || {};
 
-    const body = payload.notification && payload.notification.body
-        ? payload.notification.body
-        : "تحديث جديد في تطبيق الشركة";
+    const title = n.title || d.title || "شركة نوافذ البناء";
+
+    const body = n.body || d.body || "تحديث جديد في تطبيق الشركة";
 
     // بيانات إضافية (مثل faultId للأجهزة الطبية) تُحفظ مع الإشعار
     // لاستخدامها عند الضغط عليه لفتح العنصر الصحيح مباشرة.
@@ -40,13 +40,40 @@ messaging.onBackgroundMessage(function (payload) {
         vibrate: [200, 100, 200],
         dir: "rtl",
         lang: "ar",
-        tag: "nawafth-notification",
-        renotify: true,
         data: payload.data || {}
     };
 
-    self.registration.showNotification(title, options);
+    // منع التكرار: إن وصل الإشعار نفسه من أكثر من مُرسِل (Cloud Function و Worker مثلاً)
+    // أو أُعيد إرساله، يُعرض مرة واحدة فقط. المفتاح = نص الإشعار، والنافذة 20 ثانية.
+    const key = "n-" + hashText(title + "|" + body);
+    options.tag = key;
+    options.renotify = false;
+    options.data = Object.assign({}, options.data, { _shownAt: Date.now() });
+
+    // نُرجع الوعد حتى يبقى الـ service worker حياً إلى أن يُعرض الإشعار
+    return (
+        self.registration.getNotifications({ tag: key }).then(function (existing) {
+            const recent = existing.some(function (n) {
+                const t = n.data && n.data._shownAt;
+                return t && Date.now() - t < 20000;
+            });
+            if (recent) {
+                console.log("تم تجاهل إشعار مكرر:", title);
+                return;
+            }
+            return self.registration.showNotification(title, options);
+        })
+    );
 });
+
+function hashText(text) {
+    let h = 0;
+    for (let i = 0; i < text.length; i++) {
+        h = (h * 31 + text.charCodeAt(i)) | 0;
+    }
+    return String(h >>> 0);
+}
+
 
 // عند الضغط على الإشعار: فتح التطبيق، وإن كان مرتبطًا بعطل جهاز طبي
 // (faultId ضمن data) يُفتح العطل الصحيح مباشرة — إما عبر رسالة إلى
