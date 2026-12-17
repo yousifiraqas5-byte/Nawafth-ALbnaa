@@ -56,3 +56,10 @@
 .cs-add { display: flex; gap: 6px; }
 .cs-add input { flex: 1; padding: 10px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; }
 .cs-add button { border: 0; border-radius: 10px; padding: 0 14px; background: #14724e; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+
+/* إخفاء بطاقات الأقسام حتى تُعرف الصلاحيات (يمنع ظهورها ثم اختفاءها) */
+html:not(.perms-ready) #homePage .main-grid .main-card { display: none !important; }
+html:not(.perms-ready) #homePage .main-grid::before {
+  content: "جارٍ تحميل الأقسام الخاصة بحسابك…"; grid-column: 1 / -1; text-align: center;
+  color: #6b7a72; font-size: 14px; padding: 28px 12px;
+}

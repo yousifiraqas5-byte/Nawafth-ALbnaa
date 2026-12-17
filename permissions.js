@@ -116,6 +116,8 @@
 
     function applyUi() {
         wrapOpeners();
+        // بعد معرفة الصلاحيات نُظهر الأقسام (قبلها تكون مخفية حتى لا تظهر ثم تختفي)
+        if (state.loaded) document.documentElement.classList.add("perms-ready");
 
         var cards = document.querySelectorAll(".main-card[onclick]");
         var anyVisible = false;
@@ -409,4 +411,6 @@
 
     // ربط الحالة: إن كان script.js قد استدعى handleAuthStateChanged قبل تحميل هذا الملف
     document.addEventListener("DOMContentLoaded", function () { applyUi(); });
+    // شبكة أمان: إن تأخر Firebase أو فشل، لا تبقى الصفحة فارغة للأبد
+    setTimeout(function () { document.documentElement.classList.add("perms-ready"); applyUi(); }, 20000);
 })();
