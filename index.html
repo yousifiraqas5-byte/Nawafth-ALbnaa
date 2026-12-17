@@ -6,6 +6,7 @@
 
   <meta charset="UTF-8">
 <script src="viewmode.js"></script>
+<script src="polish.js"></script>
 
 <meta
 name="viewport"
@@ -67,6 +68,7 @@ content="default"
   >
 <link rel="stylesheet" href="inventory-ui.css">
 <link rel="stylesheet" href="tasks-ui.css">
+<link rel="stylesheet" href="polish.css">
 
   <!-- تنسيقات قسم المهام -->
 
@@ -2248,7 +2250,7 @@ content="default"
 
     <div class="auth-hero">
 
-      <div class="auth-hero-icon">🔐</div>
+      <div class="auth-hero-icon"><img src="icon.png" alt="شعار شركة نوافذ البناء" width="72" height="72"></div>
 
       <h2 class="auth-title" id="authTitle">تسجيل الدخول</h2>
 
@@ -2287,6 +2289,7 @@ content="default"
 
           <label for="authPassword">كلمة المرور</label>
 
+          <div class="auth-pass">
           <input
             type="password"
             id="authPassword"
@@ -2294,6 +2297,8 @@ content="default"
             placeholder="••••••••"
             autocomplete="current-password"
           >
+          <button type="button" class="auth-eye" onclick="toggleAuthPass(this)" aria-label="إظهار كلمة المرور" title="إظهار / إخفاء">👁</button>
+          </div>
 
           <span class="field-error" id="error-authPassword"></span>
 
@@ -2309,6 +2314,7 @@ content="default"
 
           <label for="authConfirmPassword">تأكيد كلمة المرور</label>
 
+          <div class="auth-pass">
           <input
             type="password"
             id="authConfirmPassword"
@@ -2316,6 +2322,8 @@ content="default"
             placeholder="••••••••"
             autocomplete="new-password"
           >
+          <button type="button" class="auth-eye" onclick="toggleAuthPass(this)" aria-label="إظهار كلمة المرور" title="إظهار / إخفاء">👁</button>
+          </div>
 
           <span class="field-error" id="error-authConfirmPassword"></span>
 

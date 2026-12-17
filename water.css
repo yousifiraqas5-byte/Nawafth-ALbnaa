@@ -124,3 +124,7 @@
   #waterPage .water-grid td.wrap { min-width: 90px; max-width: 130px; }
   #waterPage .water-mini { width: 46px; padding: 4px 2px; }
 }
+
+/* تكرار آخر حركة */
+#waterPage .water-mini.is-rep { background: #eef5f0; color: #14603b; min-width: 30px; padding-inline: 8px; }
+.waterx-prev { background: #eef7f1; border-radius: 8px; padding: 6px 10px; margin: 0 0 10px; color: #14603b; }

@@ -49,6 +49,13 @@
         });
         return list;
     }
+    // آخر حركة من نفس النوع (شراء/صرف) لنفس النوعية — لتعبئة النموذج تلقائياً
+    function lastEntry(catId, typeName, kind) {
+        var list = entriesOf(catId).filter(function (e) { return e.type === typeName && e.kind === kind; });
+        if (!list.length) return null;
+        list.sort(function (a, b) { return String(b.date || "") < String(a.date || "") ? -1 : String(b.date || "") > String(a.date || "") ? 1 : 0; });
+        return list[0];
+    }
     function entriesOf(catId) { return state.entries.filter(function (e) { return e.category === catId; }); }
 
     // ---------- Firestore ----------
@@ -200,7 +207,9 @@
             if (isF) { var cd = lastCondition(r.name, entries); cells.push("<td>" + (cd ? '<span class="water-cond ' + condClass(cd) + '">' + esc(cd) + "</span>" : "—") + "</td>"); }
             if (rate) { cells.push('<td class="num">' + (r.dailyRate !== null ? fmt(r.dailyRate) : "—") + "</td>", '<td class="num">' + (r.daysLeft !== null ? fmt(r.daysLeft) + " يوم" : "—") + "</td>"); }
             cells.push('<td class="act"><button type="button" class="water-mini" onclick="waterOpenForm(\'purchase\',' + i + ')">＋ شراء</button>' +
-                '<button type="button" class="water-mini is-warn" onclick="waterOpenForm(\'usage\',' + i + ')">− ' + esc(c.usageLabel) + "</button></td>");
+                '<button type="button" class="water-mini is-rep" title="تكرار آخر شراء" aria-label="تكرار آخر شراء" onclick="waterOpenForm(\'purchase\',' + i + ',true)">↻</button>' +
+                '<button type="button" class="water-mini is-warn" onclick="waterOpenForm(\'usage\',' + i + ')">− ' + esc(c.usageLabel) + "</button>" +
+                '<button type="button" class="water-mini is-rep" title="تكرار آخر ' + esc(c.usageLabel) + '" aria-label="تكرار آخر ' + esc(c.usageLabel) + '" onclick="waterOpenForm(\'usage\',' + i + ',true)">↻</button></td>');
             return "<tr" + (short ? ' class="is-short"' : "") + ">" + cells.join("") + "</tr>";
         }).join("");
         return '<h3 class="water-h">ملخص المخزون</h3>' + table(head, body, "water-summary");
@@ -330,8 +339,8 @@
 
     var formKind = "purchase";
 
-    window.waterOpenForm = function (kind, idx) {
-        if (!guard(function () { window.waterOpenForm(kind, idx); }, "add")) return;
+    window.waterOpenForm = function (kind, idx, repeat) {
+        if (!guard(function () { window.waterOpenForm(kind, idx, repeat); }, "add")) return;
         formKind = kind;
         var c = cat(), t = typesOf(state.cat)[idx];
         if (!t) return;
@@ -366,8 +375,39 @@
         }
         openModal((kind === "purchase" ? "＋ شراء" : "− " + c.usageLabel) + " — " + t.name, html,
             '<button type="button" onclick="waterSaveEntry()">حفظ</button><button type="button" class="is-secondary" onclick="waterCloseModal()">إلغاء</button>');
+        var prev = lastEntry(state.cat, t.name, kind);
+        if (prev) prefillForm(prev, !!repeat);
+        else if (repeat) msg("لا توجد حركة سابقة لتكرارها", "error");
         var first = $("wxQty") || $("wxMl"); if (first) first.focus();
     };
+
+    // تعبئة النموذج من آخر حركة. repeat=true ينسخ الكمية أيضاً؛ وإلا فقط القيم الثابتة (السعر/المجهز/النقل/القسم...)
+    function prefillForm(p, repeat) {
+        var set = function (id, v) { var el = $(id); if (el && v !== undefined && v !== null && v !== "") el.value = v; };
+        var more = document.querySelector(".waterx-more");
+        if (formKind === "purchase") {
+            set("wxPrice", p.unitPrice); set("wxSize", p.sizeL);
+            set("wxTransport", p.transport); set("wxSupplier", p.supplier);
+            if (more && (p.transport || p.supplier)) more.open = true;
+            if (repeat) {
+                set("wxQty", p.qty);
+                var q = Number(p.qty), u = Number(p.unitPrice);
+                if (isFinite(q) && isFinite(u) && p.unitPrice !== undefined && p.unitPrice !== null) { window.waterOnPriceInput(); }
+                else if (p.totalPrice) { set("wxTotal", p.totalPrice); $("wxTotal").dataset.manual = 1; }
+            }
+        } else if (state.cat === "additives") {
+            set("wxRo", p.roLiters);
+            if (repeat) set("wxMl", p.ml);
+        } else {
+            set("wxSection", p.section);
+            if (repeat) set("wxQty", p.qty);
+        }
+        var d = p.date ? fd(p.date) : "";
+        var note = '<p class="waterx-hint waterx-prev">' + (repeat ? "↻ نُسخت من آخر حركة" : "✓ عُبّئت القيم من آخر حركة") + (d ? " (" + esc(d) + ")" : "") + " — عدّل ما يلزم</p>";
+        var body = document.querySelector(".waterx-body");
+        if (body) body.insertAdjacentHTML("afterbegin", note);
+        window.waterOnPriceInput();
+    }
 
     window.waterPickCond = function (btn) {
         var on = btn.classList.contains("is-on");
