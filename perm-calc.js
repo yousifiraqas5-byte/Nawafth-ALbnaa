@@ -110,6 +110,42 @@
         }).length;
     }
 
+    // ---------- الأدوار الجاهزة ----------
+    // قوالب تُطبَّق على مسودة صلاحيات المستخدم (ثم يضغط المدير «حفظ»). يمكن تعديل أي خانة بعدها.
+    //  viewer   : عرض كل الأقسام فقط.
+    //  engineer : عرض الكل + إضافة وتعديل (بلا حذف) في الأقسام الفنية والتقارير والمهام.
+    //  manager  : كل العمليات في كل الأقسام القابلة للكتابة (وعرض الأقسام العرض-فقط). ليس مديراً عاماً.
+    var ENGINEER_WRITE = ["reports", "tasks", "medical", "mechanics", "water", "buildings", "fuel"];
+    var ROLES = [
+        { id: "viewer", name: "مشاهد", desc: "عرض فقط" },
+        { id: "engineer", name: "مهندس", desc: "عرض + إضافة وتعديل (بلا حذف) بالأقسام الفنية" },
+        { id: "manager", name: "مدير أقسام", desc: "كل العمليات بكل الأقسام" }
+    ];
+    function roleSections(roleId) {
+        var out = {};
+        SECTIONS.forEach(function (s) {
+            var o = { view: true, add: false, edit: false, delete: false };
+            if (!s.viewOnly) {
+                if (roleId === "manager") { o.add = o.edit = o.delete = true; }
+                else if (roleId === "engineer" && ENGINEER_WRITE.indexOf(s.key) !== -1) { o.add = o.edit = true; }
+            }
+            out[s.key] = o;
+        });
+        return out;
+    }
+    // أي دور تطابقه المسودة تماماً (أو null إذا مخصّصة)
+    function detectRole(normalizedSections) {
+        var cur = normalizedSections || {};
+        for (var i = 0; i < ROLES.length; i++) {
+            var tpl = roleSections(ROLES[i].id), same = true;
+            sectionKeys().forEach(function (k) {
+                ACTIONS.forEach(function (a) { if (!!(cur[k] && cur[k][a]) !== tpl[k][a]) same = false; });
+            });
+            if (same) return ROLES[i].id;
+        }
+        return null;
+    }
+
     // سحب كل الصلاحيات
     function emptySections() {
         return normalize({});
@@ -131,6 +167,7 @@
     return {
         ADMIN_EMAILS: ADMIN_EMAILS, ACTIONS: ACTIONS, ACTION_LABELS: ACTION_LABELS, SECTIONS: SECTIONS,
         sectionKeys: sectionKeys, isAdminEmail: isAdminEmail, normalize: normalize, can: can,
+        ROLES: ROLES, roleSections: roleSections, detectRole: detectRole,
         materialSection: materialSection, normalizePublic: normalizePublic, summary: summary, emptySections: emptySections, toStored: toStored
     };
 });

@@ -272,6 +272,8 @@
             '<div class="perms-bar">' +
               '<input id="permsSearch" type="search" placeholder="ابحث بالبريد الإلكتروني…" value="' + esc(state.filter) + '" oninput="permsSearch(this.value)">' +
               '<button type="button" class="perms-btn is-secondary" onclick="permsSync()">🔄 مزامنة المستخدمين</button>' +
+              '<button type="button" class="perms-btn is-secondary" onclick="ActivityLog.open()">📜 سجل النشاط</button>' +
+              '<button type="button" class="perms-btn is-secondary" onclick="CompanySettings.openEngineers()">👨‍💼 المهندسون</button>' +
             "</div>" +
             '<p class="perms-muted">' + state.users.length + " مستخدم — " + withPerms + " لديهم صلاحيات. المستخدمون الذين لم يفتحوا التطبيق بعد يظهرون بزر المزامنة.</p>" +
             '<div class="perms-list">' + (rows || '<p class="perms-muted">لا يوجد مستخدمون مطابقون.</p>') + "</div>" +
@@ -298,14 +300,28 @@
                     'onchange="permsToggle(\'' + s.key + "','" + a + "',this.checked)\"></td>";
             }).join("") + "</tr>";
         }).join("");
+        var curRole = PermCalc.detectRole(d);
+        var roleBtns = PermCalc.ROLES.map(function (r) {
+            return '<button type="button" class="perms-btn is-role' + (curRole === r.id ? " is-on" : "") + '" title="' + esc(r.desc) + '" onclick="permsApplyRole(\'' + r.id + '\')">' + esc(r.name) + "</button>";
+        }).join("");
+        var roleHtml = '<div class="perms-roles"><span class="perms-muted">دور جاهز:</span> ' + roleBtns + '<span class="perms-muted perms-role-now">' + (curRole ? "الدور الحالي: " + esc(PermCalc.ROLES.filter(function (r) { return r.id === curRole; })[0].name) : "صلاحيات مخصّصة") + "</span></div>";
         return '<div class="perms-card">' +
             '<div class="perms-row"><div><b>' + esc(u.email || "") + '</b><p class="perms-muted">معرّف الحساب (UID): <code>' + esc(u.id) + "</code></p></div></div>" +
+            roleHtml +
             '<div class="perms-table-wrap"><table class="perms-table"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div>" +
             '<div class="perms-actions">' +
               '<button type="button" class="perms-btn" onclick="permsSave()">حفظ الصلاحيات</button>' +
               '<button type="button" class="perms-btn is-danger" onclick="permsRevokeAll()">سحب كل الصلاحيات</button>' +
             "</div></div>";
     }
+
+    // تطبيق دور جاهز على المسودة (لا يُحفظ حتى يضغط المدير «حفظ الصلاحيات»)
+    window.permsApplyRole = function (roleId) {
+        if (!state.draft || !state.selectedUid) return;
+        state.draft = PermCalc.normalize({ sections: PermCalc.roleSections(roleId) });
+        render();
+        msg("طُبّق الدور على المسودة — اضغط «حفظ الصلاحيات» للتثبيت");
+    };
 
     window.permsSearch = function (v) { state.filter = v || ""; render(); };
 

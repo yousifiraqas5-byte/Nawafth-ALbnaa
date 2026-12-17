@@ -1,0 +1,15 @@
+const A = require("../activity-log.js");
+let ok = 0, bad = 0; const t = (n, c) => { if (c) ok++; else { bad++; console.log("✗", n); } };
+const u = { uid: "u1", email: "a@b.com" };
+const e = A.buildEntry(u, "water", "add", "  شراء ملح   70\n كيس ");
+t("entry fields", e && e.uid === "u1" && e.by === "a@b.com" && e.section === "water" && e.action === "add");
+t("whitespace normalized", e.text === "شراء ملح 70 كيس");
+t("long text clipped", A.buildEntry(u, "tasks", "edit", "x".repeat(500)).text.length === 200);
+t("invalid section/action rejected", A.buildEntry(u, "nope", "add", "x") === null && A.buildEntry(u, "water", "zap", "x") === null);
+t("no user rejected", A.buildEntry(null, "water", "add", "x") === null);
+const rows = [{ section: "water", action: "add", by: "a@b.com", text: "ملح" }, { section: "tasks", action: "delete", by: "c@d.com", text: "مهمة" }];
+t("filter by section", A.filterRows(rows, { section: "water" }).length === 1);
+t("filter by action", A.filterRows(rows, { action: "delete" })[0].section === "tasks");
+t("filter by q (user)", A.filterRows(rows, { q: "C@D" }).length === 1);
+t("tsMs", A.tsMs({ seconds: 5 }) === 5000 && A.tsMs(null) === 0);
+console.log("النتيجة:", ok, "نجح،", bad, "فشل"); process.exit(bad ? 1 : 0);

@@ -179,6 +179,7 @@
             var fs = await import(FS);
             var data = Object.assign({}, fields, { updatedAt: fs.serverTimestamp(), history: fs.arrayUnion({ at: Date.now(), by: who(), act: act, text: text }) });
             await fs.updateDoc(fs.doc(db, "tasks", id), data);
+            try { var _t = byId(id); if (window.ActivityLog) window.ActivityLog.log("tasks", "edit", (text || act) + (_t ? " — " + _t.text : "")); } catch (e) {}
             await getTasks();
             renderOverall();
             return true;
@@ -282,6 +283,7 @@
             try {
                 var fs = await import(FS);
                 await fs.deleteDoc(fs.doc(db, "tasks", id));
+                try { if (window.ActivityLog) window.ActivityLog.log("tasks", "delete", "حذف مهمة — " + t.text); } catch (e) {}
                 closeModal(); msg("تم حذف المهمة");
                 await getTasks(); renderOverall();
             } catch (err) {

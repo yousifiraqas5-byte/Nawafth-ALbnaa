@@ -210,6 +210,13 @@ service cloud.firestore {
       allow delete: if fuelWrite('delete');
     }
 
+    // سجل النشاط: من أضاف/عدّل/حذف. القراءة للمدير فقط؛ الإنشاء لأي مستخدم مسجّل باسمه هو؛ لا تعديل ولا حذف.
+    match /activity_log/{documentId} {
+      allow read: if isAdmin();
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
     // معالجة المياه (فلاتر / ملح / مواد كيميائية / إضافات): الحركات والنوعيات
     match /water_entries/{documentId} {
       allow read: if canRead('water');

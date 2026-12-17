@@ -3160,6 +3160,8 @@ async function addTask() {
 
         input.value = "";
 
+        try { if (window.ActivityLog) window.ActivityLog.log("tasks", "add", "مهمة جديدة (" + currentEngineer + ") — " + text); } catch (e) {}
+
         var _pr = document.getElementById("taskPriority"); if (_pr) _pr.value = "medium";
         var _du = document.getElementById("taskDue"); if (_du) _du.value = "";
 

@@ -103,6 +103,7 @@
     };
 
     window.waterSetCat = function (id) { state.cat = id; renderWater(); };
+    window.WaterState = { get: function () { return state; } }; // للقراءة فقط (يستعمله تقرير water-report.js)
 
     function renderWater() {
         var host = document.getElementById("waterContent");
@@ -129,6 +130,7 @@
             (!state.entries.length && window.WATER_SEED ? '<button type="button" class="water-btn" onclick="waterImportSeed()">📥 استيراد بيانات الإكسل (' + window.WATER_SEED.length + " حركة)</button>" : "") +
             '<span class="water-view"><button type="button" class="' + (state.view === "tables" ? "is-on" : "") + '" onclick="waterSetView(\'tables\')">📊 جداول</button>' +
             '<button type="button" class="' + (state.view === "cards" ? "is-on" : "") + '" onclick="waterSetView(\'cards\')">🗂 بطاقات</button></span>' +
+            '<button type="button" class="water-btn is-secondary" onclick="WaterReport.open()">📑 تقرير</button>' +
             "</div>";
 
         if (state.view === "tables") {
@@ -462,6 +464,7 @@
             e.createdBy = userName(); e.createdAt = api.fs.serverTimestamp();
             var ref = await api.fs.addDoc(api.fs.collection(api.db, ENTRIES), e);
             state.entries.push(Object.assign({ id: ref.id }, e, { createdAt: null }));
+            try { if (window.ActivityLog) window.ActivityLog.log("water", "add", (formKind === "purchase" ? "شراء " : cat().usageLabel + " ") + e.type + " — " + (e.qty !== undefined ? e.qty : (e.ml + " مل")) + " بتاريخ " + fd(e.date)); } catch (x) {}
             closeModal(); renderWater(); msg("تم الحفظ");
         } catch (err) { console.error(err); msg("تعذر الحفظ (تحقق من تسجيل الدخول وقواعد Firestore)", "error"); }
     };
@@ -470,8 +473,10 @@
         if (!guard(function () { window.waterDeleteEntry(id); }, "delete")) return;
         if (!confirm("حذف هذه الحركة نهائياً؟")) return;
         var api = await fsApi(); if (!api) return;
+        var _old = state.entries.filter(function (e) { return e.id === id; })[0];
         try {
             await api.fs.deleteDoc(api.fs.doc(api.db, ENTRIES, id));
+            try { if (window.ActivityLog && _old) window.ActivityLog.log("water", "delete", "حذف حركة " + (_old.kind === "purchase" ? "شراء" : "صرف") + " " + _old.type + " — " + (_old.qty !== undefined ? _old.qty : "") + " بتاريخ " + fd(_old.date)); } catch (x) {}
             state.entries = state.entries.filter(function (e) { return e.id !== id; });
             renderWater(); msg("تم الحذف");
         } catch (err) { console.error(err); msg("تعذر الحذف", "error"); }
@@ -484,7 +489,10 @@
         if (!types[idx]) return;
         var v = parseFloat(value);
         types[idx].required = isFinite(v) && v > 0 ? v : 0;
-        if (await saveOptions(state.cat, types)) msg("تم حفظ الكمية المطلوبة");
+        if (await saveOptions(state.cat, types)) {
+            try { if (window.ActivityLog) window.ActivityLog.log("water", "edit", "الكمية المطلوبة لـ " + types[idx].name + " = " + types[idx].required); } catch (x) {}
+            msg("تم حفظ الكمية المطلوبة");
+        }
         renderWater();
     };
 
@@ -523,7 +531,10 @@
         // لا نسمح بحذف نوعية لها حركات
         var removed = typesOf(state.cat).filter(function (t) { return !seen[t.name] && entriesOf(state.cat).some(function (e) { return e.type === t.name; }); });
         if (removed.length) return msg("لا يمكن حذف نوعية لها حركات: " + removed[0].name, "error");
-        if (await saveOptions(state.cat, list)) { closeModal(); renderWater(); msg("تم حفظ النوعيات"); }
+        if (await saveOptions(state.cat, list)) {
+            try { if (window.ActivityLog) window.ActivityLog.log("water", "edit", "تعديل نوعيات " + cat().name); } catch (x) {}
+            closeModal(); renderWater(); msg("تم حفظ النوعيات");
+        }
     };
 
     // ---------- استيراد بيانات الإكسل ----------
