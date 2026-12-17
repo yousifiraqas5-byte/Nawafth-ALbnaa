@@ -1,0 +1,43 @@
+/* قسم أعمال EMS — كل القواعد محصورة بـ #emsPage و .ems-* */
+#emsPage { --e-green: #14724e; --e-text: #1f2937; --e-muted: #6b7280; --e-border: #e5e7eb; }
+#emsPage #emsContent { padding: 0 18px 28px; box-sizing: border-box; max-width: 100%; }
+#emsPage .ems-filters input, #emsPage .ems-filters select { min-width: 0; }
+#emsPage .ems-tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 10px; }
+#emsPage .ems-tab { flex: none; border: 1px solid var(--e-border); background: #fff; color: var(--e-text); border-radius: 999px; padding: 9px 16px; font: inherit; font-weight: 700; cursor: pointer; }
+#emsPage .ems-tab.is-active { background: var(--e-green); border-color: var(--e-green); color: #fff; }
+#emsPage .ems-btn { border: 0; border-radius: 10px; padding: 8px 12px; font: inherit; font-weight: 700; cursor: pointer; background: var(--e-green); color: #fff; }
+#emsPage .ems-btn.is-secondary { background: #f1f5f9; color: #334155; }
+#emsPage .ems-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 12px; }
+#emsPage .ems-filters label { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--e-muted); }
+#emsPage .ems-filters input, #emsPage .ems-filters select { padding: 8px 10px; border: 1px solid var(--e-border); border-radius: 10px; font: inherit; background: #fff; max-width: 100%; }
+#emsPage .ems-quick { display: flex; gap: 6px; flex-wrap: wrap; }
+#emsPage .ems-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+#emsPage .ems-chip { background: #fff; border: 1px solid var(--e-border); border-radius: 12px; padding: 8px 14px; min-width: 90px; display: flex; flex-direction: column; align-items: center; }
+#emsPage .ems-chip b { font-size: 22px; color: var(--e-text); }
+#emsPage .ems-chip span { font-size: 12px; color: var(--e-muted); }
+#emsPage .ems-chip.done b { color: #15803d; }
+#emsPage .ems-chip.prog b { color: #2563eb; }
+#emsPage .ems-chip.part b { color: #7c3aed; }
+#emsPage .ems-chip.defer b { color: #d97706; }
+#emsPage .ems-wrap { overflow-x: auto; border: 1px solid var(--e-border); border-radius: 12px; background: #fff; }
+#emsPage .ems-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+#emsPage .ems-table th { text-align: right; background: #f8fafc; color: var(--e-muted); font-size: 12px; padding: 9px 10px; white-space: nowrap; }
+#emsPage .ems-table td { padding: 9px 10px; border-top: 1px solid #f1f5f9; vertical-align: top; }
+#emsPage .ems-table tbody tr { cursor: pointer; }
+#emsPage .ems-table tbody tr:hover { background: #f8fafc; }
+#emsPage .ems-details { min-width: 220px; font-weight: 600; color: var(--e-text); }
+#emsPage .ems-sub { font-size: 12px; font-weight: 600; color: #d97706; }
+#emsPage .ems-badge { display: inline-block; white-space: nowrap; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+#emsPage .ems-badge.done { background: #dcfce7; color: #166534; }
+#emsPage .ems-badge.prog { background: #dbeafe; color: #1e40af; }
+#emsPage .ems-badge.part { background: #ede9fe; color: #5b21b6; }
+#emsPage .ems-badge.defer { background: #ffedd5; color: #9a3412; }
+#emsPage .ems-muted { color: var(--e-muted); font-size: 13px; margin: 10px 0; }
+#emsPage .ems-note { background: #fff; border: 1px solid var(--e-border); border-radius: 12px; padding: 10px 14px; margin-bottom: 8px; line-height: 1.7; }
+.ems-modal { position: fixed; inset: 0; z-index: 9999; background: rgba(15, 23, 42, .5); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.ems-modal-box { background: #fff; border-radius: 16px; width: min(560px, 100%); max-height: 88vh; overflow: auto; padding: 16px 18px; direction: rtl; }
+.ems-modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 17px; }
+.ems-x { border: 0; background: #f1f5f9; border-radius: 8px; width: 32px; height: 32px; cursor: pointer; font-size: 15px; }
+.ems-field { padding: 8px 0; border-bottom: 1px solid #f1f5f9; }
+.ems-field span { display: block; font-size: 12px; color: #6b7280; margin-bottom: 2px; }
+.ems-field div { white-space: pre-wrap; color: #1f2937; line-height: 1.7; }

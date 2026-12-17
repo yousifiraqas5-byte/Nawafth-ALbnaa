@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>استيراد بيانات EMS</title>
+<style>
+  :root { --bg:#f1f5f9; --card:#fff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --primary:#2563eb; --ok:#15803d; --bad:#b91c1c; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f172a; --card:#1e293b; --ink:#f1f5f9; --muted:#94a3b8; --line:#334155; --primary:#60a5fa; --ok:#4ade80; --bad:#f87171; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Segoe UI",Tahoma,sans-serif; line-height:1.6; }
+  main { max-width:760px; margin:0 auto; padding:24px 16px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  p.sub { color:var(--muted); margin:0 0 18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
+  .card h2 { font-size:15px; margin:0 0 10px; }
+  textarea, input[type=text] { width:100%; border:1px solid var(--line); border-radius:8px; padding:10px; background:transparent; color:var(--ink); font-family:monospace; font-size:13px; direction:ltr; }
+  button { background:var(--primary); color:#fff; border:0; border-radius:8px; padding:10px 18px; font-size:14px; cursor:pointer; }
+  button.secondary { background:transparent; color:var(--primary); border:1px solid var(--primary); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  #log { white-space:pre-wrap; font-size:13px; max-height:260px; overflow:auto; color:var(--muted); }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+  small { color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>استيراد بيانات EMS إلى نوافذ البناء</h1>
+  <p class="sub">يقرأ ملف التصدير (JSON) من برنامج EMS ويكتبه في Firestore. إعادة الاستيراد لا تكرر البيانات.</p>
+
+  <div class="card">
+    <h2>1) إعدادات Firebase</h2>
+    <small>الإعدادات معبّأة تلقائياً لمشروع nawafth-albnaa. لا تغيّرها.</small>
+    <textarea id="cfg" rows="7" placeholder='{ "apiKey": "...", "authDomain": "...", "projectId": "nawafth-albnaa", ... }'></textarea>
+    <h2 style="margin-top:14px">تسجيل الدخول (نفس حسابك في التطبيق)</h2>
+    <div class="row" style="margin-top:6px">
+      <input type="text" id="email" placeholder="البريد الإلكتروني" autocomplete="username" style="flex:1;min-width:200px">
+      <input type="password" id="pass" placeholder="كلمة السر" autocomplete="current-password" style="flex:1;min-width:160px;width:auto;border:1px solid var(--line);border-radius:8px;padding:10px;background:transparent;color:var(--ink);direction:ltr">
+      <button id="btnEmail">دخول</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button id="btnSign" class="secondary">أو: تسجيل الدخول بـ Google</button>
+      <span id="who" class="muted"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2) ملف التصدير</h2>
+    <input type="file" id="file" accept=".json,application/json">
+    <p id="summary" class="muted"></p>
+    <div class="row">
+      <button id="btnImport" disabled>استيراد إلى Firestore</button>
+    </div>
+  </div>
+
+  <div class="card"><h2>السجل</h2><div id="log"></div></div>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const $ = id => document.getElementById(id);
+const LS = "ems-import-config";
+const DEFAULT_CFG = {
+  apiKey: "AIzaSyBFvj67nyPbUgze8WJ4MxEMA4Ncj8tQ-z8",
+  authDomain: "nawafth-albnaa.firebaseapp.com",
+  projectId: "nawafth-albnaa",
+  storageBucket: "nawafth-albnaa.firebasestorage.app",
+  messagingSenderId: "627282438766",
+  appId: "1:627282438766:web:d9ac1f126b9b2252aa547f"
+};
+let saved = ""; try { saved = localStorage.getItem(LS) || ""; } catch {}
+$("cfg").value = saved || JSON.stringify(DEFAULT_CFG, null, 2);
+let db = null, auth = null, user = null, data = null;
+
+const log = (t, cls="") => { const d = document.createElement("div"); d.textContent = t; if (cls) d.className = cls; $("log").appendChild(d); $("log").scrollTop = 1e9; };
+const refresh = () => { $("btnImport").disabled = !(user && data); };
+
+function init() {
+  const raw = $("cfg").value.trim();
+  if (!raw) throw new Error("الصق إعدادات Firebase أولاً.");
+  // accept either pure JSON or the JS object literal copied from script.js
+  let cfg;
+  try { cfg = JSON.parse(raw); } catch { cfg = Function('"use strict"; return (' + raw.replace(/^[^{]*=\s*/, "").replace(/;\s*$/, "") + ')')(); }
+  try { localStorage.setItem(LS, raw); } catch {}
+  const app = initializeApp(cfg, "ems-import");
+  auth = getAuth(app); db = getFirestore(app);
+}
+
+$("btnSign").onclick = async () => {
+  try {
+    if (!auth) init();
+    const r = await signInWithPopup(auth, new GoogleAuthProvider());
+    user = r.user; $("who").textContent = user.email; log("تم تسجيل الدخول: " + user.email, "ok"); refresh();
+  } catch (e) { log("تعذر تسجيل الدخول: " + e.message, "bad"); }
+};
+
+$("btnEmail").onclick = async () => {
+  try {
+    if (!auth) init();
+    const r = await signInWithEmailAndPassword(auth, $("email").value.trim(), $("pass").value);
+    user = r.user; $("pass").value = ""; $("who").textContent = user.email; log("تم تسجيل الدخول: " + user.email, "ok"); refresh();
+  } catch (e) { log("تعذر تسجيل الدخول: " + e.message, "bad"); }
+};
+
+$("file").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    data = JSON.parse(await f.text());
+    if (data.source !== "EMS") throw new Error("هذا ليس ملف تصدير من EMS.");
+    $("summary").textContent = `أعمال: ${data.workEntries?.length ?? 0} — ملاحظات المنظومات: ${data.systemNotes?.length ?? 0} — تاريخ التصدير: ${data.exportedAt}`;
+    log("تم قراءة الملف.");
+  } catch (err) { data = null; $("summary").textContent = ""; log("ملف غير صالح: " + err.message, "bad"); }
+  refresh();
+};
+
+async function writeAll(collectionName, rows) {
+  let done = 0;
+  for (let i = 0; i < rows.length; i += 400) {            // Firestore batch limit is 500
+    const batch = writeBatch(db);
+    for (const row of rows.slice(i, i + 400)) {
+      const { id, ...rest } = row;
+      batch.set(doc(db, collectionName, id), { ...rest, importedAt: new Date().toISOString(), importedBy: user.email }, { merge: true });
+    }
+    await batch.commit(); done += Math.min(400, rows.length - i);
+    log(`${collectionName}: ${done} / ${rows.length}`);
+  }
+}
+
+$("btnImport").onclick = async () => {
+  $("btnImport").disabled = true;
+  try {
+    await writeAll("emsWorkLog", data.workEntries || []);
+    await writeAll("emsSystemNotes", data.systemNotes || []);
+    log("اكتمل الاستيراد.", "ok");
+  } catch (e) {
+    log("فشل الاستيراد: " + e.message, "bad");
+    if (/permission/i.test(e.message)) log("قواعد Firestore لا تسمح بالكتابة لهذا الحساب. راجع خطوة القواعد.", "bad");
+  }
+  refresh();
+};
+</script>
+</body>
+</html>

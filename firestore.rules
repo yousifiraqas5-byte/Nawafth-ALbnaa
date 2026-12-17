@@ -179,6 +179,30 @@ service cloud.firestore {
       allow write: if isSignedIn();
     }
 
+    // ==========================================================
+    // أعمال EMS — تُرفع من برنامج EMS (ويندوز) وتُعرض في التطبيق
+    // القراءة: لأي مستخدم مسجّل الدخول. الكتابة: للبريدين المحددين فقط.
+    // غيّر البريد الثاني إلى حساب المزامنة الذي أنشأته في Authentication.
+    // ==========================================================
+    function isEmsWriter() {
+      return isSignedIn()
+        && request.auth.token.email != null
+        && request.auth.token.email.lower() in [
+          'yousif.altaee9@gmail.com',
+          'ems-sync@nawafth.local'
+        ];
+    }
+
+    match /emsWorkLog/{documentId} {
+      allow read: if isSignedIn();
+      allow write: if isEmsWriter();
+    }
+
+    match /emsSystemNotes/{documentId} {
+      allow read: if isSignedIn();
+      allow write: if isEmsWriter();
+    }
+
     // ابنية المستشفى (الطوابق والبنايات: حالة وملاحظات)
     match /hospital_buildings/{documentId} {
       allow read: if true;

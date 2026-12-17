@@ -1,0 +1,20 @@
+/* قسم النفايات الطبية — كل القواعد محصورة بـ #medWastePage و .mw-* */
+#medWastePage { --m-green: #14724e; --m-text: #1f2937; --m-muted: #6b7280; --m-border: #e5e7eb; }
+#medWastePage #medWasteContent { padding: 0 18px 28px; box-sizing: border-box; max-width: 100%; }
+#medWastePage .mw-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 4px 0 14px; }
+#medWastePage .mw-bar label { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--m-muted); }
+#medWastePage .mw-bar select, #medWastePage .mw-bar input { padding: 9px 10px; border: 1px solid var(--m-border); border-radius: 10px; font: inherit; background: #fff; }
+#medWastePage .mw-btn { border: 0; border-radius: 10px; padding: 10px 16px; font: inherit; font-weight: 700; cursor: pointer; background: var(--m-green); color: #fff; }
+#medWastePage .mw-btn.is-secondary { background: #f1f5f9; color: #334155; }
+#medWastePage .mw-btn:disabled { opacity: .5; cursor: default; }
+#medWastePage .mw-muted { color: var(--m-muted); font-size: 13px; margin: 10px 0; }
+#medWastePage .mw-title { font-size: 16px; font-weight: 800; color: var(--m-text); margin: 18px 0 8px; }
+#medWastePage .mw-wrap { overflow-x: auto; border: 1px solid var(--m-border); border-radius: 12px; background: #fff; }
+#medWastePage .mw-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+#medWastePage .mw-table th { text-align: right; background: #f8fafc; color: var(--m-muted); font-size: 12px; padding: 9px 10px; white-space: nowrap; border-bottom: 1px solid var(--m-border); }
+#medWastePage .mw-table td { padding: 9px 10px; border-top: 1px solid #f1f5f9; height: 22px; }
+#medWastePage .mw-table tr.mw-off td { background: #f8fafc; color: var(--m-muted); }
+#medWastePage .mw-table th, #medWastePage .mw-table td { text-align: center; }
+#medWastePage .mw-table th { background: #bdd7ee; color: var(--m-text); }
+#medWastePage .mw-table tr.mw-total td { background: #ffff00; font-weight: 700; }
+#medWastePage .mw-sum { margin: 0 0 10px; font-size: 14px; color: var(--m-text); }
