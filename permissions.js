@@ -53,12 +53,29 @@
     };
 
     // ---------- تحميل الحالة عند تغيّر المستخدم ----------
+    var lastAuthKey; // لمنع التحميل المزدوج (يُستدعى مبكراً ثم من script.js)
     window.permsOnAuth = async function (user) {
+        var key = user ? user.uid : "";
+        if (lastAuthKey === key) { if (state.loaded) applyUi(); return; }
+        lastAuthKey = key;
         state.signedIn = !!user;
         state.uid = user ? user.uid : null;
         state.email = user ? (user.email || "") : null;
         state.isAdmin = !!user && PermCalc.isAdminEmail(user.email);
         state.perms = null;
+
+        // عرض فوري من آخر صلاحيات محفوظة بهذا المتصفح (للواجهة فقط؛ القواعد في Firebase هي الحماية الفعلية)
+        // ثم يُتحقق من Firebase بالخلفية ويُصحَّح العرض إن تغيّرت
+        try {
+            var cached = JSON.parse(localStorage.getItem("permsCache:" + key) || "null");
+            if (cached && cached.v === 1) {
+                state.enforce = cached.enforce === true;
+                state.publicSections = PermCalc.normalizePublic(cached.publicSections || []);
+                state.perms = cached.perms || null;
+                state.loaded = true;
+                applyUi();
+            }
+        } catch (e) { /* التخزين غير متاح: نكمل بالتحميل العادي */ }
 
         var database = db();
         if (!database) { state.loaded = true; applyUi(); return; }
@@ -102,6 +119,11 @@
 
         state.loaded = true;
         applyUi();
+        try {
+            localStorage.setItem("permsCache:" + key, JSON.stringify({
+                v: 1, enforce: state.enforce, publicSections: state.publicSections, perms: state.perms
+            }));
+        } catch (e) { /* تجاهل */ }
     };
 
     // ---------- تطبيق الواجهة: إخفاء الأقسام غير المسموحة وتغليف الفتح ----------

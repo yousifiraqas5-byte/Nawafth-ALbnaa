@@ -5,6 +5,11 @@
 <head>
 
   <meta charset="UTF-8">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js">
+<link rel="preload" href="script.js" as="script">
 <script src="viewmode.js"></script>
 <script src="polish.js"></script>
 
@@ -6276,6 +6281,11 @@ FIREBASE
       onAuthStateChanged(
         window.firebaseAuth,
         function (user) {
+
+          // ابدأ تحميل الصلاحيات فوراً دون انتظار script.js
+          if (typeof permsOnAuth === "function") {
+            try { permsOnAuth(user || null); } catch (e) { console.warn(e); }
+          }
 
           if (typeof handleAuthStateChanged === "function") {
 
