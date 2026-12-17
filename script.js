@@ -2560,7 +2560,15 @@ if (type === "task" || type === "purchase" || type === "medical") {
         return null;
     }
 }
+const recentToastKeys = {};
+
 function showToast(title, body) {
+    // منع التكرار: نفس الإشعار قد يصل من قاعدة البيانات ومن Push، فيُعرض مرة واحدة خلال 20 ثانية
+    const toastKey = String(title) + "|" + String(body);
+    const nowTs = Date.now();
+    if (recentToastKeys[toastKey] && nowTs - recentToastKeys[toastKey] < 20000) return;
+    recentToastKeys[toastKey] = nowTs;
+
     const oldToasts = document.querySelectorAll(".toast-message");
     oldToasts.forEach(t => t.remove());
 

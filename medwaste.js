@@ -77,6 +77,7 @@
             '<button type="button" class="mw-btn' + (state.showStats ? "" : " is-secondary") + '" onclick="mwStats()"' + (state.stats ? "" : " disabled") + ">📊 الإحصائيات</button>" +
             '<button type="button" class="mw-btn is-secondary" onclick="mwPrint()"' + (state.generated ? "" : " disabled") + ">طباعة</button>" +
             '<button type="button" class="mw-btn is-secondary" onclick="mwExcel()"' + (state.generated ? "" : " disabled") + ">📥 تصدير Excel</button>" +
+            '<button type="button" class="mw-btn is-secondary" onclick="mwPdf()"' + (state.generated ? "" : " disabled") + ">📄 تصدير PDF</button>" +
             "</div>" +
             (state.showStats ? state.stats || "" : "") +
             state.html;
@@ -172,6 +173,25 @@
         } catch (e) {
             if (typeof showMessage === "function") showMessage("تعذر إنشاء ملف Excel: " + (e.message || e), "error");
         }
+    };
+
+    // ---------- تصدير PDF (نفس تنسيق تقارير الموقع: ترويسة الشركة + جداول + خانات التوقيع) ----------
+    window.mwPdf = function () {
+        if (!state.generated) return;
+        if (!window.ReportKit || !window.ReportKit.print) {
+            if (typeof showMessage === "function") showMessage("أداة التقارير غير محمّلة، حدّث الصفحة وحاول مرة ثانية", "error");
+            return;
+        }
+        var md = monthDays(state.year, state.month), b = buildSheets(md.days);
+        var daily = b.daily.slice(1, -1), g = b.daily[b.daily.length - 1];
+        window.ReportKit.print({
+            title: "أوزان النفايات الطبية — " + MONTHS[state.month] + " " + state.year,
+            subtitle: md.hasData ? "إجمالي الشهر: الأكياس " + b.total.a + " — الصناديق " + b.total.b + " — الوزن " + num(b.total.w) + " كغم" : "لا توجد أوزان مسجّلة لهذا الشهر",
+            sections: [
+                { heading: "المجاميع اليومية", columns: b.daily[0], rows: daily, totals: g },
+                { heading: "الجدول التفصيلي", columns: HEAD.slice(), rows: b.rows.slice(1) }
+            ]
+        });
     };
 
     window.openMedWaste = function () {
