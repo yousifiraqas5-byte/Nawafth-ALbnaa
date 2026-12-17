@@ -1,0 +1,16 @@
+/* عداد الأوكسجين (الهيدر) */
+.ox-counter{position:absolute;top:72px;left:18px;z-index:19;min-width:62px;padding:6px 8px;border:none;border-radius:14px;background:rgba(255,255,255,.16);color:#fff;font-family:inherit;text-align:center;line-height:1.15;backdrop-filter:blur(4px);cursor:default}
+.ox-counter.is-admin{cursor:pointer}
+.ox-counter .ox-ic{display:block;font-size:11px;opacity:.85}
+.ox-counter .ox-val{display:block;font-size:17px;font-weight:800}
+.ox-counter .ox-unit{display:block;font-size:10px;opacity:.8}
+.ox-counter .ox-date{display:block;font-size:9px;opacity:.7;margin-top:1px}
+.ox-modal{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.ox-box{background:#fff;color:#123;border-radius:16px;padding:18px;width:100%;max-width:320px;direction:rtl;font-family:inherit}
+.ox-box h3{margin:0 0 10px;font-size:16px}
+.ox-box input{width:100%;box-sizing:border-box;padding:10px;font-size:18px;border:1px solid #bbb;border-radius:10px;font-family:inherit}
+.ox-box .ox-row{display:flex;gap:8px;margin-top:12px}
+.ox-box button{flex:1;padding:10px;border:none;border-radius:10px;font-family:inherit;font-size:15px;cursor:pointer}
+.ox-box .ox-save{background:#176b45;color:#fff}
+.ox-box .ox-cancel{background:#e5e7eb}
+.ox-box .ox-err{color:#b00020;font-size:13px;margin-top:6px;min-height:16px}
