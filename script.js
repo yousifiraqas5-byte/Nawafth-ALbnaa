@@ -70,6 +70,20 @@ let reportsCache = [];
 let tasksCache = [];
 let materialsCache = [];
 let notificationsCache = [];
+let notificationsRaw = [];
+
+// إشعارات «أضاف مستخدم آخر»: تظهر فقط لمن فعّل له المدير ذلك، وليس لمن أضاف
+function notifVisible(d) {
+    if (!d || d.type !== "activity") return true;
+    const me = (typeof currentUser !== "undefined" && currentUser) ? currentUser.uid : null;
+    return !!(window.permNotifyOthers && window.permNotifyOthers()) && d.byUid !== me;
+}
+
+function refreshNotificationsView() {
+    notificationsCache = notificationsRaw.filter(notifVisible);
+    renderNotifications();
+    updateNotificationBadge();
+}
 
 let currentLocation = "";
 let currentMaterialAction = "add";
@@ -2338,17 +2352,16 @@ async function getNotifications() {
 
         const snapshot = await getDocs(q);
 
-        notificationsCache = [];
+        notificationsRaw = [];
 
         snapshot.forEach(doc => {
-            notificationsCache.push({
+            notificationsRaw.push({
                 id: doc.id,
                 ...doc.data()
             });
         });
 
-        renderNotifications();
-        updateNotificationBadge();
+        refreshNotificationsView();
 
     } catch (error) {
         console.error("خطأ تحميل الإشعارات:", error);
@@ -2625,15 +2638,17 @@ function startNotificationsListener() {
             notificationsUnsubscribe = onSnapshot(q, snapshot => {
                 const isFirstLoad = firstNotifSnapshot;
                 firstNotifSnapshot = false;
-                const docs = [];
+                const allDocs = [];
 
                 snapshot.forEach(doc => {
-                    docs.push({
+                    allDocs.push({
                         id: doc.id,
                         ...doc.data()
                     });
                 });
 
+                notificationsRaw = allDocs;
+                const docs = allDocs.filter(notifVisible);
                 const newItems = docs.filter(d => !notificationsCache.some(c => c.id === d.id));
 
                 notificationsCache = docs;

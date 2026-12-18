@@ -50,6 +50,8 @@
     // قيد «النفايات الطبية: الشهر الحالي فقط» (يحدده المدير لمستخدم معيّن؛ المدير نفسه غير مقيّد)
     // مشاهد شاشة الصلاحيات (قراءة فقط): يحدده المدير لمستخدم معيّن
     function isViewer() { return !state.isAdmin && !!(state.perms && state.perms.viewPerms === true); }
+    // يستلم إشعاراً عندما يضيف مستخدم آخر شيئاً (يحدده المدير لكل مستخدم)
+    window.permNotifyOthers = function () { return !!(state.perms && state.perms.notifyOthers === true); };
     window.permCanViewPerms = function () { return !!state.isAdmin || isViewer(); };
 
     window.permMwCurrentOnly = function () {
@@ -171,6 +173,7 @@
 
     function applyUi() {
         wrapOpeners();
+        try { if (typeof refreshNotificationsView === "function") refreshNotificationsView(); } catch (e) {}
         try { if (typeof updateHeaderAuthUI === "function" && typeof currentUser !== "undefined" && currentUser) updateHeaderAuthUI(); } catch (e) {}
         // بعد معرفة الصلاحيات نُظهر الأقسام (قبلها تكون مخفية حتى لا تظهر ثم تختفي)
         if (state.loaded) document.documentElement.classList.add("perms-ready");
@@ -367,7 +370,8 @@
         if (PermCalc.isAdminEmail(u.email)) {
             return '<div class="perms-card"><b>' + esc(u.email) + '</b>' + '<div class="perms-name"><label for="permsAppName">الاسم داخل البرنامج</label>' +
               '<input id="permsAppName" type="text" maxlength="40" placeholder="مثال: م. يوسف" value="' + esc(((state.permsByUid[u.id] || {}).appName) || "") + '">' +
-              '<button type="button" class="perms-btn is-secondary" onclick="permsSaveName()">حفظ الاسم</button></div>' + '<p class="perms-muted">حساب المدير: يملك كل الصلاحيات دائماً ولا يمكن تقييدها أو تعديلها من هنا.</p></div>';
+              '<button type="button" class="perms-btn is-secondary" onclick="permsSaveName()">حفظ الاسم</button></div>' +
+              '<label class="perms-limit"><input type="checkbox" id="permsNotify" ' + (((state.permsByUid[u.id] || {}).notifyOthers) ? "checked " : "") + '> يصله إشعار عندما يضيف مستخدم آخر شيئاً</label>' + '<p class="perms-muted">حساب المدير: يملك كل الصلاحيات دائماً ولا يمكن تقييدها أو تعديلها من هنا.</p></div>';
         }
         var d = state.draft;
         var head = "<tr><th>القسم</th>" + PermCalc.ACTIONS.map(function (a) { return "<th>" + PermCalc.ACTION_LABELS[a] + "</th>"; }).join("") + "</tr>";
@@ -388,6 +392,7 @@
             '<div class="perms-name"><label for="permsAppName">الاسم داخل البرنامج</label>' +
               '<input id="permsAppName" type="text" maxlength="40" placeholder="مثال: م. يوسف" value="' + esc(((state.permsByUid[u.id] || {}).appName) || "") + '">' +
               '<button type="button" class="perms-btn is-secondary" onclick="permsSaveName()">حفظ الاسم</button></div>' +
+              '<label class="perms-limit"><input type="checkbox" id="permsNotify" ' + (((state.permsByUid[u.id] || {}).notifyOthers) ? "checked " : "") + '> يصله إشعار عندما يضيف مستخدم آخر شيئاً</label>' +
             '<label class="perms-limit"><input type="checkbox" id="permsViewOnly" ' + (((state.permsByUid[u.id] || {}).viewPerms) ? "checked " : "") + '> يشاهد شاشة الصلاحيات (قراءة فقط، بدون تعديل)</label>' +
             '<label class="perms-limit"><input type="checkbox" id="permsMwOnly" ' + (((state.permsByUid[u.id] || {}).mwCurrentOnly) ? "checked " : "") + '> النفايات الطبية: يرى الشهر الحالي فقط (لا يفتح الأشهر الأخرى)</label>' +
             roleHtml +
@@ -420,19 +425,20 @@
         if (state.draft && state.draft[section]) state.draft[section][action] = !!checked;
     };
 
-    async function writePerms(uid, email, sections, okText, appName, mwOnly, viewPerms) {
+    async function writePerms(uid, email, sections, okText, appName, mwOnly, viewPerms, notifyOthers) {
         var database = db();
         if (!database || !state.isAdmin) return;
         try {
             var fs = await import(FS_URL);
             if (appName === undefined) appName = (state.permsByUid[uid] && state.permsByUid[uid].appName) || "";
+            if (notifyOthers === undefined) notifyOthers = !!(state.permsByUid[uid] && state.permsByUid[uid].notifyOthers);
             if (viewPerms === undefined) viewPerms = !!(state.permsByUid[uid] && state.permsByUid[uid].viewPerms);
             if (mwOnly === undefined) mwOnly = !!(state.permsByUid[uid] && state.permsByUid[uid].mwCurrentOnly);
             await fs.setDoc(fs.doc(database, "permissions", uid), {
-                uid: uid, email: email || "", sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms,
+                uid: uid, email: email || "", sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms, notifyOthers: !!notifyOthers,
                 updatedAt: fs.serverTimestamp(), updatedBy: state.email || ""
             });
-            state.permsByUid[uid] = { uid: uid, email: email, sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms };
+            state.permsByUid[uid] = { uid: uid, email: email, sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms, notifyOthers: !!notifyOthers };
             if (uid === state.uid) { state.perms = state.permsByUid[uid]; try { if (typeof updateHeaderAuthUI === "function") updateHeaderAuthUI(); } catch (e) {} }
             state.draft = PermCalc.normalize(state.permsByUid[uid]);
             msg(okText);
@@ -446,8 +452,13 @@
     window.permsSave = function () {
         var u = state.users.filter(function (x) { return x.id === state.selectedUid; })[0];
         if (!u || PermCalc.isAdminEmail(u.email)) return;
-        writePerms(u.id, u.email, PermCalc.toStored(state.draft), "تم حفظ صلاحيات " + (u.email || "المستخدم"), readNameInput(), readMwInput(), readViewInput());
+        writePerms(u.id, u.email, PermCalc.toStored(state.draft), "تم حفظ صلاحيات " + (u.email || "المستخدم"), readNameInput(), readMwInput(), readViewInput(), readNotifyInput());
     };
+
+    function readNotifyInput() {
+        var el = document.getElementById("permsNotify");
+        return el ? !!el.checked : undefined;
+    }
 
     function readViewInput() {
         var el = document.getElementById("permsViewOnly");
@@ -470,7 +481,7 @@
         if (!u) return;
         var old = state.permsByUid[u.id] || {};
         var sections = old.sections && typeof old.sections === "object" ? old.sections : {};
-        writePerms(u.id, u.email, sections, "تم حفظ اسم " + (u.email || "المستخدم"), readNameInput() || "");
+        writePerms(u.id, u.email, sections, "تم حفظ اسم " + (u.email || "المستخدم"), readNameInput() || "", undefined, undefined, readNotifyInput());
     };
 
     window.permsRevokeAll = function () {
