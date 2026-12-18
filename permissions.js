@@ -16,7 +16,7 @@
 
     // أزرار الصفحة الرئيسية -> القسم
     var OPENERS = {
-        openStorage: "storage", openKitchen: "kitchen", openFuelTanks: "fuel", openWater: "water", openOxygen: "oxygen",
+        openStorage: "storage", openKitchen: "kitchen", openFuelTanks: "fuel", openWater: "water", openOxygen: "oxygen", openElectricity: "electricity",
         openEms: "ems", openMedWaste: "medwaste", openMedicalDevices: "medical", openMechanics: "mechanics",
         openHospitalBuildings: "buildings", openReports: "reports", openPurchases: "purchases", openTasks: "tasks"
     };
@@ -156,7 +156,14 @@
             if (!section) return;                              // بطاقات أخرى (مثل الصلاحيات نفسها) لا تُمسّ
             var ok = window.permCan(section, "view");
             card.style.display = ok ? "" : "none";
-            if (ok) anyVisible = true;
+            if (ok && card.closest("#homePage")) anyVisible = true;
+        });
+
+        // بطاقة "النظام" تظهر إن وُجد عرض لأي من أقسامها
+        var sysOk = ["purchases", "kitchen", "reports"].some(function (k) { return window.permCan(k, "view"); });
+        Array.prototype.forEach.call(document.querySelectorAll('.main-card[onclick^="openSystem("]'), function (c) {
+            c.style.display = sysOk ? "" : "none";
+            if (sysOk) anyVisible = true;
         });
 
         var adminCard = document.getElementById("permissionsCard");

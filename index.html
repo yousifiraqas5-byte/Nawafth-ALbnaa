@@ -75,6 +75,8 @@ content="default"
 <link rel="stylesheet" href="tasks-ui.css">
 <link rel="stylesheet" href="polish.css">
 <link rel="stylesheet" href="oxygen.css">
+  <link rel="stylesheet" href="hospital-map.css">
+  <link rel="stylesheet" href="electricity.css">
 
   <!-- تنسيقات قسم المهام -->
 
@@ -2447,54 +2449,10 @@ content="default"
   </button>
 
 
-  <button
-    type="button"
-    class="main-card"
-    onclick="openWater()"
-  >
-
-    <div class="card-top">
-
-      <div class="main-icon gray">💧</div>
-
-      <div class="card-arrow">←</div>
-
-    </div>
-
-    <div class="card-text">
-
-      <h3>معالجة المياه</h3>
-
-      <p>الفلاتر والملح والمواد الكيميائية والإضافات</p>
-
-    </div>
-
-  </button>
+  
 
 
-  <button
-    type="button"
-    class="main-card"
-    onclick="openEms()"
-  >
-
-    <div class="card-top">
-
-      <div class="main-icon gray">🛠️</div>
-
-      <div class="card-arrow">←</div>
-
-    </div>
-
-    <div class="card-text">
-
-      <h3>أعمال EMS</h3>
-
-      <p>سجل الأعمال اليومية وملاحظات المنظومات</p>
-
-    </div>
-
-  </button>
+  
 
 
   <button
@@ -2516,6 +2474,31 @@ content="default"
       <h3>الأوكسجين</h3>
 
       <p>قراءات مستوى الأوكسجين السائل باللتر</p>
+
+    </div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="main-card"
+    onclick="openElectricity()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon gray">⚡</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>الكهرباء</h3>
+
+      <p>أقسام الكهرباء</p>
 
     </div>
 
@@ -2623,57 +2606,37 @@ content="default"
   </button>
 
 
-  <button
-    type="button"
-    class="main-card"
-    onclick="openReports()"
-  >
-
-    <div class="card-top">
-
-      <div class="main-icon gray">📋</div>
-
-      <div class="card-arrow">←</div>
-
-    </div>
-
-    <div class="card-text">
-
-      <h3>التقرير اليومي</h3>
-
-      <p>تسجيل ومتابعة التقارير اليومية</p>
-
-    </div>
-
-  </button>
+  
 
 
-  <button
-    type="button"
-    class="main-card"
-    onclick="openPurchases()"
-  >
-
-    <div class="card-top">
-
-      <div class="main-icon green">🛒</div>
-
-      <div class="card-arrow">←</div>
-
-    </div>
-
-    <div class="card-text">
-
-      <h3>المشتريات</h3>
-
-      <p>طلبات شراء المواد والمستلزمات</p>
-
-    </div>
-
-  </button>
+  
 
 
   <!-- المهام -->
+
+  <button
+    type="button"
+    class="main-card"
+    onclick="openSystem()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon green">🗂️</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>النظام</h3>
+
+      <p>المشتريات والمطبخ والتقرير اليومي</p>
+
+    </div>
+
+  </button>
 
   <button
     type="button"
@@ -2702,29 +2665,7 @@ content="default"
 
   <!-- خزانات الكاز -->
 
-  <button
-    type="button"
-    class="main-card"
-    onclick="openKitchen()"
-  >
-
-    <div class="card-top">
-
-      <div class="main-icon gray">🍽️</div>
-
-      <div class="card-arrow">←</div>
-
-    </div>
-
-    <div class="card-text">
-
-      <h3>المطبخ</h3>
-
-      <p>إدارة ومتابعة المطبخ</p>
-
-    </div>
-
-  </button>
+  
 
   <button
     type="button"
@@ -3923,9 +3864,9 @@ content="default"
 
   <button
     type="button"
-    onclick="goHome()"
+    onclick="openSystem()"
   >
-    → الرئيسية
+    → النظام
   </button>
 
 </div>
@@ -4163,9 +4104,9 @@ content="default"
 
   <button
     type="button"
-    onclick="goHome()"
+    onclick="openSystem()"
   >
-    → الرئيسية
+    → النظام
   </button>
 
 </div>
@@ -4843,7 +4784,7 @@ content="default"
     #mechanicsPage .mech-followup-meta { line-height:1.7; overflow-wrap:anywhere; }
   </style>
 
-    <button type="button" class="mech-back" onclick="goHome()">→ الرئيسية</button>
+    <button type="button" class="mech-back" onclick="mechBack()">→ رجوع</button>
 
     <header class="mech-head">
       <div class="mech-head-icon">⚙️</div>
@@ -4857,6 +4798,45 @@ content="default"
 
     <div id="mechDashboardView">
 
+    <!-- واجهة الميكانيك: أقسام مثل الرئيسية -->
+    <div id="mechHomeView">
+    <section class="main-grid" style="padding:8px 16px 18px;">
+      <button type="button" class="main-card" onclick="mechSubOpen('panel')">
+        <div class="card-top"><div class="main-icon green">📊</div><div class="card-arrow">←</div></div>
+        <div class="card-text"><h3>لوحة المعلومات</h3><p>الإحصائيات والأعمال التي تحتاج متابعة</p></div>
+      </button>
+      <button type="button" class="main-card" onclick="mechOpenDept('fire-fighting')">
+        <div class="card-top"><div class="main-icon green">🧯</div><div class="card-arrow">←</div></div>
+        <div class="card-text"><h3>مكافحة الحريق</h3><p>Fire Fighting</p></div>
+      </button>
+      <button type="button" class="main-card" onclick="mechOpenDept('medical-air')">
+        <div class="card-top"><div class="main-icon gray">🫁</div><div class="card-arrow">←</div></div>
+        <div class="card-text"><h3>الهواء الطبي</h3><p>Medical Air</p></div>
+      </button>
+      <button type="button" class="main-card" onclick="mechOpenDept('hvac')">
+        <div class="card-top"><div class="main-icon green">❄️</div><div class="card-arrow">←</div></div>
+        <div class="card-text"><h3>التكييف والتهوية</h3><p>HVAC</p></div>
+      </button>
+      <button type="button" class="main-card" onclick="mechOpenDept('water-supply')">
+        <div class="card-top"><div class="main-icon gray">💧</div><div class="card-arrow">←</div></div>
+        <div class="card-text"><h3>تجهيز المياه</h3><p>Water Supply</p></div>
+      </button>
+      <button type="button" class="main-card" onclick="mechOpenDept('sewage-drainage')">
+        <div class="card-top"><div class="main-icon green">🚽</div><div class="card-arrow">←</div></div>
+        <div class="card-text"><h3>الصرف الصحي والتصريف</h3><p>Sewage & Drainage</p></div>
+      </button>
+      <button type="button" class="main-card" onclick="openWater()">
+        <div class="card-top"><div class="main-icon green">💧</div><div class="card-arrow">←</div></div>
+        <div class="card-text"><h3>معالجة المياه</h3><p>الفلاتر والملح والمواد الكيميائية</p></div>
+      </button>
+      <button type="button" class="main-card" onclick="openEms()">
+        <div class="card-top"><div class="main-icon gray">🛠️</div><div class="card-arrow">←</div></div>
+        <div class="card-text"><h3>أعمال EMS</h3><p>سجل الأعمال اليومية</p></div>
+      </button>
+    </section>
+    </div>
+
+    <div id="mechPanelView" hidden>
     <!-- لوحة الإحصائيات -->
     <section class="mech-section" style="margin-bottom:4px;">
       <h3 class="mech-section-title">لوحة المعلومات</h3>
@@ -4871,9 +4851,14 @@ content="default"
       <div id="mechFollowUp"></div>
     </section>
 
+    </div>
+
+    <div id="mechSystemsView" hidden>
     <!-- الأقسام الفرعية الخمسة -->
     <div class="mech-subhead"><h3>الأنظمة الميكانيكية</h3><span>Mechanical Systems — اضغط على النظام لفتحه</span></div>
     <div class="mech-dept-grid" id="mechDepts"></div>
+
+    </div>
 
     </div><!-- /mechDashboardView -->
 
@@ -4977,6 +4962,7 @@ content="default"
 
     <div id="hbState" class="hb-state" hidden></div>
     <div class="hb-floors" id="hbFloors"></div>
+    <div class="hm" id="hbMap" hidden></div>
     <div class="hb-sub" id="hbSub"></div>
     <div class="hb-grid" id="hbGrid"></div>
     <div class="hb-detail" id="hbDetail" hidden></div>
@@ -5938,9 +5924,9 @@ content="default"
 
   <button
     type="button"
-    onclick="goHome()"
+    onclick="openMechanics()"
   >
-    → الرئيسية
+    → الميكانيك
   </button>
 
 </div>
@@ -5999,7 +5985,123 @@ content="default"
 
   </main>
 
-  <!-- PERMISSIONS (إدارة الصلاحيات — للمدير فقط) -->
+  <!-- ELECTRICITY (الكهرباء) -->
+
+  <main
+    id="electricityPage"
+    class="page"
+  >
+
+<div class="navigation">
+
+  <button
+    type="button"
+    onclick="goHome()"
+  >
+    → الرئيسية
+  </button>
+
+</div>
+
+<section class="intro">
+
+  <div class="intro-icon">⚡</div>
+
+  <div>
+
+    <h2>الكهرباء</h2>
+
+    <p>أقسام الكهرباء</p>
+
+  </div>
+
+</section>
+
+<div id="electricityContent"></div>
+
+  </main>
+
+    <!-- النظام: المشتريات + المطبخ + التقرير اليومي -->
+  <main id="systemPage" class="page">
+    <div class="navigation"><button type="button" onclick="goHome()">→ الرئيسية</button></div>
+    <section class="intro">
+      <h2>النظام</h2>
+      <p>المشتريات والمطبخ والتقرير اليومي</p>
+    </section>
+    <section class="main-grid">
+<button
+    type="button"
+    class="main-card"
+    onclick="openPurchases()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon green">🛒</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>المشتريات</h3>
+
+      <p>طلبات شراء المواد والمستلزمات</p>
+
+    </div>
+
+  </button>
+<button
+    type="button"
+    class="main-card"
+    onclick="openKitchen()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon gray">🍽️</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>المطبخ</h3>
+
+      <p>إدارة ومتابعة المطبخ</p>
+
+    </div>
+
+  </button>
+<button
+    type="button"
+    class="main-card"
+    onclick="openReports()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon gray">📋</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>التقرير اليومي</h3>
+
+      <p>تسجيل ومتابعة التقارير اليومية</p>
+
+    </div>
+
+  </button>
+    </section>
+  </main>
+
+<!-- PERMISSIONS (إدارة الصلاحيات — للمدير فقط) -->
 
   <main
     id="permissionsPage"
@@ -6082,9 +6184,9 @@ content="default"
 
   <button
     type="button"
-    onclick="goHome()"
+    onclick="openMechanics()"
   >
-    → الرئيسية
+    → الميكانيك
   </button>
 
 </div>
@@ -6234,6 +6336,10 @@ FIREBASE
 <script src="oxygen-calc.js"></script>
 <script src="oxygen-seed.js"></script>
 <script src="oxygen.js"></script>
+  <script src="hospital-map-data.js"></script>
+  <script src="hospital-map.js"></script>
+  <script src="electricity-data.js"></script>
+  <script src="electricity.js"></script>
 <script src="app-version.js"></script>
 <script src="container-export.js"></script>
 

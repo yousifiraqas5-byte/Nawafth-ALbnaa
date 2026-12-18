@@ -40,6 +40,7 @@
         { key: "fuel",      name: "خزانات الكاز" },
         { key: "water",     name: "معالجة المياه" },
         { key: "oxygen",    name: "الأوكسجين" },
+        { key: "electricity", name: "الكهرباء" },
         { key: "mechanics", name: "الميكانيك ومكافحة الحريق" },
         { key: "buildings", name: "أبنية المستشفى" },
         { key: "ems",       name: "أعمال EMS", viewOnly: true },
@@ -116,7 +117,7 @@
     //  viewer   : عرض كل الأقسام فقط.
     //  engineer : عرض الكل + إضافة وتعديل (بلا حذف) في الأقسام الفنية والتقارير والمهام.
     //  manager  : كل العمليات في كل الأقسام القابلة للكتابة (وعرض الأقسام العرض-فقط). ليس مديراً عاماً.
-    var ENGINEER_WRITE = ["reports", "tasks", "medical", "mechanics", "water", "oxygen", "buildings", "fuel"];
+    var ENGINEER_WRITE = ["reports", "tasks", "medical", "mechanics", "water", "oxygen", "electricity", "buildings", "fuel"];
     var ROLES = [
         { id: "viewer", name: "مشاهد", desc: "عرض فقط" },
         { id: "engineer", name: "مهندس", desc: "عرض + إضافة وتعديل (بلا حذف) بالأقسام الفنية" },

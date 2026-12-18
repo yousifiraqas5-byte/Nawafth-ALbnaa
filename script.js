@@ -414,6 +414,10 @@ function showPage(pageId) {
 // الصفحة الرئيسية
 // ============================================================
 
+function openSystem() {
+    showPage("systemPage");
+}
+
 function goHome() {
 
     showPage("homePage");
@@ -1398,8 +1402,8 @@ function showInventory(locationKey) {
     const backButton = document.getElementById("inventoryBackButton");
     if (backButton) {
         if (locationKey === "kitchen") {
-            backButton.textContent = "→ الرئيسية";
-            backButton.setAttribute("onclick", "goHome()");
+            backButton.textContent = "→ النظام";
+            backButton.setAttribute("onclick", "openSystem()");
         } else if (location.group === "containers") {
             backButton.textContent = "→ الحاويات";
             backButton.setAttribute("onclick", "openContainers()");
@@ -8382,10 +8386,35 @@ function mechWho() {
 }
 
 // ---------- فتح القسم + تحميل البيانات ----------
+let mechSub = "home"; // home | panel | systems
+function mechApplySub() {
+    const set = (id, on) => { const el = document.getElementById(id); if (el) el.hidden = !on; };
+    set("mechHomeView", mechSub === "home");
+    set("mechPanelView", mechSub === "panel");
+    set("mechSystemsView", mechSub === "systems");
+}
+function mechSubOpen(sub) {
+    mechSub = sub;
+    mechApplySub();
+    window.scrollTo(0, 0);
+}
+function mechBack() {
+    const tabHost = document.getElementById("mechTabHost");
+    const statView = document.getElementById("mechStatView");
+    const inDetail = (tabHost && !tabHost.hidden) || (statView && !statView.hidden);
+    if (inDetail) { mechGoDashboard(); return; }
+    if (mechSub !== "home") { mechSubOpen("home"); return; }
+    goHome();
+}
 function openMechanics() {
     showPage("mechanicsPage");
-    mechActiveTab = "equipment";
+    mechActiveTab = "dashboard";
+    mechSub = "home";
     mechActiveOrderId = null;
+    { const d = document.getElementById("mechDashboardView"); if (d) d.hidden = false;
+      const t = document.getElementById("mechTabHost"); if (t) t.hidden = true;
+      const v = document.getElementById("mechStatView"); if (v) v.hidden = true; }
+    mechApplySub();
     hideMechState();
     renderMechanicsDashboard();
     ensureMechData();
@@ -8638,6 +8667,9 @@ function mechGoDashboard() {
     if (host) host.hidden = true;
     const statsView = document.getElementById("mechStatView");
     if (statsView) statsView.hidden = true;
+    const dh = document.getElementById("mechDashboardView");
+    if (dh) dh.hidden = false;
+    mechApplySub();
     renderMechanicsDashboard();
 }
 
@@ -11689,6 +11721,15 @@ function renderHospitalBuildings() {
         </button>`;
     }).join("");
 
+    if (window.HospitalMap) {
+        HospitalMap.render({
+            floorKey: floor.key,
+            items: floor.items,
+            active: hbActiveItem,
+            statusOf: it => (hbData[hbId(floor.key, it)] || {}).status || "",
+            onPick: (kind, num) => hbOpenItem(kind, num)
+        });
+    }
     if (!hbActiveItem) { detailEl.hidden = true; return; }
     const rec = hbData[hbId(floor.key, hbActiveItem)] || {};
     detailEl.hidden = false;

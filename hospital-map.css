@@ -1,0 +1,34 @@
+/* خريطة المستشفى التفاعلية — داخل صفحة ابنية المستشفى */
+#hospitalBuildingsPage .hm { margin: 0 16px 14px; border: 1px solid var(--hb-border); border-radius: 15px; background: #fff; overflow: hidden; }
+#hospitalBuildingsPage .hm[hidden] { display: none; }
+#hospitalBuildingsPage .hm-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--hb-border); background: #f8faf9; }
+#hospitalBuildingsPage .hm-hint { font-size: 12px; font-weight: 700; color: var(--hb-muted); }
+#hospitalBuildingsPage .hm-zoom { display: inline-flex; align-items: center; gap: 6px; direction: ltr; }
+#hospitalBuildingsPage .hm-zoom b { min-width: 44px; text-align: center; font-size: 12px; color: var(--hb-dark); }
+#hospitalBuildingsPage .hm-zoom button { width: 30px; height: 30px; border: 1px solid var(--hb-border); border-radius: 9px; background: #fff; color: var(--hb-green); font-size: 18px; font-weight: 800; line-height: 1; cursor: pointer; }
+#hospitalBuildingsPage .hm-scroll { overflow: auto; max-height: 70vh; -webkit-overflow-scrolling: touch; background: #fff; direction: ltr; }
+#hospitalBuildingsPage .hm-svg { display: block; height: auto; max-width: none; }
+#hospitalBuildingsPage .hm-z { fill: rgba(20, 114, 78, 0); stroke: rgba(20, 114, 78, 0); stroke-width: 2; cursor: pointer; transition: fill .15s ease, stroke .15s ease; outline: none; }
+#hospitalBuildingsPage .hm-z:hover, #hospitalBuildingsPage .hm-z:focus { fill: rgba(20, 114, 78, .28); stroke: #14724e; }
+#hospitalBuildingsPage .hm-z.is-roof:hover, #hospitalBuildingsPage .hm-z.is-roof:focus { fill: rgba(100, 116, 139, .3); stroke: #64748b; }
+#hospitalBuildingsPage .hm-z.st-ok { stroke: rgba(22, 163, 74, .9); fill: rgba(22, 163, 74, .10); }
+#hospitalBuildingsPage .hm-z.st-maint { stroke: rgba(217, 119, 6, .95); fill: rgba(245, 158, 11, .16); }
+#hospitalBuildingsPage .hm-z.st-issue { stroke: rgba(220, 38, 38, .95); fill: rgba(220, 38, 38, .16); }
+#hospitalBuildingsPage .hm-z.is-active { fill: rgba(37, 99, 235, .30); stroke: #1d4ed8; stroke-width: 3; }
+
+#hospitalBuildingsPage .hm-plans { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 12px; border-top: 1px solid var(--hb-border); background: #f8faf9; }
+#hospitalBuildingsPage .hm-plans-t { flex-basis: 100%; font-size: 12px; font-weight: 700; color: var(--hb-muted); }
+#hospitalBuildingsPage .hm-part { min-width: 40px; padding: 7px 10px; border: 1px solid var(--hb-border); border-radius: 10px; background: #fff; color: var(--hb-dark); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; direction: ltr; }
+#hospitalBuildingsPage .hm-part.is-rel { background: #2563eb; border-color: #1d4ed8; color: #fff; }
+
+/* عارض المخطط التفصيلي */
+.hm-pv { position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column; background: #fff; direction: rtl; }
+.hm-pv-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #e1e6e3; background: #f8faf9; }
+.hm-pv-bar b { font-size: 13px; color: #25312b; line-height: 1.5; }
+.hm-pv-ctl { display: inline-flex; align-items: center; gap: 6px; direction: ltr; flex-shrink: 0; }
+.hm-pv-ctl i { min-width: 44px; text-align: center; font-size: 12px; font-style: normal; color: #25312b; }
+.hm-pv-ctl button { width: 34px; height: 34px; border: 1px solid #e1e6e3; border-radius: 9px; background: #fff; color: #14724e; font-size: 18px; font-weight: 800; line-height: 1; cursor: pointer; }
+.hm-pv-ctl .hm-pv-x { margin-inline-start: 6px; color: #b91c1c; font-size: 16px; }
+.hm-pv-scroll { flex: 1; overflow: auto; background: #fff; direction: ltr; cursor: grab; -webkit-overflow-scrolling: touch; }
+.hm-pv-scroll.is-drag { cursor: grabbing; }
+.hm-pv-scroll img { display: block; max-width: none; height: auto; user-select: none; -webkit-user-drag: none; }
