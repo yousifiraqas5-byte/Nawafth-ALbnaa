@@ -39,5 +39,8 @@
   t("تصفية السجل", N.filterLog(rows, { type: "task" }, 0).length === 2 && N.filterLog(rows, { status: "failed" }, 0).length === 1 && N.filterLog(rows, { q: "x" }, 0).length === 1);
   t("تدقيق التغييرات", N.diffSettings(D, { paused: true }).join().indexOf("إيقاف") !== -1 && N.diffSettings(D, { types: { task: { enabled: false } } }).join().indexOf("تعطيل") !== -1 && N.diffSettings(D, D).length === 0);
   t("تنظيف قيم غير صالحة", N.normalize({ dedupeMinutes: -5, retentionDays: "x", hours: { from: "99:00" }, types: { task: { priority: "zzz", to: { mode: "bad" } } } }).types.task.priority === "normal");
+  const P1 = N.problems(N.normalize({ types: { task: { to: { mode: "custom" } }, report: { inApp: false, push: false } } }), [{ type: "purchase", pushStatus: "failed" }]);
+  t("مشاكل: فشل + بلا مستلم + بلا قناة", P1.map(p => p.kind).sort().join() === "nochannel,norecip,push");
+  t("لا مشاكل بالافتراضي", N.problems(D, []).length === 0 && N.problems(N.normalize({ types: { task: { enabled: false, to: { mode: "custom" } } } }), []).length === 0);
   console.log("مركز الإشعارات (المنطق): ", ok, "نجح،", bad, "فشل"); if (bad) process.exit(1);
 })();

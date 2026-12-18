@@ -28,12 +28,12 @@
 
     // الأنواع الموجودة فعلياً بالنظام (script.js → notify، و activity-log.js). push: هل يدعمها الـ Worker حالياً
     var BASE_TYPES = [
-        { key: "task",      name: "المهام (مهمة جديدة / إنجاز مهمة)", icon: "✅", push: true },
-        { key: "purchase",  name: "المشتريات (طلب جديد / تجهيز طلب)", icon: "🛒", push: true },
-        { key: "medical",   name: "الأجهزة الطبية (جهاز جديد / تحديث عطل)", icon: "🩺", push: true },
-        { key: "report",    name: "التقارير اليومية", icon: "📋", push: false },
-        { key: "material",  name: "المخازن (إضافة / سحب مادة)", icon: "📦", push: false },
-        { key: "general",   name: "إشعارات عامة", icon: "🔔", push: false }
+        { key: "task",      name: "المهام", desc: "عند إضافة مهمة جديدة أو إنجاز مهمة", icon: "✅", push: true },
+        { key: "purchase",  name: "المشتريات", desc: "عند طلب شراء جديد أو تجهيز طلب", icon: "🛒", push: true },
+        { key: "medical",   name: "الأجهزة الطبية", desc: "عند تسجيل جهاز جديد أو تحديث حالة عطل", icon: "🩺", push: true },
+        { key: "report",    name: "التقارير اليومية", desc: "عند تسجيل تقرير يومي جديد", icon: "📋", push: false },
+        { key: "material",  name: "المخازن", desc: "عند إضافة مادة أو سحبها من المخزن", icon: "📦", push: false },
+        { key: "general",   name: "إشعارات عامة", desc: "إشعارات النظام العامة", icon: "🔔", push: false }
     ];
     // إضافة مستخدم لشيء بقسم (تظهر فقط لمن حدّده المدير بـ «يصلني إشعار من»)
     var ACTIVITY_SECTIONS = ["storage", "kitchen", "reports", "purchases", "tasks", "fuel", "water", "mechanics", "buildings", "ems", "medwaste", "oxygen", "electricity"];
@@ -49,9 +49,9 @@
         for (i = 0; i < BASE_TYPES.length; i++) if (BASE_TYPES[i].key === key) return BASE_TYPES[i];
         if (String(key).indexOf("activity:") === 0) {
             var sec = key.slice(9);
-            return { key: key, name: "إضافة مستخدم — " + (SECTION_NAMES[sec] || sec || "قسم"), icon: "➕", push: false, activity: true };
+            return { key: key, name: "إضافة مستخدم — " + (SECTION_NAMES[sec] || sec || "قسم"), icon: "➕", push: false, activity: true, desc: "عندما يضيف مستخدم آخر بيانات بهذا القسم (تصل لمن حدّده المدير)" };
         }
-        b = { key: key, name: "نوع جديد: " + key, icon: "🔔", push: false, discovered: true };
+        b = { key: key, name: "نوع جديد: " + key, desc: "نوع اكتُشف تلقائياً من الإشعارات", icon: "🔔", push: false, discovered: true };
         return b;
     }
 
@@ -223,6 +223,20 @@
         return s;
     }
 
+    // مشاكل الأنواع: فشل إرسال خارج النظام، أو مستلمون «محدّدون» بلا أي مستلم، أو نوع مفعّل بلا أي قناة عرض
+    function problems(settings, rows) {
+        var out = [], fails = {};
+        (rows || []).forEach(function (r) { if (r.pushStatus === "failed") { var k = typeKey(r); fails[k] = (fails[k] || 0) + 1; } });
+        Object.keys(fails).forEach(function (k) { out.push({ key: k, kind: "push", text: "فشل إرسال " + fails[k] + " إشعار خارج النظام" }); });
+        allTypes(settings, rows).forEach(function (m) {
+            var c = typeConf(settings, m.key);
+            if (!c.enabled) return;
+            if (c.to.mode === "custom" && !c.to.roles.length && !c.to.uids.length) out.push({ key: m.key, kind: "norecip", text: "المستلمون «محدّدون» لكن لم يُختر أحد — لن يصل لأحد" });
+            if (!c.inApp && !(c.push && m.push)) out.push({ key: m.key, kind: "nochannel", text: "مفعّل لكن بلا أي طريقة عرض" });
+        });
+        return out;
+    }
+
     // وصف تغييرين للإعدادات للتدقيق (من → إلى)
     function diffSettings(a, b) {
         a = normalize(a); b = normalize(b);
@@ -244,6 +258,6 @@
         typeKey: typeKey, typeMeta: typeMeta, allTypes: allTypes, defaultSettings: defaultSettings, normalize: normalize, typeConf: typeConf,
         outsideHours: outsideHours, allowSend: allowSend, pushAllowed: pushAllowed, isDuplicate: isDuplicate, isRecipient: isRecipient,
         visibleFor: visibleFor, toastAllowed: toastAllowed, recipientsOf: recipientsOf, statusOf: statusOf, filterLog: filterLog, stats: stats,
-        diffSettings: diffSettings, msOf: msOf
+        diffSettings: diffSettings, problems: problems, msOf: msOf
     };
 });
