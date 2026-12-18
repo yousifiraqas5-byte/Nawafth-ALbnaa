@@ -3,7 +3,19 @@
     "use strict";
     var KEY = "nawafth_view_mode";
 
+    // هاتف حقيقي: لا يُعرض خيار «حاسبة/موبايل» ويبقى دائماً بعرض الموبايل
+    function isPhone() {
+        try {
+            var ua = /Android.*Mobile|iPhone|iPod|Windows Phone|Mobile Safari/i.test(navigator.userAgent || "");
+            var small = Math.min(screen.width || 9999, screen.height || 9999) < 600;
+            return ua || ((navigator.maxTouchPoints || 0) > 0 && small);
+        } catch (e) { return false; }
+    }
+    var PHONE = isPhone();
+    if (PHONE) document.documentElement.classList.add("is-phone");
+
     function saved() {
+        if (PHONE) return "mobile";
         try { var v = localStorage.getItem(KEY); return v === "desktop" || v === "mobile" ? v : "mobile"; } catch (e) { return "mobile"; }
     }
     function apply(mode) {

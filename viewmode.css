@@ -33,3 +33,6 @@ html.view-desktop #inventoryPage .add-material-button,
 html.view-desktop #inventoryPage .withdraw-material-button { font-size: 16px; min-height: 60px; }
 html.view-desktop #inventoryPage .operation-badge { font-size: 13px; padding: 4px 12px; }
 html.view-desktop #inventoryPage .delete-material-button { font-size: 13px; padding: 6px 14px; }
+
+/* على الهاتف: إخفاء زري «حاسبة/موبايل» (يبقى سطر رقم الإصدار) */
+.is-phone #viewSwitch button { display: none !important; }
