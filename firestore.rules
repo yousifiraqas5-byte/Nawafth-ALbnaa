@@ -100,7 +100,7 @@ service cloud.firestore {
       allow create, update: if isSignedIn() && request.auth.uid == userId
         && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'lastLoginAt', 'lastSignInAt', 'createdAt', 'status'])
         && request.resource.data.uid == request.auth.uid;
-      allow delete: if isAdmin();
+      allow delete: if canWrite('medwaste', 'delete');
     }
 
     // صلاحيات المستخدمين (المدير فقط يكتب؛ المستخدم يقرأ صلاحياته)
@@ -229,6 +229,20 @@ service cloud.firestore {
       allow create: if canWrite('oxygen', 'add');
       allow update: if canWrite('oxygen', 'edit');
       allow delete: if canWrite('oxygen', 'delete');
+    }
+    // النفايات الطبية — وثيقة لكل يوم (المعرّف = التاريخ YYYY-MM-DD)
+    match /medwaste_days/{documentId} {
+      allow read: if canRead('medwaste');
+      // الصفوف الفارغة = إخفاء يوم كامل: للمدير فقط. حذف الوثيقة (اليوم) للمدير فقط.
+      allow create: if canWrite('medwaste', 'add') && (request.resource.data.rows.size() > 0 || isAdmin());
+      allow update: if canWrite('medwaste', 'edit') && (request.resource.data.rows.size() > 0 || isAdmin());
+      allow delete: if isAdmin();
+    }
+    // سلة محذوفات النفايات الطبية — تبقى أسبوعاً ثم تُحذف (expiresAt بالميلي ثانية)
+    match /medwaste_trash/{documentId} {
+      allow read: if canRead('medwaste');
+      allow create: if canWrite('medwaste', 'delete');
+      allow delete: if isAdmin() || canWrite('medwaste', 'edit');
     }
     match /water_options/{documentId} {
       allow read: if canRead('water');

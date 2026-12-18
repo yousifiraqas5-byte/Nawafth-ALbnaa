@@ -44,7 +44,7 @@
         { key: "mechanics", name: "الميكانيك ومكافحة الحريق" },
         { key: "buildings", name: "أبنية المستشفى" },
         { key: "ems",       name: "أعمال EMS", viewOnly: true },
-        { key: "medwaste",  name: "النفايات الطبية", viewOnly: true }
+        { key: "medwaste",  name: "النفايات الطبية" }
     ];
 
     function sectionKeys() { return SECTIONS.map(function (s) { return s.key; }); }

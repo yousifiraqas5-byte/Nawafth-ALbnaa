@@ -44,6 +44,8 @@
     };
 
     // تُستدعى من requireLoginForWrite بعد التأكد من تسجيل الدخول
+    window.permIsAdmin = function () { return !!state.isAdmin; };
+
     window.permCheckWrite = function (section, action) {
         if (!section) return true;
         if (window.permCan(section, action || "edit")) return true;

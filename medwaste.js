@@ -16,6 +16,7 @@
     var BLANK_MORNING = ["الطوارئ", "العمليات", "الردهات", "المختبر"];
     var BLANK_EVENING = ["الطوارئ", "العمليات", "الاستشارية"];
 
+    var extra = {}; // أيام مضافة من الموقع (Firestore) حسب الشهر "YYYY-MM"
     var state = { year: 0, month: 0, html: "", stats: "", showStats: false, generated: false };
 
     function esc(t) {
@@ -33,24 +34,49 @@
         return { d: y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0"), rows: rows };
     }
 
+    // أيام الشهر = البيانات الثابتة + الأيام المضافة من الموقع (المضافة تغلب نفس التاريخ)
+    function dataFor(key) {
+        var base = (window.MW_DATA || {})[key] || [], ex = extra[key] || [];
+        if (!ex.length) return base;
+        var map = {};
+        base.forEach(function (d) { map[d.d] = d; });
+        ex.forEach(function (d) { if (d.rows && d.rows.length) map[d.d] = d; else delete map[d.d]; });
+        return Object.keys(map).sort().map(function (k) { return map[k]; });
+    }
+    function allData() {
+        var out = {}, all = window.MW_DATA || {};
+        Object.keys(all).forEach(function (k) { out[k] = all[k]; });
+        Object.keys(extra).forEach(function (k) { out[k] = dataFor(k); });
+        return out;
+    }
+
     function monthDays(y, m) {
         var key = y + "-" + String(m + 1).padStart(2, "0");
-        var data = (window.MW_DATA || {})[key];
+        var data = dataFor(key);
         if (data && data.length) return { days: data, hasData: true };
         var n = new Date(y, m + 1, 0).getDate(), days = [];
         for (var d = 1; d <= n; d++) days.push(blankDay(y, m, d));
         return { days: days, hasData: false };
     }
 
+    function dotsOn() {
+        if (typeof window.permCan !== "function") return true;
+        return window.permCan("medwaste", "edit") || window.permCan("medwaste", "delete");
+    }
+    function dots(iso, shift) {
+        return ' <button type="button" class="mw-dots" aria-label="خيارات" onclick="mwMenu(event,\'' + iso + '\',\'' + (shift || "") + '\')">⋮</button>';
+    }
+
     function tableHtml(days) {
+        var withDots = dotsOn();
         var out = "<tr>" + HEAD.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") + "</tr>";
         var G = { a: 0, b: 0, w: 0 };
         days.forEach(function (day) {
             var p = day.d.split("-"), dt = new Date(+p[0], +p[1] - 1, +p[2]);
             var t = { a: 0, b: 0, w: 0 };
             day.rows.forEach(function (r, i) {
-                out += "<tr><td>" + (i === 0 ? (+p[2]) + "/" + (+p[1]) + "/" + p[0] : "") + "</td><td>" + (i === 0 ? DAYS[dt.getDay()] : "") + "</td><td>" +
-                    esc(r[0]) + "</td><td>" + esc(r[1]) + "</td><td>" + esc(r[2]) + "</td><td>" + esc(r[3]) + "</td><td>" + esc(r[4]) + "</td></tr>";
+                out += "<tr><td>" + (i === 0 ? (+p[2]) + "/" + (+p[1]) + "/" + p[0] + (withDots ? dots(day.d, "") : "") : "") + "</td><td>" + (i === 0 ? DAYS[dt.getDay()] : "") + "</td><td>" +
+                    esc(r[0]) + (withDots && r[0] ? dots(day.d, r[0]) : "") + "</td><td>" + esc(r[1]) + "</td><td>" + esc(r[2]) + "</td><td>" + esc(r[3]) + "</td><td>" + esc(r[4]) + "</td></tr>";
                 t.a += Number(r[2]) || 0; t.b += Number(r[3]) || 0; t.w += Number(r[4]) || 0;
             });
             out += '<tr class="mw-total"><td></td><td></td><td></td><td>المجموع</td><td>' + t.a + "</td><td>" + t.b + "</td><td>" + num(t.w) + "</td></tr>";
@@ -74,6 +100,8 @@
             '<div class="mw-bar">' +
             '<label>الشهر <select id="mwMonth" onchange="mwPick()">' + monthOpts + "</select></label>" +
             '<label>السنة <select id="mwYear" onchange="mwPick()">' + yearOpts + "</select></label>" +
+            '<button type="button" class="mw-btn" onclick="mwAdd()">➕ إضافة نفايات اليوم</button>' +
+            (dotsOn() ? '<button type="button" class="mw-btn is-secondary" onclick="mwTrash()">🗑️ سلة المحذوفات</button>' : "") +
             '<button type="button" class="mw-btn' + (state.showStats ? "" : " is-secondary") + '" onclick="mwStats()"' + (state.stats ? "" : " disabled") + ">📊 الإحصائيات</button>" +
             '<button type="button" class="mw-btn is-secondary" onclick="mwPrint()"' + (state.generated ? "" : " disabled") + ">طباعة</button>" +
             '<button type="button" class="mw-btn is-secondary" onclick="mwExcel()"' + (state.generated ? "" : " disabled") + ">📥 تصدير Excel</button>" +
@@ -94,19 +122,53 @@
         build();
     };
 
-    function build() {
+    function build(skipLoad) {
         var md = monthDays(state.year, state.month);
         var t = tableHtml(md.days);
         var title = "أوزان النفايات الطبية — " + MONTHS[state.month] + " " + state.year;
         var sum = md.hasData
             ? '<div class="mw-sum">إجمالي الشهر: الأكياس <b>' + t.g.a + "</b> — الصناديق <b>" + t.g.b + "</b> — الوزن <b>" + num(t.g.w) + "</b> كغم</div>"
             : '<p class="mw-muted">لا توجد أوزان مسجّلة لهذا الشهر — هذا جدول فارغ بنفس الشكل.</p>';
-        var stats = md.hasData && window.MWStats ? window.MWStats.html(state.year, state.month, window.MW_DATA || {}) : "";
+        var stats = md.hasData && window.MWStats ? window.MWStats.html(state.year, state.month, allData()) : "";
         state.stats = stats;
         state.html = '<div class="mw-title">' + esc(title) + "</div>" + sum + '<div class="mw-wrap">' + t.html + "</div>";
         state.generated = true;
         render();
+        // تحميل الأيام المضافة من الموقع لهذا الشهر ثم إعادة الرسم
+        if (!skipLoad && window.MWEntry && window.MWEntry.load) {
+            var y = state.year, m = state.month, key = y + "-" + String(m + 1).padStart(2, "0");
+            window.MWEntry.load(y, m).then(function (days) {
+                if (!days || y !== state.year || m !== state.month) return;
+                extra[key] = days;
+                if (days.length) build(true);
+            });
+        }
     }
+
+    window.MWCore = {
+        key: function (y, m) { return y + "-" + String(m + 1).padStart(2, "0"); },
+        dayOf: function (iso) {
+            var p = iso.split("-"), k = p[0] + "-" + p[1], a = dataFor(k);
+            for (var i = 0; i < a.length; i++) if (a[i].d === iso) return a[i];
+            return null;
+        },
+        blankDay: blankDay,
+        hasStatic: function (iso) { return ((window.MW_DATA || {})[iso.slice(0, 7)] || []).some(function (x) { return x.d === iso; }); },
+        isStored: function (iso) { return (extra[iso.slice(0, 7)] || []).some(function (x) { return x.d === iso; }); },
+        removeDay: function (iso) { var k = iso.slice(0, 7); extra[k] = (extra[k] || []).filter(function (x) { return x.d !== iso; }); },
+        setDay: function (day) {
+            var k = day.d.slice(0, 7), a = (extra[k] || []).filter(function (x) { return x.d !== day.d; });
+            a.push(day); a.sort(function (x, y) { return x.d < y.d ? -1 : 1; }); extra[k] = a;
+        },
+        refresh: function () { var p = state; if (p.year) build(true); },
+        goto: function (iso) { var p = iso.split("-"); state.year = +p[0]; state.month = +p[1] - 1; build(); },
+        departments: function () {
+            var set = {}, all = allData();
+            BLANK_MORNING.concat(BLANK_EVENING).forEach(function (d) { set[d] = 1; });
+            Object.keys(all).forEach(function (k) { all[k].forEach(function (d) { d.rows.forEach(function (r) { if (r[1]) set[r[1]] = 1; }); }); });
+            return Object.keys(set);
+        }
+    };
 
     window.mwPrint = function () {
         if (!state.generated) return;
@@ -116,7 +178,7 @@
             ".mw-title{font-size:16px;font-weight:800;margin:6px 0}.mw-sum{margin:0 0 8px;font-size:13px}" +
             "table{width:100%;border-collapse:collapse;font-size:12px}" +
             "th,td{border:1px solid #444;padding:4px 6px;text-align:center;height:18px}th{background:#bdd7ee}" +
-            ".mw-total td{background:#ffff00;font-weight:700}tr{page-break-inside:avoid}";
+            ".mw-total td{background:#ffff00;font-weight:700}tr{page-break-inside:avoid}.mw-dots{display:none}";
         w.document.write('<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>النفايات الطبية</title><style>' + css + "</style></head><body>" + state.html + "</body></html>");
         w.document.close();
         w.focus();
