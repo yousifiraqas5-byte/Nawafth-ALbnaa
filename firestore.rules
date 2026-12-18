@@ -58,6 +58,13 @@ service cloud.firestore {
         && get(accessSettingsPath()).data.get('enforce', false) == true;
     }
 
+    // مشاهد شاشة الصلاحيات (قراءة فقط): يمنحه المدير بالحقل viewPerms في صلاحياته
+    function canViewPerms() {
+      return isSignedIn()
+        && exists(myPermPath())
+        && get(myPermPath()).data.get('viewPerms', false) == true;
+    }
+
     function myPermPath() {
       return /databases/$(database)/documents/permissions/$(request.auth.uid);
     }
@@ -96,7 +103,7 @@ service cloud.firestore {
 
     // المستخدمون المسجّلون (ملف تعريف يُنشأ عند الدخول)
     match /users/{userId} {
-      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+      allow read: if isAdmin() || canViewPerms() || (isSignedIn() && request.auth.uid == userId);
       allow create, update: if isSignedIn() && request.auth.uid == userId
         && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'lastLoginAt', 'lastSignInAt', 'createdAt', 'status'])
         && request.resource.data.uid == request.auth.uid;
@@ -105,7 +112,7 @@ service cloud.firestore {
 
     // صلاحيات المستخدمين (المدير فقط يكتب؛ المستخدم يقرأ صلاحياته)
     match /permissions/{userId} {
-      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+      allow read: if isAdmin() || canViewPerms() || (isSignedIn() && request.auth.uid == userId);
       allow write: if isAdmin();
     }
 

@@ -48,6 +48,10 @@
 
     // الاسم الذي يحدده المدير لهذا الحساب (يظهر داخل البرنامج بدل البريد). فارغ إن لم يُحدَّد.
     // قيد «النفايات الطبية: الشهر الحالي فقط» (يحدده المدير لمستخدم معيّن؛ المدير نفسه غير مقيّد)
+    // مشاهد شاشة الصلاحيات (قراءة فقط): يحدده المدير لمستخدم معيّن
+    function isViewer() { return !state.isAdmin && !!(state.perms && state.perms.viewPerms === true); }
+    window.permCanViewPerms = function () { return !!state.isAdmin || isViewer(); };
+
     window.permMwCurrentOnly = function () {
         return !state.isAdmin && !!(state.perms && state.perms.mwCurrentOnly === true);
     };
@@ -190,7 +194,7 @@
         });
 
         var adminCard = document.getElementById("permissionsCard");
-        if (adminCard) adminCard.style.display = state.isAdmin ? "" : "none";
+        if (adminCard) adminCard.style.display = (state.isAdmin || isViewer()) ? "" : "none";
 
         // رسالة توضيحية عند الفرض
         var notice = document.getElementById("permsNotice");
@@ -217,7 +221,7 @@
     // شاشة إدارة الصلاحيات (للمدير فقط)
     // ============================================================
     window.openPermissions = function () {
-        if (!state.isAdmin) { msg("هذه الشاشة للمدير فقط.", "error"); return; }
+        if (!state.isAdmin && !isViewer()) { msg("هذه الشاشة للمدير فقط.", "error"); return; }
         showPage("permissionsPage");
         loadAdminData();
     };
@@ -341,9 +345,19 @@
             '<div class="perms-list">' + (rows || '<p class="perms-muted">لا يوجد مستخدمون مطابقون.</p>') + "</div>" +
             '<div id="permsEditor">' + editorHtml() + "</div>";
 
+        if (!state.isAdmin) applyReadOnly(box);
+
         // إبقاء المؤشر في خانة البحث بعد إعادة الرسم
         var s = document.getElementById("permsSearch");
         if (s && state.filter) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+    }
+
+    // المشاهد (غير المدير): يرى القوائم فقط. الكتابة ممنوعة أيضاً من قواعد Firestore.
+    function applyReadOnly(box) {
+        Array.prototype.forEach.call(box.querySelectorAll("input:not(#permsSearch), select, textarea"), function (el) { el.disabled = true; });
+        Array.prototype.forEach.call(box.querySelectorAll("button.perms-btn"), function (b) { b.style.display = "none"; });
+        Array.prototype.forEach.call(box.querySelectorAll(".perms-actions, .perms-roles"), function (b) { b.style.display = "none"; });
+        var s = box.querySelector(".perms-bar"); if (s && !box.querySelector(".perms-ro-note")) s.insertAdjacentHTML("beforebegin", '<p class="perms-muted perms-ro-note">وضع المشاهدة فقط: لا يمكنك تعديل الصلاحيات.</p>');
     }
 
     function editorHtml() {
@@ -374,6 +388,7 @@
             '<div class="perms-name"><label for="permsAppName">الاسم داخل البرنامج</label>' +
               '<input id="permsAppName" type="text" maxlength="40" placeholder="مثال: م. يوسف" value="' + esc(((state.permsByUid[u.id] || {}).appName) || "") + '">' +
               '<button type="button" class="perms-btn is-secondary" onclick="permsSaveName()">حفظ الاسم</button></div>' +
+            '<label class="perms-limit"><input type="checkbox" id="permsViewOnly" ' + (((state.permsByUid[u.id] || {}).viewPerms) ? "checked " : "") + '> يشاهد شاشة الصلاحيات (قراءة فقط، بدون تعديل)</label>' +
             '<label class="perms-limit"><input type="checkbox" id="permsMwOnly" ' + (((state.permsByUid[u.id] || {}).mwCurrentOnly) ? "checked " : "") + '> النفايات الطبية: يرى الشهر الحالي فقط (لا يفتح الأشهر الأخرى)</label>' +
             roleHtml +
             '<div class="perms-table-wrap"><table class="perms-table"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div>" +
@@ -405,18 +420,19 @@
         if (state.draft && state.draft[section]) state.draft[section][action] = !!checked;
     };
 
-    async function writePerms(uid, email, sections, okText, appName, mwOnly) {
+    async function writePerms(uid, email, sections, okText, appName, mwOnly, viewPerms) {
         var database = db();
         if (!database || !state.isAdmin) return;
         try {
             var fs = await import(FS_URL);
             if (appName === undefined) appName = (state.permsByUid[uid] && state.permsByUid[uid].appName) || "";
+            if (viewPerms === undefined) viewPerms = !!(state.permsByUid[uid] && state.permsByUid[uid].viewPerms);
             if (mwOnly === undefined) mwOnly = !!(state.permsByUid[uid] && state.permsByUid[uid].mwCurrentOnly);
             await fs.setDoc(fs.doc(database, "permissions", uid), {
-                uid: uid, email: email || "", sections: sections, appName: appName, mwCurrentOnly: !!mwOnly,
+                uid: uid, email: email || "", sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms,
                 updatedAt: fs.serverTimestamp(), updatedBy: state.email || ""
             });
-            state.permsByUid[uid] = { uid: uid, email: email, sections: sections, appName: appName, mwCurrentOnly: !!mwOnly };
+            state.permsByUid[uid] = { uid: uid, email: email, sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms };
             if (uid === state.uid) { state.perms = state.permsByUid[uid]; try { if (typeof updateHeaderAuthUI === "function") updateHeaderAuthUI(); } catch (e) {} }
             state.draft = PermCalc.normalize(state.permsByUid[uid]);
             msg(okText);
@@ -430,8 +446,13 @@
     window.permsSave = function () {
         var u = state.users.filter(function (x) { return x.id === state.selectedUid; })[0];
         if (!u || PermCalc.isAdminEmail(u.email)) return;
-        writePerms(u.id, u.email, PermCalc.toStored(state.draft), "تم حفظ صلاحيات " + (u.email || "المستخدم"), readNameInput(), readMwInput());
+        writePerms(u.id, u.email, PermCalc.toStored(state.draft), "تم حفظ صلاحيات " + (u.email || "المستخدم"), readNameInput(), readMwInput(), readViewInput());
     };
+
+    function readViewInput() {
+        var el = document.getElementById("permsViewOnly");
+        return el ? !!el.checked : undefined;
+    }
 
     function readMwInput() {
         var el = document.getElementById("permsMwOnly");
