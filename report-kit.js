@@ -12,6 +12,7 @@
     // HTML كامل للطباعة (دالة نقية — تُختبر في Node)
     function buildHtml(model, logoUrl) {
         var secs = (model.sections || []).map(function (s) {
+            if (s.html) return (s.heading ? "<h2>" + esc(s.heading) + "</h2>" : "") + s.html;   // جدول جاهز (يُدرج كما هو)
             if (!s.rows || !s.rows.length) return '<h2>' + esc(s.heading) + '</h2><p class="empty">لا توجد بيانات.</p>';
             var head = "<tr>" + s.columns.map(function (c) { return "<th>" + esc(c) + "</th>"; }).join("") + "</tr>";
             var body = s.rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + esc(c) + "</td>"; }).join("") + "</tr>"; }).join("");
@@ -19,7 +20,7 @@
             return "<h2>" + esc(s.heading) + "</h2><table><thead>" + head + "</thead><tbody>" + body + tot + "</tbody></table>" + (s.note ? '<p class="note">' + esc(s.note) + "</p>" : "");
         }).join("");
         return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>' + esc(model.title) + '</title><style>' +
-            '@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font-family:"Noto Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;color:#1f2937;font-size:12px;margin:0}' +
+            '@page{size:A4;margin:0}*{box-sizing:border-box}body{padding:0 14mm;font-family:"Noto Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;color:#1f2937;font-size:12px;margin:0}' +
             '.lh{display:flex;align-items:center;gap:12px;border-bottom:3px solid #14724e;padding-bottom:10px;margin-bottom:14px}' +
             '.lh img{width:58px;height:58px;object-fit:contain}.lh .co{flex:1}.lh .co b{display:block;font-size:18px;color:#14603b}.lh .co span{color:#6b7280;font-size:11px}' +
             '.lh .dt{text-align:left;font-size:11px;color:#6b7280}h1{font-size:19px;margin:0 0 2px;color:#0f3d29}.sub{color:#6b7280;margin:0 0 6px}' +
@@ -27,10 +28,11 @@
             'table{width:100%;border-collapse:collapse;margin-bottom:6px}th,td{border:1px solid #d5e0da;padding:5px 7px;text-align:center}th{background:#e6f2ec;color:#0f3d29}' +
             'tr:nth-child(even) td{background:#fafcfb}tr.tot td{background:#fff6d6;font-weight:700}tr{page-break-inside:avoid}.note{color:#6b7280;font-size:11px;margin:2px 0 8px}.empty{color:#9ca3af}' +
             '.sign{display:flex;justify-content:space-between;margin-top:36px;font-size:12px}.sign div{width:42%;border-top:1px solid #9ca3af;padding-top:6px;text-align:center;color:#4b5563}' +
-            '</style></head><body><div class="lh">' + (logoUrl ? '<img src="' + esc(logoUrl) + '" alt="">' : "") +
+            'table.pg,table.pg>thead>tr>td,table.pg>tbody>tr>td,table.pg>tfoot>tr>td{border:0!important;padding:0!important;background:none!important;text-align:inherit}table.pg>tbody>tr{page-break-inside:auto}.pgs{height:14mm}' +
+            (model.css || "") + '</style></head><body><table class="pg"><thead><tr><td><div class="pgs"></div></td></tr></thead><tbody><tr><td><div class="lh">' + (logoUrl ? '<img src="' + esc(logoUrl) + '" alt="">' : "") +
             '<div class="co"><b>' + COMPANY + "</b><span>" + COMPANY_EN + '</span></div><div class="dt">تاريخ الطباعة<br>' + niceDate() + "</div></div>" +
             "<h1>" + esc(model.title) + "</h1>" + (model.subtitle ? '<p class="sub">' + esc(model.subtitle) + "</p>" : "") + secs +
-            '<div class="sign"><div>إعداد: ........................</div><div>توقيع المسؤول: ........................</div></div></body></html>';
+            '<div class="sign"><div>إعداد: ........................</div><div>توقيع المسؤول: ........................</div></div></td></tr></tbody><tfoot><tr><td><div class="pgs"></div></td></tr></tfoot></table></body></html>';
     }
 
     // طباعة / حفظ PDF عبر إطار مخفي (لا يحتاج نافذة منبثقة)

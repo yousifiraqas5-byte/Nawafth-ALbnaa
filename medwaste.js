@@ -170,19 +170,20 @@
         }
     };
 
+    // الطباعة: نفس ترويسة التقارير (شعار + اسم الشركة + تاريخ الطباعة) ثم جدول الشهر كما يظهر بالشاشة
     window.mwPrint = function () {
         if (!state.generated) return;
-        var w = window.open("", "_blank");
-        if (!w) { if (typeof showMessage === "function") showMessage("اسمح بالنوافذ المنبثقة للطباعة", "error"); return; }
-        var css = "body{font-family:Tahoma,Arial,sans-serif;direction:rtl;padding:16px}" +
-            ".mw-title{font-size:16px;font-weight:800;margin:6px 0}.mw-sum{margin:0 0 8px;font-size:13px}" +
-            "table{width:100%;border-collapse:collapse;font-size:12px}" +
-            "th,td{border:1px solid #444;padding:4px 6px;text-align:center;height:18px}th{background:#bdd7ee}" +
-            ".mw-total td{background:#ffff00;font-weight:700}tr{page-break-inside:avoid}.mw-dots{display:none}";
-        w.document.write('<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>النفايات الطبية</title><style>' + css + "</style></head><body>" + state.html + "</body></html>");
-        w.document.close();
-        w.focus();
-        w.print();
+        if (!window.ReportKit || !window.ReportKit.print) {
+            if (typeof showMessage === "function") showMessage("أداة التقارير غير محمّلة، حدّث الصفحة وحاول مرة ثانية", "error");
+            return;
+        }
+        var md = monthDays(state.year, state.month), t = tableHtml(md.days);
+        window.ReportKit.print({
+            title: "أوزان النفايات الطبية — " + MONTHS[state.month] + " " + state.year,
+            subtitle: md.hasData ? "إجمالي الشهر: الأكياس " + t.g.a + " — الصناديق " + t.g.b + " — الوزن " + num(t.g.w) + " كغم" : "لا توجد أوزان مسجّلة لهذا الشهر — جدول فارغ بنفس الشكل.",
+            css: "table{font-size:11px}th{background:#bdd7ee;color:#111}th,td{border-color:#444;padding:3px 5px;height:17px}tr:nth-child(even) td{background:#fff}.mw-total td{background:#ffff00!important;font-weight:700}.mw-dots{display:none}",
+            sections: [{ heading: "", html: t.html }]
+        });
     };
 
     // ---------- تصدير Excel ----------
