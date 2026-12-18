@@ -91,3 +91,5 @@
 .mwe-segb.on{background:#14724e;border-color:#14724e;color:#fff}
 .mwe-segb i{font-style:normal;font-size:11px;background:rgba(0,0,0,.12);border-radius:999px;padding:1px 7px;margin-inline-start:4px}
 .mwe-segb.on i{background:rgba(255,255,255,.25)}
+
+.mw-by{display:block;font-size:10px;font-weight:400;color:#6b7280;margin-top:2px;line-height:1.2}

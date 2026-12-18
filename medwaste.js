@@ -75,7 +75,7 @@
             var p = day.d.split("-"), dt = new Date(+p[0], +p[1] - 1, +p[2]);
             var t = { a: 0, b: 0, w: 0 };
             day.rows.forEach(function (r, i) {
-                out += "<tr><td>" + (i === 0 ? (+p[2]) + "/" + (+p[1]) + "/" + p[0] + (withDots ? dots(day.d, "") : "") : "") + "</td><td>" + (i === 0 ? DAYS[dt.getDay()] : "") + "</td><td>" +
+                out += "<tr><td>" + (i === 0 ? (+p[2]) + "/" + (+p[1]) + "/" + p[0] + (withDots ? dots(day.d, "") : "") + (day.by && String(day.by).indexOf("@") < 0 ? '<small class="mw-by">' + esc(day.by) + "</small>" : "") : "") + "</td><td>" + (i === 0 ? DAYS[dt.getDay()] : "") + "</td><td>" +
                     esc(r[0]) + (withDots && r[0] ? dots(day.d, r[0]) : "") + "</td><td>" + esc(r[1]) + "</td><td>" + esc(r[2]) + "</td><td>" + esc(r[3]) + "</td><td>" + esc(r[4]) + "</td></tr>";
                 t.a += Number(r[2]) || 0; t.b += Number(r[3]) || 0; t.w += Number(r[4]) || 0;
             });
@@ -88,18 +88,20 @@
     function render() {
         var host = document.getElementById("medWasteContent");
         if (!host) return;
-        var now = new Date(), yearOpts = "";
+        var now = new Date(), yearOpts = "", lim = limited();
         for (var y = now.getFullYear() - 2; y <= now.getFullYear() + 1; y++) {
+            if (lim && y !== state.year) continue;
             yearOpts += '<option value="' + y + '"' + (y === state.year ? " selected" : "") + ">" + y + "</option>";
         }
         var monthOpts = MONTHS.map(function (n, i) {
+            if (lim && i !== state.month) return "";
             return '<option value="' + i + '"' + (i === state.month ? " selected" : "") + ">" + n + "</option>";
         }).join("");
 
         host.innerHTML =
             '<div class="mw-bar">' +
-            '<label>الشهر <select id="mwMonth" onchange="mwPick()">' + monthOpts + "</select></label>" +
-            '<label>السنة <select id="mwYear" onchange="mwPick()">' + yearOpts + "</select></label>" +
+            '<label>الشهر <select id="mwMonth" onchange="mwPick()"' + (lim ? " disabled" : "") + '>' + monthOpts + "</select></label>" +
+            '<label>السنة <select id="mwYear" onchange="mwPick()"' + (lim ? " disabled" : "") + '>' + yearOpts + "</select></label>" +
             '<button type="button" class="mw-btn" onclick="mwAdd()">➕ إضافة نفايات اليوم</button>' +
             (dotsOn() ? '<button type="button" class="mw-btn is-secondary" onclick="mwTrash()">🗑️ سلة المحذوفات</button>' : "") +
             '<button type="button" class="mw-btn' + (state.showStats ? "" : " is-secondary") + '" onclick="mwStats()"' + (state.stats ? "" : " disabled") + ">📊 الإحصائيات</button>" +
@@ -122,7 +124,14 @@
         build();
     };
 
+    function limited() { return !!(window.permMwCurrentOnly && window.permMwCurrentOnly()); }
+    function clampMonth() {
+        if (!limited()) return;
+        var n = new Date(); state.year = n.getFullYear(); state.month = n.getMonth();
+    }
+
     function build(skipLoad) {
+        clampMonth();
         var md = monthDays(state.year, state.month);
         var t = tableHtml(md.days);
         var title = "أوزان النفايات الطبية — " + MONTHS[state.month] + " " + state.year;
@@ -260,12 +269,9 @@
     window.openMedWaste = function () {
         showPage("medWastePage");
         state.showStats = false; // الإحصائيات تظهر فقط عند الضغط على زرها
-        if (!state.year) {
-            // يفتح مباشرة على آخر شهر فيه أوزان مسجّلة (وإلا الشهر الحالي)
-            var keys = Object.keys(window.MW_DATA || {}).sort(), n = new Date();
-            if (keys.length) { var k = keys[keys.length - 1].split("-"); state.year = +k[0]; state.month = +k[1] - 1; }
-            else { state.year = n.getFullYear(); state.month = n.getMonth(); }
-        }
+        // يفتح دائماً على الشهر الحالي
+        var n = new Date();
+        state.year = n.getFullYear(); state.month = n.getMonth();
         build();
     };
 })();

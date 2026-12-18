@@ -37,3 +37,5 @@
 .ox-box .ox-save{background:#176b45;color:#fff}
 .ox-box .ox-cancel{background:#e5e7eb}
 .ox-box .ox-err{color:#b00020;font-size:13px;margin-top:6px;min-height:16px}
+
+.ox-table .ox-by{display:block;font-size:10px;font-weight:400;color:#6b7280;margin-top:2px;line-height:1.2}

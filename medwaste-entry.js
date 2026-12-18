@@ -40,7 +40,7 @@
             snap.forEach(function (doc) {
                 var v = doc.data();
                 if (!v || !v.d || !v.rows) return;
-                out.push({ d: v.d, rows: v.rows.map(function (r) { return [r.s || "", r.p || "", r.a === undefined ? "" : r.a, r.b === undefined ? "" : r.b, r.w === undefined ? "" : r.w]; }) });
+                out.push({ d: v.d, by: v.updatedBy || "", rows: v.rows.map(function (r) { return [r.s || "", r.p || "", r.a === undefined ? "" : r.a, r.b === undefined ? "" : r.b, r.w === undefined ? "" : r.w]; }) });
             });
             out.sort(function (x, y2) { return x.d < y2.d ? -1 : 1; });
             return out;
@@ -73,6 +73,18 @@
         return g;
     }
 
+    // مستخدم مقيّد بالشهر الحالي: لا يضيف إلا بتواريخ هذا الشهر
+    function isLimited() { return !!(window.permMwCurrentOnly && window.permMwCurrentOnly()); }
+    function monthRange() {
+        var n = new Date(), y = n.getFullYear(), m = n.getMonth(), z = function (x) { return String(x).padStart(2, "0"); };
+        var last = new Date(y, m + 1, 0).getDate();
+        return { min: y + "-" + z(m + 1) + "-01", max: y + "-" + z(m + 1) + "-" + z(last) };
+    }
+    function monthLimitAttrs() {
+        if (!isLimited()) return "";
+        var r = monthRange(); return ' min="' + r.min + '" max="' + r.max + '"';
+    }
+
     window.mwAdd = function (presetIso) {
         if (!window.MWCore) return;
         if (!guard(function () { window.mwAdd(presetIso); }, "add")) return;
@@ -80,7 +92,7 @@
         m.className = "mwe-modal";
         var dl = window.MWCore.departments().map(function (d) { return '<option value="' + esc(d) + '">'; }).join("");
         m.innerHTML = '<div class="mwe-box"><div class="mwe-head"><h3>إضافة نفايات اليوم</h3><button type="button" class="mwe-x" aria-label="إغلاق">✕</button></div>' +
-            '<label class="mwe-l">التاريخ</label><input type="date" id="mweDate" value="' + (typeof presetIso === "string" && presetIso ? presetIso : todayISO()) + '">' +
+            '<label class="mwe-l">التاريخ</label><input type="date" id="mweDate"' + monthLimitAttrs() + ' value="' + (typeof presetIso === "string" && presetIso ? presetIso : todayISO()) + '">' +
             '<label class="mwe-l">الشفت</label><div class="mwe-seg" id="mweSeg"></div>' +
             '<div class="mwe-note" id="mweNote"></div>' +
             '<datalist id="mweDepts">' + dl + '</datalist>' +
@@ -141,6 +153,7 @@
             err.textContent = "";
             var iso = dateEl.value;
             if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) { err.textContent = "اختر التاريخ."; return; }
+            if (isLimited()) { var rg = monthRange(); if (iso < rg.min || iso > rg.max) { err.textContent = "مسموح لك بتواريخ الشهر الحالي فقط."; return; } }
             groups[cur] = readBody();
             var rows = [], bad = false;
             ["", "ص", "م"].forEach(function (k) {
@@ -162,7 +175,7 @@
             var btn = m.querySelector("#mweSave"); btn.disabled = true;
             try {
                 await a.fs.setDoc(a.fs.doc(a.db, COL, iso), { d: iso, rows: rows, updatedBy: userName(), updatedAt: a.fs.serverTimestamp() });
-                window.MWCore.setDay({ d: iso, rows: rows.map(function (r) { return [r.s, r.p, r.a, r.b, r.w]; }) });
+                window.MWCore.setDay({ d: iso, by: userName(), rows: rows.map(function (r) { return [r.s, r.p, r.a, r.b, r.w]; }) });
                 try { if (window.ActivityLog) window.ActivityLog.log("medwaste", "add", "نفايات طبية بتاريخ " + iso.split("-").reverse().join("-")); } catch (x) {}
                 close(); window.MWCore.goto(iso); msg("تم حفظ نفايات اليوم");
             } catch (ex) { console.error(ex); btn.disabled = false; err.textContent = "تعذر الحفظ (تحقق من تسجيل الدخول وقواعد Firestore)."; }
@@ -208,7 +221,7 @@
                 window.MWCore.removeDay(iso);
             } else {
                 await a.fs.setDoc(a.fs.doc(a.db, COL, iso), { d: iso, rows: rows, updatedBy: userName(), updatedAt: a.fs.serverTimestamp() });
-                window.MWCore.setDay({ d: iso, rows: rows.map(function (r) { return [r.s, r.p, r.a, r.b, r.w]; }) });
+                window.MWCore.setDay({ d: iso, by: userName(), rows: rows.map(function (r) { return [r.s, r.p, r.a, r.b, r.w]; }) });
             }
             return true;
         } catch (ex) { console.error(ex); msg("تعذر الحفظ/الحذف (تحقق من الصلاحية وقواعد Firestore)", "error"); return false; }

@@ -47,6 +47,11 @@
     window.permIsAdmin = function () { return !!state.isAdmin; };
 
     // الاسم الذي يحدده المدير لهذا الحساب (يظهر داخل البرنامج بدل البريد). فارغ إن لم يُحدَّد.
+    // قيد «النفايات الطبية: الشهر الحالي فقط» (يحدده المدير لمستخدم معيّن؛ المدير نفسه غير مقيّد)
+    window.permMwCurrentOnly = function () {
+        return !state.isAdmin && !!(state.perms && state.perms.mwCurrentOnly === true);
+    };
+
     window.permDisplayName = function () {
         var n = state.perms && typeof state.perms.appName === "string" ? state.perms.appName.trim() : "";
         return n;
@@ -369,6 +374,7 @@
             '<div class="perms-name"><label for="permsAppName">الاسم داخل البرنامج</label>' +
               '<input id="permsAppName" type="text" maxlength="40" placeholder="مثال: م. يوسف" value="' + esc(((state.permsByUid[u.id] || {}).appName) || "") + '">' +
               '<button type="button" class="perms-btn is-secondary" onclick="permsSaveName()">حفظ الاسم</button></div>' +
+            '<label class="perms-limit"><input type="checkbox" id="permsMwOnly" ' + (((state.permsByUid[u.id] || {}).mwCurrentOnly) ? "checked " : "") + '> النفايات الطبية: يرى الشهر الحالي فقط (لا يفتح الأشهر الأخرى)</label>' +
             roleHtml +
             '<div class="perms-table-wrap"><table class="perms-table"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div>" +
             '<div class="perms-actions">' +
@@ -399,17 +405,18 @@
         if (state.draft && state.draft[section]) state.draft[section][action] = !!checked;
     };
 
-    async function writePerms(uid, email, sections, okText, appName) {
+    async function writePerms(uid, email, sections, okText, appName, mwOnly) {
         var database = db();
         if (!database || !state.isAdmin) return;
         try {
             var fs = await import(FS_URL);
             if (appName === undefined) appName = (state.permsByUid[uid] && state.permsByUid[uid].appName) || "";
+            if (mwOnly === undefined) mwOnly = !!(state.permsByUid[uid] && state.permsByUid[uid].mwCurrentOnly);
             await fs.setDoc(fs.doc(database, "permissions", uid), {
-                uid: uid, email: email || "", sections: sections, appName: appName,
+                uid: uid, email: email || "", sections: sections, appName: appName, mwCurrentOnly: !!mwOnly,
                 updatedAt: fs.serverTimestamp(), updatedBy: state.email || ""
             });
-            state.permsByUid[uid] = { uid: uid, email: email, sections: sections, appName: appName };
+            state.permsByUid[uid] = { uid: uid, email: email, sections: sections, appName: appName, mwCurrentOnly: !!mwOnly };
             if (uid === state.uid) { state.perms = state.permsByUid[uid]; try { if (typeof updateHeaderAuthUI === "function") updateHeaderAuthUI(); } catch (e) {} }
             state.draft = PermCalc.normalize(state.permsByUid[uid]);
             msg(okText);
@@ -423,8 +430,13 @@
     window.permsSave = function () {
         var u = state.users.filter(function (x) { return x.id === state.selectedUid; })[0];
         if (!u || PermCalc.isAdminEmail(u.email)) return;
-        writePerms(u.id, u.email, PermCalc.toStored(state.draft), "تم حفظ صلاحيات " + (u.email || "المستخدم"), readNameInput());
+        writePerms(u.id, u.email, PermCalc.toStored(state.draft), "تم حفظ صلاحيات " + (u.email || "المستخدم"), readNameInput(), readMwInput());
     };
+
+    function readMwInput() {
+        var el = document.getElementById("permsMwOnly");
+        return el ? !!el.checked : undefined;
+    }
 
     function readNameInput() {
         var el = document.getElementById("permsAppName");
@@ -481,7 +493,7 @@
             loadAdminData();
         } catch (e) {
             console.error(e);
-            msg("تعذرت المزامنة: " + (e.code || e.message) + " — انشر الدالة بالأمر firebase deploy --only functions. المستخدمون الذين يسجّلون الدخول يظهرون تلقائياً.", "error");
+            msg("المزامنة التلقائية غير متاحة حالياً — هذا لا يضر. أي مستخدم يسجّل دخوله للموقع يظهر هنا لحاله، وتقدر تعطيه صلاحيات واسماً.", "error");
         }
     };
 

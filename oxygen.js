@@ -94,7 +94,8 @@
                     var d = r.liters - prev.liters;
                     diff = '<span class="' + (d >= 0 ? "ox-up" : "ox-down") + '">' + (d > 0 ? "+" : "") + fmt(d) + '</span>';
                 }
-                html += "<tr><td>" + esc(fd(r.date)) + "</td><td><b>" + fmt(r.liters) + "</b></td><td>" + diff + 
+                var who = r.by && String(r.by).indexOf("@") < 0 ? String(r.by) : "";   // اسم المسجِّل (لا يُعرض البريد الإلكتروني)
+                html += "<tr><td>" + esc(fd(r.date)) + (who ? '<small class="ox-by">' + esc(who) + "</small>" : "") + "</td><td><b>" + fmt(r.liters) + "</b></td><td>" + diff + 
                     "</td><td>" + esc(r.notes || "") + '</td><td><button type="button" class="ox-btn is-del" onclick="oxygenDelete(\'' + esc(r.id) + '\')">حذف</button></td></tr>';
             });
             html += "</tbody></table></div>";
