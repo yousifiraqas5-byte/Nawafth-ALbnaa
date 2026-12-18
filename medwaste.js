@@ -103,27 +103,42 @@
             '<label>الشهر <select id="mwMonth" onchange="mwPick()"' + (lim ? " disabled" : "") + '>' + monthOpts + "</select></label>" +
             '<label>السنة <select id="mwYear" onchange="mwPick()"' + (lim ? " disabled" : "") + '>' + yearOpts + "</select></label>" +
             '<button type="button" class="mw-btn" onclick="mwAdd()">➕ إضافة نفايات اليوم</button>' +
-            (dotsOn() ? '<button type="button" class="mw-btn is-secondary" onclick="mwTrash()">🗑️ سلة المحذوفات</button>' : "") +
             '<button type="button" class="mw-btn' + (state.showStats ? "" : " is-secondary") + '" onclick="mwStats()"' + (state.stats ? "" : " disabled") + ">📊 الإحصائيات</button>" +
-            '<span class="mw-exp"><button type="button" class="mw-btn is-secondary" id="mwExpBtn" onclick="mwExpToggle(event)"' + (state.generated ? "" : " disabled") + ">📤 تصدير ▾</button>" +
-            '<span class="mw-exp-menu" id="mwExpMenu" hidden>' +
-              '<button type="button" onclick="mwExpPick(mwPrint)">🖨️ طباعة</button>' +
-              '<button type="button" onclick="mwExpPick(mwPdf)">📄 PDF</button>' +
-              '<button type="button" onclick="mwExpPick(mwExcel)">📥 Excel</button></span></span>' +
+            '<span class="mw-exp"><button type="button" class="mw-expbtn" id="mwExpBtn" aria-haspopup="menu" aria-expanded="false" onclick="mwExpToggle(event)"' + (state.generated || dotsOn() ? "" : " disabled") + ">" +
+              '<span class="mw-expbtn-ic">⬇</span><span class="mw-expbtn-t">تصدير</span><span class="mw-expbtn-ch">▾</span></button>' +
+            '<div class="mw-exp-menu" id="mwExpMenu" role="menu" hidden>' +
+              '<div class="mw-exp-h">تصدير الجدول</div>' +
+              '<button type="button" role="menuitem" class="mw-exp-i"' + (state.generated ? "" : " disabled") + ' onclick="mwExpPick(mwPrint)"><span class="mw-exp-ic is-print">🖨️</span><span><b>طباعة</b><small>بترويسة الشركة والشعار</small></span></button>' +
+              '<button type="button" role="menuitem" class="mw-exp-i"' + (state.generated ? "" : " disabled") + ' onclick="mwExpPick(mwPdf)"><span class="mw-exp-ic is-pdf">📄</span><span><b>PDF</b><small>حفظ كملف للمشاركة</small></span></button>' +
+              '<button type="button" role="menuitem" class="mw-exp-i"' + (state.generated ? "" : " disabled") + ' onclick="mwExpPick(mwExcel)"><span class="mw-exp-ic is-xl">📊</span><span><b>Excel</b><small>جدول قابل للتعديل</small></span></button>' +
+              (dotsOn() ? '<div class="mw-exp-sep"></div><button type="button" role="menuitem" class="mw-exp-i is-trash" onclick="mwExpPick(mwTrash)"><span class="mw-exp-ic is-trash">🗑️</span><span><b>سلة المحذوفات</b><small>استرجاع المحذوف خلال أسبوع</small></span></button>' : "") +
+            '</div></span>' +
             "</div>" +
             (state.showStats ? state.stats || "" : "") +
             state.html;
     }
 
-    // قائمة التصدير (طباعة / PDF / Excel)
-    function expClose() { var mn = document.getElementById("mwExpMenu"); if (mn) mn.hidden = true; document.removeEventListener("click", expOutside, true); }
+    // قائمة التصدير (طباعة / PDF / Excel / سلة المحذوفات)
+    function expClose() {
+        var mn = document.getElementById("mwExpMenu"), bt = document.getElementById("mwExpBtn");
+        if (mn) mn.hidden = true; if (bt) { bt.setAttribute("aria-expanded", "false"); bt.classList.remove("is-open"); }
+        document.removeEventListener("click", expOutside, true);
+        document.removeEventListener("keydown", expKey, true);
+    }
     function expOutside(e) { var w = e.target.closest && e.target.closest(".mw-exp"); if (!w) expClose(); }
+    function expKey(e) { if (e.key === "Escape") expClose(); }
     window.mwExpToggle = function (ev) {
         if (ev) ev.stopPropagation();
-        var mn = document.getElementById("mwExpMenu"); if (!mn) return;
+        var mn = document.getElementById("mwExpMenu"), bt = document.getElementById("mwExpBtn"); if (!mn || !bt) return;
         if (!mn.hidden) { expClose(); return; }
-        mn.hidden = false;
+        mn.hidden = false; mn.style.transform = "";
+        bt.setAttribute("aria-expanded", "true"); bt.classList.add("is-open");
+        // إبقاء القائمة داخل الشاشة
+        var r = mn.getBoundingClientRect(), vw = document.documentElement.clientWidth, dx = 0;
+        if (r.left < 8) dx = 8 - r.left; else if (r.right > vw - 8) dx = (vw - 8) - r.right;
+        if (dx) mn.style.transform = "translateX(" + dx + "px)";
         document.addEventListener("click", expOutside, true);
+        document.addEventListener("keydown", expKey, true);
     };
     window.mwExpPick = function (fn) { expClose(); if (typeof fn === "function") fn(); };
 

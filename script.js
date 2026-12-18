@@ -2332,8 +2332,28 @@ async function deleteReport(id) {
 // ========================= الإشعارات ========================
 // ============================================================
 
+// آخر وقت فُتحت فيه الإشعارات (لكل مستخدم بهذا المتصفح): ما بعده يُعدّ «غير مقروء»
+function notifSeenKey() {
+    return "notifSeen:" + ((typeof currentUser !== "undefined" && currentUser && currentUser.uid) || "guest");
+}
+function notifGetSeen() {
+    try { return Number(localStorage.getItem(notifSeenKey())) || 0; } catch (e) { return 0; }
+}
+function notifMarkSeen() {
+    try { localStorage.setItem(notifSeenKey(), String(Date.now())); } catch (e) {}
+}
+function notifMs(n) {
+    const t = n && n.createdAt;
+    if (!t) return Date.now();   // لم يصل وقت الخادم بعد = جديد الآن
+    if (t.toMillis) return t.toMillis();
+    if (t.seconds) return t.seconds * 1000;
+    return new Date(t).getTime() || 0;
+}
+
 function openNotifications() {
     showPage("notificationsPage");
+    notifMarkSeen();
+    updateNotificationBadge();
     getNotifications();
 }
 
@@ -2438,8 +2458,14 @@ function updateNotificationBadge() {
     const badge = document.getElementById("notificationBadge");
     if (!badge) return;
 
-    const count = notificationsCache.length;
+    // عدد غير المقروء فقط (ما وصل بعد آخر فتح للإشعارات). ما أضافه المستخدم بنفسه (_seen) لا يُحسب.
+    const seen = notifGetSeen();
+    const pg = document.getElementById("notificationsPage");
+    if (pg && pg.offsetParent !== null) notifMarkSeen();   // الصفحة مفتوحة الآن: كل ما وصل مقروء
+    const seenNow = (pg && pg.offsetParent !== null) ? Date.now() : seen;
+    const count = notificationsCache.filter(n => !n._seen && !localNotifiedIds.has(n.id) && notifMs(n) > seenNow).length;
     badge.textContent = count > 99 ? "99+" : count;
+    badge.style.display = count ? "" : "none";
 }
 async function notify(title, body, type = "general", meta = {}) {
     const db = getFirestoreDB();
@@ -2500,7 +2526,8 @@ async function notify(title, body, type = "general", meta = {}) {
                 id: ref.id,
                 title: title,
                 body: body,
-                type: type
+                type: type,
+                _seen: true
             });
 
             updateNotificationBadge();
