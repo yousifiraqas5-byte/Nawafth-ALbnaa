@@ -3165,7 +3165,7 @@ async function addTask() {
                 history: [
                     {
                         at: Date.now(),
-                        by: (window.firebaseAuth && window.firebaseAuth.currentUser && window.firebaseAuth.currentUser.email) || "",
+                        by: (window.permDisplayName && window.permDisplayName()) || (window.firebaseAuth && window.firebaseAuth.currentUser && window.firebaseAuth.currentUser.email) || "",
                         act: "create",
                         text: "إضافة المهمة"
                     }
@@ -6599,7 +6599,7 @@ function withFuelTimeout(promise, ms) {
 
 function fuelWho() {
     if (typeof currentUser !== "undefined" && currentUser) {
-        return currentUser.displayName || currentUser.email || currentUser.uid || null;
+        return (window.permDisplayName && window.permDisplayName()) || currentUser.displayName || currentUser.email || currentUser.uid || null;
     }
     return null;
 }
@@ -8061,7 +8061,7 @@ function updateHeaderAuthUI() {
     if (userNameEl) {
       const email = currentUser.email || "";
       const namePart = email.includes("@") ? email.split("@")[0] : email;
-      userNameEl.textContent = namePart || "المستخدم";
+      userNameEl.textContent = (window.permDisplayName && window.permDisplayName()) || namePart || "المستخدم";
     }
   } else {
     if (authBtn) authBtn.style.display = "flex";
@@ -8378,7 +8378,7 @@ function downloadMedicalExportFile() {
 function mechWho() {
     if (typeof currentUser !== "undefined" && currentUser) {
         return {
-            name: currentUser.displayName || currentUser.email || "مستخدم",
+            name: (window.permDisplayName && window.permDisplayName()) || currentUser.displayName || currentUser.email || "مستخدم",
             uid: currentUser.uid || null
         };
     }
@@ -11653,6 +11653,7 @@ function hbId(floorKey, item) {
 async function openHospitalBuildings() {
     showPage("hospitalBuildingsPage");
     hbActiveItem = null;
+    if (window.HospitalMap && HospitalMap.reset) HospitalMap.reset();
     renderHospitalBuildings();
     await hbLoad();
 }

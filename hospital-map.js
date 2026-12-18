@@ -3,6 +3,7 @@
 (function () {
     "use strict";
     var zoom = 1;
+    var shown = false;   // الخريطة مخفية افتراضياً وتظهر بزر «إظهار الخريطة»
     var ZOOMS = [1, 1.6, 2.4, 3.4];
 
     function esc(t) {
@@ -21,6 +22,12 @@
         var img = D.images[floorKey];
         if (!img) { host.hidden = true; host.innerHTML = ""; return; } // السطح: لا توجد خريطة
         host.hidden = false;
+        if (!shown) {
+            host.innerHTML = '<div class="hm-bar"><span class="hm-hint">خريطة المستشفى والمخططات التفصيلية</span>' +
+                '<button type="button" class="hm-toggle" id="hmToggle">🗺️ إظهار الخريطة</button></div>';
+            host.querySelector("#hmToggle").addEventListener("click", function () { shown = true; render(opts); });
+            return;
+        }
         var set = floorKey === "ground" ? "ground" : "upper";
         var byNum = {};
         (opts.items || []).forEach(function (it) { byNum[String(it.num).toUpperCase()] = it; });
@@ -45,11 +52,13 @@
             }).join("") + "</div>" : "";
         host.innerHTML =
             '<div class="hm-bar"><span class="hm-hint">اضغط على أي بناية في الخريطة لعرض تفاصيلها</span>' +
+            '<button type="button" class="hm-toggle" id="hmToggle">إخفاء الخريطة</button>' +
             '<span class="hm-zoom"><button type="button" data-z="-1" aria-label="تصغير">−</button><b>' + Math.round(zoom * 100) + '%</b>' +
             '<button type="button" data-z="1" aria-label="تكبير">+</button></span></div>' +
             '<div class="hm-scroll"><svg class="hm-svg" viewBox="0 0 ' + D.size[0] + " " + D.size[1] + '" style="width:' + (zoom * 100) + '%" xmlns="http://www.w3.org/2000/svg">' +
             '<image href="' + esc(img) + '" x="0" y="0" width="' + D.size[0] + '" height="' + D.size[1] + '"/>' + zones + "</svg></div>" + chips;
 
+        host.querySelector("#hmToggle").addEventListener("click", function () { shown = false; render(opts); });
         var sc = host.querySelector(".hm-scroll");
         sc.scrollLeft = sl; sc.scrollTop = st;
         function pick(el) {
@@ -120,5 +129,5 @@
         drawPlan();
     }
 
-    window.HospitalMap = { render: render, openPlan: openPlan };
+    window.HospitalMap = { render: render, openPlan: openPlan, reset: function () { shown = false; } };
 })();

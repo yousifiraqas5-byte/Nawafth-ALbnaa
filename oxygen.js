@@ -20,7 +20,7 @@
     function msg(m, type) { if (typeof showMessage === "function") showMessage(m, type || "success"); }
     function guard(fn, action) { return typeof requireLoginForWrite === "function" ? requireLoginForWrite(fn, "oxygen", action || "add") : true; }
     function userName() {
-        try { if (typeof currentUser !== "undefined" && currentUser) return currentUser.displayName || currentUser.email || "مستخدم"; } catch (e) {}
+        try { if (typeof currentUser !== "undefined" && currentUser) return (window.permDisplayName && window.permDisplayName()) || currentUser.displayName || currentUser.email || "مستخدم"; } catch (e) {}
         return "مستخدم";
     }
     async function fsApi() {
@@ -87,14 +87,14 @@
         if (!rows.length) {
             html += '<p class="ox-muted">لا توجد قراءات مسجّلة.</p>';
         } else {
-            html += '<div class="ox-wrap"><table class="ox-table"><thead><tr><th>التاريخ</th><th>اللتر</th><th>الفرق عن السابقة</th><th>المسجِّل</th><th>ملاحظات</th><th></th></tr></thead><tbody>';
+            html += '<div class="ox-wrap"><table class="ox-table"><thead><tr><th>التاريخ</th><th>اللتر</th><th>الفرق عن السابقة</th><th>ملاحظات</th><th></th></tr></thead><tbody>';
             rows.forEach(function (r, i) {
                 var prev = rows[i + 1], diff = "—";
                 if (prev) {
                     var d = r.liters - prev.liters;
                     diff = '<span class="' + (d >= 0 ? "ox-up" : "ox-down") + '">' + (d > 0 ? "+" : "") + fmt(d) + '</span>';
                 }
-                html += "<tr><td>" + esc(fd(r.date)) + "</td><td><b>" + fmt(r.liters) + "</b></td><td>" + diff + "</td><td>" + esc(r.by || "—") +
+                html += "<tr><td>" + esc(fd(r.date)) + "</td><td><b>" + fmt(r.liters) + "</b></td><td>" + diff + 
                     "</td><td>" + esc(r.notes || "") + '</td><td><button type="button" class="ox-btn is-del" onclick="oxygenDelete(\'' + esc(r.id) + '\')">حذف</button></td></tr>';
             });
             html += "</tbody></table></div>";

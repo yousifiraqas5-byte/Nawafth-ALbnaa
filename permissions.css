@@ -63,3 +63,8 @@ html:not(.perms-ready) #homePage .main-grid::before {
   content: "جارٍ تحميل الأقسام الخاصة بحسابك…"; grid-column: 1 / -1; text-align: center;
   color: #6b7a72; font-size: 14px; padding: 28px 12px;
 }
+
+#permissionsPage .perms-name{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+#permissionsPage .perms-name label{font-weight:700;font-size:13px}
+#permissionsPage .perms-name input{flex:1;min-width:140px;padding:8px 10px;border:1px solid #cfd8d3;border-radius:10px;font:inherit}
+#permissionsPage .perms-appname{color:#14724e;font-weight:700}

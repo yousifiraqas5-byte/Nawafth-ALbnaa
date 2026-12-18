@@ -44,6 +44,7 @@
             var u = user(), db = root.firebaseDb;
             var entry = buildEntry(u, section, action, text);
             if (!entry || !db) return;
+            try { var nm = root.permDisplayName && root.permDisplayName(); if (nm) entry.by = String(nm); } catch (e) {}
             var fs = await import(FS_URL);
             entry.at = fs.serverTimestamp();
             await fs.addDoc(fs.collection(db, COL), entry);

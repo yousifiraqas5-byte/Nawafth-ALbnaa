@@ -35,7 +35,7 @@
     function authed() { return typeof isAuthed === "function" && isAuthed(); }
     function guard(fn, action) { return typeof requireLoginForWrite === "function" ? requireLoginForWrite(fn, "water", action || "edit") : true; }
     function userName() {
-        try { if (typeof currentUser !== "undefined" && currentUser) return currentUser.displayName || currentUser.email || "مستخدم"; } catch (e) {}
+        try { if (typeof currentUser !== "undefined" && currentUser) return (window.permDisplayName && window.permDisplayName()) || currentUser.displayName || currentUser.email || "مستخدم"; } catch (e) {}
         return "مستخدم";
     }
     function cat() { return W.CATEGORIES.filter(function (c) { return c.id === state.cat; })[0]; }

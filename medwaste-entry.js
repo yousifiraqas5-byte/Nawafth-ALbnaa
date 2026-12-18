@@ -16,7 +16,7 @@
     function todayISO() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
     function guard(fn, action) { return typeof requireLoginForWrite === "function" ? requireLoginForWrite(fn, "medwaste", action || "add") : true; }
     function userName() {
-        try { if (typeof currentUser !== "undefined" && currentUser) return currentUser.displayName || currentUser.email || "مستخدم"; } catch (e) {}
+        try { if (typeof currentUser !== "undefined" && currentUser) return (window.permDisplayName && window.permDisplayName()) || currentUser.displayName || currentUser.email || "مستخدم"; } catch (e) {}
         return "مستخدم";
     }
     async function api() {

@@ -165,7 +165,7 @@
         departments: function () {
             var set = {}, all = allData();
             BLANK_MORNING.concat(BLANK_EVENING).forEach(function (d) { set[d] = 1; });
-            Object.keys(all).forEach(function (k) { all[k].forEach(function (d) { d.rows.forEach(function (r) { if (r[1]) set[r[1]] = 1; }); }); });
+            Object.keys(all).forEach(function (k) { all[k].forEach(function (d) { d.rows.forEach(function (r) { if (r[1] && !/^الردهات\s/.test(String(r[1])) && r[1] !== "العناية المركزة") set[r[1]] = 1; }); }); });   // الردهات الفرعية (ط1، ط2، الجراحة...) لا تُقترح: نبقي «الردهات» فقط، و«العناية المركزة» لا تُقترح (يبقى «الانعاش»)
             return Object.keys(set);
         }
     };

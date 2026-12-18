@@ -46,6 +46,12 @@
     // تُستدعى من requireLoginForWrite بعد التأكد من تسجيل الدخول
     window.permIsAdmin = function () { return !!state.isAdmin; };
 
+    // الاسم الذي يحدده المدير لهذا الحساب (يظهر داخل البرنامج بدل البريد). فارغ إن لم يُحدَّد.
+    window.permDisplayName = function () {
+        var n = state.perms && typeof state.perms.appName === "string" ? state.perms.appName.trim() : "";
+        return n;
+    };
+
     window.permCheckWrite = function (section, action) {
         if (!section) return true;
         if (window.permCan(section, action || "edit")) return true;
@@ -156,6 +162,7 @@
 
     function applyUi() {
         wrapOpeners();
+        try { if (typeof updateHeaderAuthUI === "function" && typeof currentUser !== "undefined" && currentUser) updateHeaderAuthUI(); } catch (e) {}
         // بعد معرفة الصلاحيات نُظهر الأقسام (قبلها تكون مخفية حتى لا تظهر ثم تختفي)
         if (state.loaded) document.documentElement.classList.add("perms-ready");
 
@@ -300,6 +307,7 @@
             return '<button type="button" class="perms-user' + (u.id === state.selectedUid ? " is-selected" : "") +
                 '" onclick="permsSelect(\'' + esc(u.id) + '\')">' +
                 '<span class="perms-user-main"><b>' + esc(u.email || "(بدون بريد)") + "</b>" +
+                ((state.permsByUid[u.id] && state.permsByUid[u.id].appName) ? '<small class="perms-appname">الاسم: ' + esc(state.permsByUid[u.id].appName) + "</small>" : "") +
                 '<small>' + esc(u.displayName || "") + (u.displayName ? " · " : "") + "آخر دخول: " + fmtDate(u.lastLoginAt || u.lastSignInAt) + "</small></span>" +
                 '<span>' + badge + status + "</span></button>";
         }).join("");
@@ -338,7 +346,9 @@
         var u = state.users.filter(function (x) { return x.id === state.selectedUid; })[0];
         if (!u) return "";
         if (PermCalc.isAdminEmail(u.email)) {
-            return '<div class="perms-card"><b>' + esc(u.email) + '</b><p class="perms-muted">حساب المدير: يملك كل الصلاحيات دائماً ولا يمكن تقييدها أو تعديلها من هنا.</p></div>';
+            return '<div class="perms-card"><b>' + esc(u.email) + '</b>' + '<div class="perms-name"><label for="permsAppName">الاسم داخل البرنامج</label>' +
+              '<input id="permsAppName" type="text" maxlength="40" placeholder="مثال: م. يوسف" value="' + esc(((state.permsByUid[u.id] || {}).appName) || "") + '">' +
+              '<button type="button" class="perms-btn is-secondary" onclick="permsSaveName()">حفظ الاسم</button></div>' + '<p class="perms-muted">حساب المدير: يملك كل الصلاحيات دائماً ولا يمكن تقييدها أو تعديلها من هنا.</p></div>';
         }
         var d = state.draft;
         var head = "<tr><th>القسم</th>" + PermCalc.ACTIONS.map(function (a) { return "<th>" + PermCalc.ACTION_LABELS[a] + "</th>"; }).join("") + "</tr>";
@@ -356,6 +366,9 @@
         var roleHtml = '<div class="perms-roles"><span class="perms-muted">دور جاهز:</span> ' + roleBtns + '<span class="perms-muted perms-role-now">' + (curRole ? "الدور الحالي: " + esc(PermCalc.ROLES.filter(function (r) { return r.id === curRole; })[0].name) : "صلاحيات مخصّصة") + "</span></div>";
         return '<div class="perms-card">' +
             '<div class="perms-row"><div><b>' + esc(u.email || "") + '</b><p class="perms-muted">معرّف الحساب (UID): <code>' + esc(u.id) + "</code></p></div></div>" +
+            '<div class="perms-name"><label for="permsAppName">الاسم داخل البرنامج</label>' +
+              '<input id="permsAppName" type="text" maxlength="40" placeholder="مثال: م. يوسف" value="' + esc(((state.permsByUid[u.id] || {}).appName) || "") + '">' +
+              '<button type="button" class="perms-btn is-secondary" onclick="permsSaveName()">حفظ الاسم</button></div>' +
             roleHtml +
             '<div class="perms-table-wrap"><table class="perms-table"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div>" +
             '<div class="perms-actions">' +
@@ -386,16 +399,18 @@
         if (state.draft && state.draft[section]) state.draft[section][action] = !!checked;
     };
 
-    async function writePerms(uid, email, sections, okText) {
+    async function writePerms(uid, email, sections, okText, appName) {
         var database = db();
         if (!database || !state.isAdmin) return;
         try {
             var fs = await import(FS_URL);
+            if (appName === undefined) appName = (state.permsByUid[uid] && state.permsByUid[uid].appName) || "";
             await fs.setDoc(fs.doc(database, "permissions", uid), {
-                uid: uid, email: email || "", sections: sections,
+                uid: uid, email: email || "", sections: sections, appName: appName,
                 updatedAt: fs.serverTimestamp(), updatedBy: state.email || ""
             });
-            state.permsByUid[uid] = { uid: uid, email: email, sections: sections };
+            state.permsByUid[uid] = { uid: uid, email: email, sections: sections, appName: appName };
+            if (uid === state.uid) { state.perms = state.permsByUid[uid]; try { if (typeof updateHeaderAuthUI === "function") updateHeaderAuthUI(); } catch (e) {} }
             state.draft = PermCalc.normalize(state.permsByUid[uid]);
             msg(okText);
             render();
@@ -408,7 +423,21 @@
     window.permsSave = function () {
         var u = state.users.filter(function (x) { return x.id === state.selectedUid; })[0];
         if (!u || PermCalc.isAdminEmail(u.email)) return;
-        writePerms(u.id, u.email, PermCalc.toStored(state.draft), "تم حفظ صلاحيات " + (u.email || "المستخدم"));
+        writePerms(u.id, u.email, PermCalc.toStored(state.draft), "تم حفظ صلاحيات " + (u.email || "المستخدم"), readNameInput());
+    };
+
+    function readNameInput() {
+        var el = document.getElementById("permsAppName");
+        return el ? el.value.trim().slice(0, 40) : undefined;
+    }
+
+    // حفظ الاسم وحده (يعمل لأي حساب بما فيها المدير؛ يُبقي الصلاحيات كما هي)
+    window.permsSaveName = function () {
+        var u = state.users.filter(function (x) { return x.id === state.selectedUid; })[0];
+        if (!u) return;
+        var old = state.permsByUid[u.id] || {};
+        var sections = old.sections && typeof old.sections === "object" ? old.sections : {};
+        writePerms(u.id, u.email, sections, "تم حفظ اسم " + (u.email || "المستخدم"), readNameInput() || "");
     };
 
     window.permsRevokeAll = function () {
