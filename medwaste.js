@@ -105,13 +105,27 @@
             '<button type="button" class="mw-btn" onclick="mwAdd()">➕ إضافة نفايات اليوم</button>' +
             (dotsOn() ? '<button type="button" class="mw-btn is-secondary" onclick="mwTrash()">🗑️ سلة المحذوفات</button>' : "") +
             '<button type="button" class="mw-btn' + (state.showStats ? "" : " is-secondary") + '" onclick="mwStats()"' + (state.stats ? "" : " disabled") + ">📊 الإحصائيات</button>" +
-            '<button type="button" class="mw-btn is-secondary" onclick="mwPrint()"' + (state.generated ? "" : " disabled") + ">طباعة</button>" +
-            '<button type="button" class="mw-btn is-secondary" onclick="mwExcel()"' + (state.generated ? "" : " disabled") + ">📥 تصدير Excel</button>" +
-            '<button type="button" class="mw-btn is-secondary" onclick="mwPdf()"' + (state.generated ? "" : " disabled") + ">📄 تصدير PDF</button>" +
+            '<span class="mw-exp"><button type="button" class="mw-btn is-secondary" id="mwExpBtn" onclick="mwExpToggle(event)"' + (state.generated ? "" : " disabled") + ">📤 تصدير ▾</button>" +
+            '<span class="mw-exp-menu" id="mwExpMenu" hidden>' +
+              '<button type="button" onclick="mwExpPick(mwPrint)">🖨️ طباعة</button>' +
+              '<button type="button" onclick="mwExpPick(mwPdf)">📄 PDF</button>' +
+              '<button type="button" onclick="mwExpPick(mwExcel)">📥 Excel</button></span></span>' +
             "</div>" +
             (state.showStats ? state.stats || "" : "") +
             state.html;
     }
+
+    // قائمة التصدير (طباعة / PDF / Excel)
+    function expClose() { var mn = document.getElementById("mwExpMenu"); if (mn) mn.hidden = true; document.removeEventListener("click", expOutside, true); }
+    function expOutside(e) { var w = e.target.closest && e.target.closest(".mw-exp"); if (!w) expClose(); }
+    window.mwExpToggle = function (ev) {
+        if (ev) ev.stopPropagation();
+        var mn = document.getElementById("mwExpMenu"); if (!mn) return;
+        if (!mn.hidden) { expClose(); return; }
+        mn.hidden = false;
+        document.addEventListener("click", expOutside, true);
+    };
+    window.mwExpPick = function (fn) { expClose(); if (typeof fn === "function") fn(); };
 
     window.mwStats = function () {
         state.showStats = !state.showStats;

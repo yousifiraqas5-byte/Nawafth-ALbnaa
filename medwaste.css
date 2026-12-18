@@ -93,3 +93,9 @@
 .mwe-segb.on i{background:rgba(255,255,255,.25)}
 
 .mw-by{display:block;font-size:10px;font-weight:400;color:#6b7280;margin-top:2px;line-height:1.2}
+
+.mw-exp{position:relative;display:inline-block}
+.mw-exp-menu{position:absolute;top:calc(100% + 6px);inset-inline-start:0;min-width:150px;background:#fff;border:1px solid #e5e7eb;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:6px;z-index:50}
+.mw-exp-menu[hidden]{display:none}
+.mw-exp-menu button{display:block;width:100%;text-align:start;border:0;background:transparent;padding:10px 12px;border-radius:8px;font:inherit;font-weight:700;color:#1f2937;cursor:pointer}
+.mw-exp-menu button:hover{background:#eef6f2}
