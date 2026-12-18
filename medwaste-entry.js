@@ -47,9 +47,9 @@
         } catch (e) { console.warn("medwaste load", e); return null; }
     }
 
+    // صف واحد بالنموذج (بدون عمود شفت: الشفت يُختار أعلى الجدول تحت التاريخ)
     function rowHtml(r) {
-        return '<tr><td><select class="mwe-s"><option value=""' + (r[0] === "" ? " selected" : "") + '>—</option><option value="ص"' + (r[0] === "ص" ? " selected" : "") + '>ص</option><option value="م"' + (r[0] === "م" ? " selected" : "") + '>م</option></select></td>' +
-            '<td><input class="mwe-p" list="mweDepts" value="' + esc(r[1]) + '" placeholder="القسم"></td>' +
+        return '<tr><td><input class="mwe-p" list="mweDepts" value="' + esc(r[1]) + '" placeholder="القسم"></td>' +
             '<td><input class="mwe-a" type="number" inputmode="numeric" min="0" step="1" value="' + esc(r[2]) + '"></td>' +
             '<td><input class="mwe-b" type="number" inputmode="numeric" min="0" step="1" value="' + esc(r[3]) + '"></td>' +
             '<td><input class="mwe-w" type="number" inputmode="decimal" min="0" step="0.01" value="' + esc(r[4]) + '"></td>' +
@@ -63,6 +63,16 @@
         return core.blankDay(+p[0], +p[1] - 1, +p[2]).rows;
     }
 
+    // تقسيم صفوف اليوم إلى مجموعات حسب الشفت ("" = بلا شفت، "ص"، "م")
+    function groupRows(rows) {
+        var g = { "": [], "ص": [], "م": [] }, cur = "";
+        rows.forEach(function (r) {
+            if (r[0] === "ص" || r[0] === "م") cur = r[0];
+            g[cur].push(r);
+        });
+        return g;
+    }
+
     window.mwAdd = function (presetIso) {
         if (!window.MWCore) return;
         if (!guard(function () { window.mwAdd(presetIso); }, "add")) return;
@@ -71,19 +81,48 @@
         var dl = window.MWCore.departments().map(function (d) { return '<option value="' + esc(d) + '">'; }).join("");
         m.innerHTML = '<div class="mwe-box"><div class="mwe-head"><h3>إضافة نفايات اليوم</h3><button type="button" class="mwe-x" aria-label="إغلاق">✕</button></div>' +
             '<label class="mwe-l">التاريخ</label><input type="date" id="mweDate" value="' + (typeof presetIso === "string" && presetIso ? presetIso : todayISO()) + '">' +
+            '<label class="mwe-l">الشفت</label><div class="mwe-seg" id="mweSeg"></div>' +
             '<div class="mwe-note" id="mweNote"></div>' +
             '<datalist id="mweDepts">' + dl + '</datalist>' +
-            '<div class="mwe-wrap"><table class="mwe-table"><thead><tr><th>الشفت</th><th>القسم</th><th>الأكياس</th><th>الصناديق</th><th>الوزن (كغم)</th><th></th></tr></thead><tbody id="mweBody"></tbody></table></div>' +
+            '<div class="mwe-wrap"><table class="mwe-table"><thead><tr><th>القسم</th><th>الأكياس</th><th>الصناديق</th><th>الوزن (كغم)</th><th></th></tr></thead><tbody id="mweBody"></tbody></table></div>' +
             '<button type="button" class="mwe-addrow" id="mweAddRow">+ إضافة صف</button>' +
             '<div class="mwe-err" id="mweErr"></div>' +
             '<div class="mwe-act"><button type="button" class="mwe-save" id="mweSave">حفظ</button><button type="button" class="mwe-cancel" id="mweCancel">إلغاء</button></div>' +
             '</div>';
         document.body.appendChild(m);
-        var body = m.querySelector("#mweBody"), dateEl = m.querySelector("#mweDate"), note = m.querySelector("#mweNote"), err = m.querySelector("#mweErr");
+        var body = m.querySelector("#mweBody"), dateEl = m.querySelector("#mweDate"), note = m.querySelector("#mweNote"), err = m.querySelector("#mweErr"), seg = m.querySelector("#mweSeg");
+        var groups = { "": [], "ص": [], "م": [] }, cur = "ص";
+        var NAMES = { "ص": "صباحي", "م": "مسائي", "": "بلا شفت" };
+
+        function readBody() {   // يلتقط صفوف الشفت المعروض (كلها، حتى الفارغة)
+            var out = [];
+            Array.prototype.forEach.call(body.querySelectorAll("tr"), function (tr) {
+                out.push(["", tr.querySelector(".mwe-p").value, tr.querySelector(".mwe-a").value, tr.querySelector(".mwe-b").value, tr.querySelector(".mwe-w").value]);
+            });
+            return out;
+        }
+        function filled(rows) { return rows.filter(function (r) { return r[2] !== "" || r[3] !== "" || r[4] !== ""; }).length; }
+        function drawSeg() {
+            var keys = ["ص", "م"]; if (groups[""].length) keys.push("");
+            seg.innerHTML = keys.map(function (k) {
+                var n = filled(k === cur ? readBody() : groups[k]);
+                return '<button type="button" class="mwe-segb' + (k === cur ? " on" : "") + '" data-k="' + k + '">' + NAMES[k] + (n ? ' <i>' + n + '</i>' : "") + '</button>';
+            }).join("");
+        }
+        function show() {
+            if (!groups[cur].length && cur !== "") {   // شفت بلا صفوف: نعرض نفس أقسام الشفت الآخر جاهزة
+                var other = groups[cur === "م" ? "ص" : "م"];
+                var names = other.length ? other.map(function (r) { return r[1]; }) : window.MWCore.departments();
+                groups[cur] = names.map(function (n) { return ["", n, "", "", ""]; });
+            }
+            body.innerHTML = groups[cur].map(rowHtml).join(""); drawSeg();
+        }
         function fill() {
             var iso = dateEl.value || todayISO(), has = window.MWCore.dayOf(iso);
-            body.innerHTML = rowsFor(iso).map(rowHtml).join("");
-            note.textContent = has ? "هذا اليوم مسجّل مسبقاً — الحفظ يستبدل صفوفه بما تكتبه هنا." : "يوم جديد — الصفوف الجاهزة حسب القسم، عدّلها أو احذفها أو أضف غيرها.";
+            groups = groupRows(rowsFor(iso));
+            cur = groups["ص"].length || !groups[""].length ? "ص" : "";
+            show();
+            note.textContent = has ? "هذا اليوم مسجّل مسبقاً — الحفظ يستبدل صفوفه بما تكتبه هنا." : "يوم جديد — اختر الشفت ثم اكتب أرقام كل قسم (الصفوف الجاهزة حسب القسم).";
         }
         function close() { m.remove(); }
         fill();
@@ -92,21 +131,28 @@
         m.querySelector("#mweCancel").onclick = close;
         m.addEventListener("click", function (e) {
             if (e.target === m) close();
-            var d = e.target.closest(".mwe-del"); if (d) d.closest("tr").remove();
+            var d = e.target.closest(".mwe-del"); if (d) { d.closest("tr").remove(); drawSeg(); }
+            var sb = e.target.closest(".mwe-segb");
+            if (sb && sb.getAttribute("data-k") !== cur) { groups[cur] = readBody(); cur = sb.getAttribute("data-k"); show(); }
         });
+        body.addEventListener("input", drawSeg);
         m.querySelector("#mweAddRow").onclick = function () { body.insertAdjacentHTML("beforeend", rowHtml(["", "", "", "", ""])); };
         m.querySelector("#mweSave").onclick = async function () {
             err.textContent = "";
             var iso = dateEl.value;
             if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) { err.textContent = "اختر التاريخ."; return; }
+            groups[cur] = readBody();
             var rows = [], bad = false;
-            Array.prototype.forEach.call(body.querySelectorAll("tr"), function (tr) {
-                var s = tr.querySelector(".mwe-s").value, p = tr.querySelector(".mwe-p").value.trim();
-                var a = tr.querySelector(".mwe-a").value, b = tr.querySelector(".mwe-b").value, w = tr.querySelector(".mwe-w").value;
-                if (a === "" && b === "" && w === "") return; // صف بلا أرقام لا يُحفظ
-                if (!p) { bad = true; return; }
-                if ([a, b, w].some(function (x) { return x !== "" && !(Number(x) >= 0); })) { bad = true; return; }
-                rows.push({ s: s, p: p, a: a === "" ? "" : Number(a), b: b === "" ? "" : Number(b), w: w === "" ? "" : Math.round(Number(w) * 100) / 100 });
+            ["", "ص", "م"].forEach(function (k) {
+                var first = true;
+                groups[k].forEach(function (r) {
+                    var p = String(r[1]).trim(), a = r[2], b = r[3], w = r[4];
+                    if (a === "" && b === "" && w === "") return; // صف بلا أرقام لا يُحفظ
+                    if (!p) { bad = true; return; }
+                    if ([a, b, w].some(function (x) { return x !== "" && !(Number(x) >= 0); })) { bad = true; return; }
+                    rows.push({ s: first ? k : "", p: p, a: a === "" ? "" : Number(a), b: b === "" ? "" : Number(b), w: w === "" ? "" : Math.round(Number(w) * 100) / 100 });
+                    first = false;
+                });
             });
             if (bad) { err.textContent = "تأكد من اسم القسم وأن الأرقام غير سالبة."; return; }
             if (!rows.length) { err.textContent = "اكتب رقماً واحداً على الأقل (أكياس أو صناديق أو وزن)."; return; }

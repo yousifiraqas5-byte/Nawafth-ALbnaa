@@ -82,6 +82,14 @@
         var database = db();
         if (!database) { state.loaded = true; applyUi(); return; }
 
+        // إن تأخّر Firebase (شبكة بطيئة/أول دخول بلا نسخة محفوظة) لا نترك المستخدم أمام «جارٍ التحميل» أكثر من ثوانٍ:
+        // نعرض الأقسام حسب المعروف حالياً ثم يُصحَّح العرض تلقائياً عند وصول الصلاحيات الفعلية.
+        if (!state.loaded) {
+            setTimeout(function () {
+                if (lastAuthKey === key && !state.loaded) { state.loaded = true; applyUi(); }
+            }, 3000);
+        }
+
         try {
             var fs = await import(FS_URL);
 
