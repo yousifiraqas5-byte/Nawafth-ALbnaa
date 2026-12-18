@@ -65,6 +65,13 @@ service cloud.firestore {
         && get(myPermPath()).data.get('viewPerms', false) == true;
     }
 
+    // صلاحيات «إدارة الإشعارات» (view / edit / log) يمنحها المدير في permissions/{uid}.notifPerms
+    function hasNotifPerm(k) {
+      return isSignedIn()
+        && exists(myPermPath())
+        && get(myPermPath()).data.get('notifPerms', {}).get(k, false) == true;
+    }
+
     function myPermPath() {
       return /databases/$(database)/documents/permissions/$(request.auth.uid);
     }
@@ -120,6 +127,25 @@ service cloud.firestore {
     match /settings/{documentId} {
       allow read: if true;
       allow write: if isAdmin();
+    }
+
+    // إعدادات مركز إدارة الإشعارات (قراءة للجميع لتطبيقها بالواجهة؛ الكتابة للمدير أو من يملك صلاحية التعديل)
+    match /settings/notifications {
+      allow read: if true;
+      allow write: if isAdmin() || hasNotifPerm('edit');
+    }
+
+    // سجل تعديلات إعدادات الإشعارات (إضافة فقط — لا تعديل ولا حذف)
+    match /notif_audit/{documentId} {
+      allow read: if isAdmin() || hasNotifPerm('log');
+      allow create: if isAdmin() || hasNotifPerm('edit');
+      allow update, delete: if false;
+    }
+
+    // آخر اطلاع لكل مستخدم على الإشعارات (لمعرفة المقروء/غير المقروء)
+    match /notif_reads/{userId} {
+      allow read: if isAdmin() || hasNotifPerm('log') || (isSignedIn() && request.auth.uid == userId);
+      allow write: if isSignedIn() && request.auth.uid == userId;
     }
 
     // سجل منع تكرار إرسال الإشعارات (تكتبه Cloud Function فقط عبر Admin SDK)

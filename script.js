@@ -74,6 +74,8 @@ let notificationsRaw = [];
 
 // إشعارات «أضاف مستخدم آخر»: تظهر فقط لمن فعّل له المدير ذلك، وليس لمن أضاف
 function notifVisible(d) {
+    // إعدادات مركز إدارة الإشعارات (نوع معطّل / مستلمون / كتم / مدة بقاء)
+    if (window.NotifCenter && !window.NotifCenter.visible(d)) return false;
     if (!d || d.type !== "activity") return true;
     const me = (typeof currentUser !== "undefined" && currentUser) ? currentUser.uid : null;
     return !!(window.permNotifyFrom && window.permNotifyFrom(d.byUid)) && d.byUid !== me;
@@ -2341,6 +2343,7 @@ function notifGetSeen() {
 }
 function notifMarkSeen() {
     try { localStorage.setItem(notifSeenKey(), String(Date.now())); } catch (e) {}
+    try { if (window.NotifCenter) window.NotifCenter.markRead(Date.now()); } catch (e) {}
 }
 function notifMs(n) {
     const t = n && n.createdAt;
@@ -2484,6 +2487,12 @@ async function notify(title, body, type = "general", meta = {}) {
             "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js"
         );
 
+        // مركز إدارة الإشعارات: نوع معطّل أو إيقاف مؤقت أو تكرار ضمن النافذة المحددة
+        if (window.NotifCenter) {
+            if (!window.NotifCenter.allowSend(type)) return null;
+            if (window.NotifCenter.isDuplicate(type, title, body, notificationsRaw)) return null;
+        }
+
         // منع إرسال نفس الحدث أكثر من مرة — يعمل فقط عندما يُمرَّر eventId
         // (حاليًا لا يُمرَّر إلا من إشعارات الأجهزة الطبية، لذلك لا يُغيّر أي
         // سلوك لبقية الأنواع: المهام / المشتريات / التقارير / المواد).
@@ -2508,6 +2517,7 @@ async function notify(title, body, type = "general", meta = {}) {
             type: type,
             createdAt: serverTimestamp()
         };
+        if (window.NotifCenter) notificationDoc.priority = window.NotifCenter.priority(type);
         if (meta.eventId) notificationDoc.eventId = meta.eventId;
         if (meta.faultId) notificationDoc.faultId = meta.faultId;
 
@@ -2519,7 +2529,7 @@ async function notify(title, body, type = "general", meta = {}) {
         localNotifiedIds.add(ref.id);
 
         // إظهار الإشعار داخل التطبيق
-        showToast(title, body);
+        if (!window.NotifCenter || window.NotifCenter.toastAllowed({ type: type, createdAt: Date.now() })) showToast(title, body);
 
         if (notificationsCache.length > 0) {
             notificationsCache.unshift({
@@ -2535,7 +2545,7 @@ async function notify(title, body, type = "general", meta = {}) {
 
         // إرسال Push لإشعارات المهام والمشتريات والأجهزة الطبية
 
-if (type === "task" || type === "purchase" || type === "medical") {
+if ((type === "task" || type === "purchase" || type === "medical") && (!window.NotifCenter || window.NotifCenter.pushAllowed(type))) {
         console.log("🔥 TASK PUSH START:", {
         title: title,
         body: body,
@@ -2575,11 +2585,13 @@ if (type === "task" || type === "purchase" || type === "medical") {
         console.log("📦 WORKER RESULT:", result);
 
         if (!response.ok || !result.ok) {
+            if (window.NotifCenter) window.NotifCenter.recordPush(ref.id, "failed");
             console.error(
                 "❌ فشل إرسال Push:",
                 result
             );
         } else {
+            if (window.NotifCenter) window.NotifCenter.recordPush(ref.id, "sent");
             console.log(
                 "✅ تم إرسال Push:",
                 result
@@ -2587,6 +2599,7 @@ if (type === "task" || type === "purchase" || type === "medical") {
         }
 
     } catch (pushError) {
+        if (window.NotifCenter) window.NotifCenter.recordPush(ref.id, "failed");
         console.error(
             "❌ خطأ الاتصال بـ Cloudflare Worker:",
             pushError
@@ -2675,6 +2688,7 @@ function startNotificationsListener() {
                 });
 
                 notificationsRaw = allDocs;
+                window.__notifRaw = allDocs;
                 const docs = allDocs.filter(notifVisible);
                 const newItems = docs.filter(d => !notificationsCache.some(c => c.id === d.id));
 
@@ -2685,7 +2699,7 @@ function startNotificationsListener() {
 
                 // أول تحميل = الإشعارات القديمة، لا تُظهر نافذة منبثقة لها
                 if (!isFirstLoad) newItems.forEach(d => {
-                    if (!localNotifiedIds.has(d.id)) {
+                    if (!localNotifiedIds.has(d.id) && (!window.NotifCenter || window.NotifCenter.toastAllowed(d))) {
                         showToast(d.title || "إشعار جديد", d.body || "");
                     }
                 });

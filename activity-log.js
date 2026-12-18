@@ -49,13 +49,14 @@
             entry.at = fs.serverTimestamp();
             await fs.addDoc(fs.collection(db, COL), entry);
             // إشعار «أضاف مستخدم آخر شيئاً» لمن فعّل له المدير ذلك (يُفلتر عند العرض). المهام والمشتريات والأجهزة الطبية لها إشعاراتها الخاصة.
-            if (action === "add" && ["tasks", "purchases", "medical"].indexOf(section) === -1 && u && u.uid) {
+            if (action === "add" && ["tasks", "purchases", "medical"].indexOf(section) === -1 && u && u.uid &&
+                (!root.NotifCenter || (root.NotifCenter.allowSend("activity:" + section) && !root.NotifCenter.isDuplicate("activity:" + section, "إضافة جديدة — " + (SECTION_NAMES[section] || section), ((root.permDisplayName && root.permDisplayName()) || "مستخدم") + ": " + entry.text, root.__notifRaw || [])))) {
                 try {
                     var who = (root.permDisplayName && root.permDisplayName()) || "مستخدم";
                     await fs.addDoc(fs.collection(db, "notifications"), {
                         title: "إضافة جديدة — " + (SECTION_NAMES[section] || section),
                         body: who + ": " + entry.text,
-                        type: "activity", section: section, byUid: u.uid,
+                        type: "activity", section: section, byUid: u.uid, priority: root.NotifCenter ? root.NotifCenter.priority("activity:" + section) : "normal",
                         createdAt: fs.serverTimestamp()
                     });
                 } catch (e2) { /* صامت */ }
