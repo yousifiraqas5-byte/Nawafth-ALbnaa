@@ -6333,41 +6333,19 @@ FIREBASE
 
 <script src="perm-calc.js"></script>
 <script src="permissions.js"></script>
-<script src="oxygen-calc.js"></script>
-<script src="oxygen-seed.js"></script>
-<script src="oxygen.js"></script>
-  <script src="hospital-map-data.js"></script>
-  <script src="hospital-map.js"></script>
-  <script src="electricity-data.js"></script>
-  <script src="electricity.js"></script>
 <script src="app-version.js"></script>
 <script src="container-export.js"></script>
 
-<script src="fuel-calc.js"></script>
-<script src="fuel-report-calc.js"></script>
-<script src="fuel-report.js"></script>
 
-<script src="mechanics-calc.js"></script>
 
-<script src="water-calc.js"></script>
 
-<script src="water-seed.js"></script>
 
 <script src="activity-log.js"></script>
 <script src="company-settings.js"></script>
-<script src="water.js"></script>
 <script src="report-kit.js"></script>
-<script src="water-report.js"></script>
 
-<script src="tasks-calc.js"></script>
-<script src="tasks-ui.js"></script>
-<script src="ems.js"></script>
 
-<script src="medwaste-data.js"></script>
 
-<script src="medwaste-stats.js"></script>
-<script src="medwaste.js"></script>
-<script src="medwaste-entry.js"></script>
 
 <script type="module">
 
@@ -6478,6 +6456,25 @@ FIREBASE
 
     }
 
+    // ملفات الأقسام الثانوية: تُحمَّل بعد script.js بالتوازي وتُنفَّذ بنفس الترتيب
+    window.__lazyDone = false;
+    window.__loadLazy = function () {
+      var list = ["oxygen-calc.js", "oxygen-seed.js", "oxygen.js", "hospital-map-data.js", "hospital-map.js", "electricity-data.js", "electricity.js", "fuel-calc.js", "fuel-report-calc.js", "fuel-report.js", "mechanics-calc.js", "water-calc.js", "water-seed.js", "water.js", "water-report.js", "tasks-calc.js", "tasks-ui.js", "ems.js", "medwaste-data.js", "medwaste-stats.js", "medwaste.js", "medwaste-entry.js"];
+      var left = list.length;
+      var done = function () {
+        window.__lazyDone = true;
+        if (typeof window.permsApplyUi === "function") { try { window.permsApplyUi(); } catch (e) {} }
+        document.dispatchEvent(new Event("lazy-ready"));
+      };
+      list.forEach(function (f) {
+        var s = document.createElement("script");
+        s.src = f;
+        s.async = false;
+        s.onload = s.onerror = function () { if (--left === 0) done(); };
+        document.body.appendChild(s);
+      });
+    };
+
     const script =
       document.createElement(
         "script"
@@ -6492,6 +6489,9 @@ FIREBASE
         console.log(
           "script.js loaded successfully"
         );
+
+        // تحميل ملفات الأقسام بعد ظهور الرئيسية (بالترتيب نفسه كما كانت)
+        window.__loadLazy();
 
         if (
           window.__pendingAuthUserSet &&
@@ -6515,6 +6515,7 @@ FIREBASE
         console.error(
           "Failed to load script.js"
         );
+        window.__loadLazy();
 
       };
 

@@ -56,6 +56,7 @@
 
     // ---------- تحميل الحالة عند تغيّر المستخدم ----------
     var lastAuthKey; // لمنع التحميل المزدوج (يُستدعى مبكراً ثم من script.js)
+    window.permsApplyUi = function () { applyUi(); };
     window.permsOnAuth = async function (user) {
         var key = user ? user.uid : "";
         if (lastAuthKey === key) { if (state.loaded) applyUi(); return; }
