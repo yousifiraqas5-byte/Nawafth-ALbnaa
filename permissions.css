@@ -70,3 +70,6 @@ html:not(.perms-ready) #homePage .main-grid::before {
 #permissionsPage .perms-appname{color:#14724e;font-weight:700}
 
 #permissionsPage .perms-limit{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13px;font-weight:700}
+
+#permissionsPage .perms-notify{margin:10px 0;padding:10px;border:1px solid #e5e7eb;border-radius:12px;background:#fafcfb}
+#permissionsPage .perms-notify .perms-btn{padding:4px 10px;font-size:12px}

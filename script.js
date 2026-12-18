@@ -76,7 +76,7 @@ let notificationsRaw = [];
 function notifVisible(d) {
     if (!d || d.type !== "activity") return true;
     const me = (typeof currentUser !== "undefined" && currentUser) ? currentUser.uid : null;
-    return !!(window.permNotifyOthers && window.permNotifyOthers()) && d.byUid !== me;
+    return !!(window.permNotifyFrom && window.permNotifyFrom(d.byUid)) && d.byUid !== me;
 }
 
 function refreshNotificationsView() {
