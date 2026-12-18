@@ -73,3 +73,5 @@ html:not(.perms-ready) #homePage .main-grid::before {
 
 #permissionsPage .perms-notify{margin:10px 0;padding:10px;border:1px solid #e5e7eb;border-radius:12px;background:#fafcfb}
 #permissionsPage .perms-notify .perms-btn{padding:4px 10px;font-size:12px}
+
+#permissionsPage .perms-table tr.perms-group td{background:#eaf4ef;color:#0f3d29;font-weight:800;font-size:12px;text-align:right;padding:6px 10px;border-bottom:1px solid #d5e5dc}

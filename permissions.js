@@ -382,8 +382,14 @@
         }
         var d = state.draft;
         var head = "<tr><th>القسم</th>" + PermCalc.ACTIONS.map(function (a) { return "<th>" + PermCalc.ACTION_LABELS[a] + "</th>"; }).join("") + "</tr>";
+        var lastGroup = null;
         var body = PermCalc.SECTIONS.map(function (s) {
-            return "<tr><td>" + esc(s.name) + "</td>" + PermCalc.ACTIONS.map(function (a) {
+            var gh = "";
+            if (s.group && s.group !== lastGroup) {
+                lastGroup = s.group;
+                gh = '<tr class="perms-group"><td colspan="' + (PermCalc.ACTIONS.length + 1) + '">' + esc(s.group) + "</td></tr>";
+            }
+            return gh + "<tr><td>" + esc(s.name) + "</td>" + PermCalc.ACTIONS.map(function (a) {
                 var disabled = s.viewOnly && a !== "view";
                 return '<td><input type="checkbox" ' + (d[s.key][a] ? "checked " : "") + (disabled ? "disabled " : "") +
                     'onchange="permsToggle(\'' + s.key + "','" + a + "',this.checked)\"></td>";

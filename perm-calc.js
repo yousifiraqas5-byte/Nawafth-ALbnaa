@@ -29,22 +29,25 @@
     var ACTIONS = ["view", "add", "edit", "delete"];
     var ACTION_LABELS = { view: "عرض", add: "إضافة", edit: "تعديل", delete: "حذف" };
 
+    // ترتيب الأقسام وتجميعها هنا مطابق لواجهة الموقع (الرئيسية ← الكهرباء ← الميكانيك ← النظام).
+    // عند إضافة قسم أو نقله أو تغيير اسمه: عدّل هذه القائمة + OPENERS في permissions.js + قواعد Firestore،
+    // ويتحقق من ذلك الاختبار tests/perm-sync.test.js.
     // viewOnly: أقسام تُعرض فقط (بياناتها لا تُكتب من الموقع)
     var SECTIONS = [
-        { key: "storage",   name: "المخازن" },
-        { key: "kitchen",   name: "المطبخ" },
-        { key: "medical",   name: "الأجهزة الطبية" },
-        { key: "reports",   name: "التقارير اليومية" },
-        { key: "purchases", name: "المشتريات" },
-        { key: "tasks",     name: "المهام" },
-        { key: "fuel",      name: "خزانات الكاز" },
-        { key: "water",     name: "معالجة المياه" },
-        { key: "oxygen",    name: "الأوكسجين" },
-        { key: "electricity", name: "الكهرباء" },
-        { key: "mechanics", name: "الميكانيك ومكافحة الحريق" },
-        { key: "buildings", name: "أبنية المستشفى" },
-        { key: "ems",       name: "أعمال EMS", viewOnly: true },
-        { key: "medwaste",  name: "النفايات الطبية" }
+        { key: "storage",   name: "المخازن",                  group: "الأقسام الرئيسية" },
+        { key: "fuel",      name: "خزانات الكاز",              group: "الأقسام الرئيسية" },
+        { key: "oxygen",    name: "الأوكسجين",                group: "الأقسام الرئيسية" },
+        { key: "medwaste",  name: "النفايات الطبية",           group: "الأقسام الرئيسية" },
+        { key: "medical",   name: "الأجهزة الطبية",            group: "الأقسام الرئيسية" },
+        { key: "buildings", name: "أبنية المستشفى",            group: "الأقسام الرئيسية" },
+        { key: "tasks",     name: "المهام",                   group: "الأقسام الرئيسية" },
+        { key: "electricity", name: "الكهرباء (والبوردات)",    group: "الكهرباء" },
+        { key: "mechanics", name: "الميكانيك ومكافحة الحريق",  group: "الميكانيك" },
+        { key: "water",     name: "معالجة المياه",             group: "الميكانيك" },
+        { key: "ems",       name: "أعمال EMS", viewOnly: true, group: "الميكانيك" },
+        { key: "purchases", name: "المشتريات",                group: "النظام" },
+        { key: "kitchen",   name: "المطبخ",                   group: "النظام" },
+        { key: "reports",   name: "التقارير اليومية",           group: "النظام" }
     ];
 
     function sectionKeys() { return SECTIONS.map(function (s) { return s.key; }); }
