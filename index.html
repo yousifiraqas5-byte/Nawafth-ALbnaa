@@ -6367,7 +6367,7 @@ FIREBASE
   import { getFirestore }
     from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
-  import { getAuth, onAuthStateChanged }
+  import { getAuth, onAuthStateChanged, setPersistence, indexedDBLocalPersistence, browserLocalPersistence }
     from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
 
   const firebaseConfig = {
@@ -6420,6 +6420,14 @@ FIREBASE
 
     window.firebaseAuth =
       auth;
+
+    // إبقاء المستخدم مسجّل الدخول (لا يطلب الدخول كل مرة) + طلب تخزين دائم من المتصفح
+    try {
+      setPersistence(auth, indexedDBLocalPersistence).catch(function () {
+        return setPersistence(auth, browserLocalPersistence);
+      }).catch(function (e) { console.warn("auth persistence", e); });
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+    } catch (e) { console.warn(e); }
 
     console.log(
       "Firebase connected successfully"

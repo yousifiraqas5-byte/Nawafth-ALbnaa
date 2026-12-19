@@ -1561,7 +1561,8 @@ async function saveMaterial() {
         notify(
             isWithdraw ? "سحب مادة" : "إضافة مادة",
             locationName + ": " + item + " - " + (isWithdraw ? "-" : "+") + quantity + " " + unit,
-            "material"
+            "material",
+            { page: currentLocation === "kitchen" ? "kitchen" : "storage" }
         );
 
         itemInput.value = "";
@@ -2416,7 +2417,7 @@ function renderNotifications() {
     notificationsCache.forEach(n => {
         const icon = getNotificationIcon(n.type);
         html += `
-            <div class="notification-card">
+            <div class="notification-card" style="cursor:pointer" role="button" tabindex="0" onclick="openNotificationTarget('${escapeHTML(String(n.id || ""))}')">
                 <div class="notification-icon">${icon}</div>
                 <div class="notification-info">
                     <h4>${escapeHTML(n.title)}</h4>
@@ -2428,6 +2429,36 @@ function renderNotifications() {
     });
 
     container.innerHTML = html;
+}
+
+// صفحة كل إشعار: من حقل page/section المحفوظ، وإلا حسب النوع
+const NOTIF_PAGE_OPENERS = {
+    storage: "openStorage", kitchen: "openKitchen", purchases: "openPurchases", purchase: "openPurchases",
+    reports: "openReports", report: "openReports", tasks: "openTasks", task: "openTasks",
+    medical: "openMedicalDevices", fuel: "openFuelTanks", water: "openWater", oxygen: "openOxygen",
+    mechanics: "openMechanics", buildings: "openHospitalBuildings", ems: "openEms", medwaste: "openMedWaste",
+    electricity: "openElectricity", material: "openStorage"
+};
+
+function openNotifPage(page) {
+    const fnName = NOTIF_PAGE_OPENERS[page];
+    if (fnName && typeof window[fnName] === "function") {
+        window[fnName]();
+        return true;
+    }
+    return false;
+}
+
+function openNotificationTarget(id) {
+    const n = notificationsCache.find(x => String(x.id) === String(id));
+    if (!n) return;
+    if (n.type === "medical" && n.faultId) {
+        openMedicalFaultById(n.faultId);
+        return;
+    }
+    if (!openNotifPage(n.page || n.section || n.type)) {
+        showMessage("لا توجد صفحة مرتبطة بهذا الإشعار", "error");
+    }
 }
 
 function getNotificationIcon(type) {
@@ -2525,6 +2556,7 @@ async function notify(title, body, type = "general", meta = {}) {
         if (window.NotifCenter) notificationDoc.priority = window.NotifCenter.priority(type);
         if (meta.eventId) notificationDoc.eventId = meta.eventId;
         if (meta.faultId) notificationDoc.faultId = meta.faultId;
+        if (meta.page) notificationDoc.page = meta.page;
 
         const ref = await addDoc(
             collection(db, NOTIFICATIONS_COLLECTION),
@@ -2542,6 +2574,8 @@ async function notify(title, body, type = "general", meta = {}) {
                 title: title,
                 body: body,
                 type: type,
+                faultId: meta.faultId || undefined,
+                page: meta.page || undefined,
                 _seen: true
             });
 
@@ -2571,6 +2605,7 @@ if ((type === "task" || type === "purchase" || type === "medical") && (!window.N
         };
         if (meta.eventId) workerPayload.eventId = meta.eventId;
         if (meta.faultId) workerPayload.data = { faultId: meta.faultId, type: type };
+        else workerPayload.data = { page: meta.page || type, type: type };
 
         const response = await fetch(
             "https://nawafth-notifications.yousifiraqas5.workers.dev/",
@@ -5538,6 +5573,19 @@ function handleMedicalDeepLinkFromURL() {
     }
 }
 
+// فتح صفحة من رابط إشعار Push (index.html?openPage=tasks)
+function handlePageDeepLinkFromURL() {
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const page = params.get("openPage");
+        if (!page) return;
+        openNotifPage(page);
+        window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
+    } catch (error) {
+        console.error("Error handling page deep link:", error);
+    }
+}
+
 function initializeCompanyApp() {
 
     console.log(
@@ -5556,6 +5604,7 @@ function initializeCompanyApp() {
 
     // فتح العطل الصحيح مباشرة عند الوصول من رابط إشعار Push
     handleMedicalDeepLinkFromURL();
+    handlePageDeepLinkFromURL();
 
     // استقبال رسالة من Service Worker عند الضغط على الإشعار والتبويب
     // مفتوح أصلاً (بدون فتح تبويب/نافذة جديدة)
@@ -5563,6 +5612,9 @@ function initializeCompanyApp() {
         navigator.serviceWorker.addEventListener("message", event => {
             if (event.data && event.data.type === "OPEN_MEDICAL_FAULT" && event.data.faultId) {
                 openMedicalFaultById(event.data.faultId);
+            }
+            if (event.data && event.data.type === "OPEN_PAGE" && event.data.page) {
+                openNotifPage(event.data.page);
             }
         });
     }

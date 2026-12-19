@@ -26,7 +26,10 @@
             '<section class="main-grid" style="padding:8px 0 18px;">' +
             '<button type="button" class="main-card" onclick="elecOpenBoards()">' +
             '<div class="card-top"><div class="main-icon green">🔌</div><div class="card-arrow">←</div></div>' +
-            '<div class="card-text"><h3>البوردات</h3><p>' + all.length + ' بورد · تمت صيانة ' + n + '</p></div></button></section>';
+            '<div class="card-text"><h3>البوردات</h3><p>' + all.length + ' بورد · تمت صيانة ' + n + '</p></div></button>' +
+            '<button type="button" class="main-card" onclick="elecOpenNotes()">' +
+            '<div class="card-top"><div class="main-icon green">📝</div><div class="card-arrow">←</div></div>' +
+            '<div class="card-text"><h3>الملاحظات</h3><p>ملاحظات مهندسي الكهرباء</p></div></button></section>';
     }
 
     function table() {
@@ -108,6 +111,73 @@
             var tr = e.target.closest("tr[data-id]"); if (tr) detail(tr.getAttribute("data-id"));
         });
         table();
+    };
+    // ---------- الملاحظات (Firestore: electricity_notes) ----------
+    var NCOL = "electricity_notes", FS_URL = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+    function nCan(a) { return typeof window.permCan === "function" ? window.permCan("electricity", a) : true; }
+    function nUser() {
+        try { if (typeof currentUser !== "undefined" && currentUser) return (window.permDisplayName && window.permDisplayName()) || currentUser.displayName || currentUser.email || "مستخدم"; } catch (e) {}
+        return "مستخدم";
+    }
+    function nMsg(m, t) { if (typeof showMessage === "function") showMessage(m, t || "success"); }
+    async function nApi() { var db = window.firebaseDb; if (!db) return null; return { db: db, fs: await import(FS_URL) }; }
+    function nDate(ms) {
+        var d = new Date(ms || 0), p = function (x) { return String(x).padStart(2, "0"); };
+        return d.getFullYear() + "/" + p(d.getMonth() + 1) + "/" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+    }
+    async function nLoad() {
+        var box = document.getElementById("elNotesList"); if (!box) return;
+        try {
+            var a = await nApi(); if (!a) { box.innerHTML = '<div class="el-none">تعذّر الاتصال بقاعدة البيانات</div>'; return; }
+            var snap = await a.fs.getDocs(a.fs.collection(a.db, NCOL)), out = [];
+            snap.forEach(function (d) { var v = d.data() || {}; out.push({ id: d.id, text: v.text || "", by: v.by || "", at: v.at || 0 }); });
+            out.sort(function (x, y) { return y.at - x.at; });
+            box.innerHTML = out.map(function (n) {
+                return '<div class="el-note"><div class="el-note-head"><b>' + esc(n.by) + '</b><span>' + nDate(n.at) + '</span>' +
+                    (nCan("delete") ? '<button type="button" class="el-note-del" data-id="' + esc(n.id) + '" aria-label="حذف">🗑</button>' : "") +
+                    '</div><div class="el-note-text">' + esc(n.text) + '</div></div>';
+            }).join("") || '<div class="el-none">لا توجد ملاحظات بعد</div>';
+        } catch (e) {
+            console.warn("electricity notes", e);
+            box.innerHTML = '<div class="el-none">تعذّر تحميل الملاحظات' + (e && e.code === "permission-denied" ? " — لا تملك صلاحية العرض أو لم تُنشر قاعدة electricity_notes" : "") + '</div>';
+        }
+    }
+    async function nAdd() {
+        var ta = document.getElementById("elNoteText"); if (!ta) return;
+        var text = ta.value.trim();
+        if (!text) { nMsg("اكتب الملاحظة أولاً", "error"); return; }
+        if (typeof requireLoginForWrite === "function" && !requireLoginForWrite(null, "electricity", "add")) return;
+        try {
+            var a = await nApi(); if (!a) throw new Error("no-db");
+            await a.fs.addDoc(a.fs.collection(a.db, NCOL), { text: text, by: nUser(), uid: (window.firebaseAuth && window.firebaseAuth.currentUser) ? window.firebaseAuth.currentUser.uid : "", at: Date.now() });
+            ta.value = ""; nMsg("تمت إضافة الملاحظة"); nLoad();
+        } catch (e) {
+            console.warn("electricity note add", e);
+            nMsg("تعذّر الحفظ" + (e && e.code === "permission-denied" ? " — لا تملك صلاحية الإضافة" : ""), "error");
+        }
+    }
+    async function nDel(id) {
+        if (!nCan("delete")) { nMsg("لا تملك صلاحية الحذف", "error"); return; }
+        if (!window.confirm("حذف هذه الملاحظة؟")) return;
+        try {
+            var a = await nApi(); if (!a) throw new Error("no-db");
+            await a.fs.deleteDoc(a.fs.doc(a.db, NCOL, id)); nMsg("تم حذف الملاحظة"); nLoad();
+        } catch (e) { console.warn(e); nMsg("تعذّر الحذف", "error"); }
+    }
+    window.elecOpenNotes = function () {
+        closeDetail();
+        host().innerHTML =
+            '<button type="button" class="el-back" onclick="elecSections()">→ أقسام الكهرباء</button>' +
+            '<h3 class="el-title">📝 ملاحظات الكهرباء</h3>' +
+            (nCan("add") ? '<div class="el-note-form"><textarea id="elNoteText" rows="4" placeholder="اكتب ملاحظتك هنا..."></textarea>' +
+                '<button type="button" id="elNoteAdd" class="el-note-btn">إضافة ملاحظة</button></div>'
+                : '<div class="el-none">عرض فقط — لا تملك صلاحية إضافة ملاحظات</div>') +
+            '<div id="elNotesList"><div class="el-none">جارٍ التحميل...</div></div>';
+        var b = document.getElementById("elNoteAdd"); if (b) b.addEventListener("click", nAdd);
+        document.getElementById("elNotesList").addEventListener("click", function (e) {
+            var d = e.target.closest(".el-note-del"); if (d) nDel(d.getAttribute("data-id"));
+        });
+        nLoad();
     };
     window.elecSections = function () { closeDetail(); sections(); };
     window.openElectricity = function () { showPage("electricityPage"); if (host()) sections(); };

@@ -48,3 +48,14 @@
 .el-link{border:1px solid #cfd8d3;background:#fff;border-radius:10px;padding:6px 10px;font:inherit;font-size:12.5px;font-weight:700;color:#14724e;cursor:pointer}
 .el-kv b[dir=ltr]{display:block;text-align:right}
 .el-sec>b[dir=ltr]{display:block;text-align:right}
+
+/* ملاحظات الكهرباء */
+.el-note-form{display:flex;flex-direction:column;gap:8px;margin:10px 0 16px}
+.el-note-form textarea{font:inherit;padding:10px 12px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;resize:vertical;width:100%;box-sizing:border-box}
+.el-note-btn{align-self:flex-start;font:inherit;font-weight:800;padding:10px 18px;border:0;border-radius:12px;background:#14724e;color:#fff;cursor:pointer}
+.el-note{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.el-note-head{display:flex;align-items:center;gap:10px;font-size:13px;color:#475569;margin-bottom:6px}
+.el-note-head b{color:#0f172a}
+.el-note-head span{margin-inline-start:auto}
+.el-note-del{border:0;background:transparent;cursor:pointer;font-size:16px}
+.el-note-text{white-space:pre-wrap;line-height:1.7;color:#0f172a}

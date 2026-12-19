@@ -84,9 +84,11 @@ self.addEventListener("notificationclick", function (event) {
     const data = event.notification.data || {};
     const faultId = data.faultId || null;
 
+    const page = data.page || (faultId ? null : data.type) || null;
+
     const targetPath = faultId
         ? "index.html?openMedical=1&faultId=" + encodeURIComponent(faultId)
-        : "index.html";
+        : (page ? "index.html?openPage=" + encodeURIComponent(page) : "index.html");
 
     event.waitUntil(
         clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (clientList) {
@@ -95,6 +97,9 @@ self.addEventListener("notificationclick", function (event) {
                 if ("focus" in client) {
                     if (faultId && "postMessage" in client) {
                         client.postMessage({ type: "OPEN_MEDICAL_FAULT", faultId: faultId });
+                    }
+                    if (!faultId && page && "postMessage" in client) {
+                        client.postMessage({ type: "OPEN_PAGE", page: page });
                     }
                     return client.focus();
                 }

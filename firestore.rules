@@ -382,6 +382,14 @@ service cloud.firestore {
       allow write: if isEmsWriter();
     }
 
+    // ملاحظات الكهرباء (يكتبها مهندسو الكهرباء بصلاحية قسم الكهرباء)
+    match /electricity_notes/{documentId} {
+      allow read: if canRead('electricity');
+      allow create: if canWrite('electricity', 'add');
+      allow update: if canWrite('electricity', 'edit');
+      allow delete: if canWrite('electricity', 'delete');
+    }
+
     // ابنية المستشفى (الطوابق والبنايات: حالة وملاحظات)
     match /hospital_buildings/{documentId} {
       allow read: if canRead('buildings');
