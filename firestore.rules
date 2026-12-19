@@ -98,6 +98,15 @@ service cloud.firestore {
       return isSignedIn() && (isAdmin() || !enforced() || isPublic(section) || hasPerm(section, action));
     }
 
+    // ربط المهندسين بحساباتهم: settings/taskEngineers = { map: { "م. نور": "email" } } (المدير فقط يكتبه)
+    function taskEngPath() {
+      return /databases/$(database)/documents/settings/taskEngineers;
+    }
+    function taskOwner(eng) {
+      return isSignedIn() && request.auth.token.email != null
+        && get(taskEngPath()).data.get('map', {}).get(eng, '') == request.auth.token.email.lower();
+    }
+
     // المواد: المخازن والمطبخ في مجموعة واحدة، التفريق بحقل location
     function materialSection(loc) {
       return loc == 'kitchen' ? 'kitchen' : 'storage';
@@ -173,7 +182,13 @@ service cloud.firestore {
     match /tasks/{documentId} {
       allow read: if canRead('tasks');
       allow create: if canWrite('tasks', 'add');
-      allow update: if canWrite('tasks', 'edit');
+      // غير المدير: لا يغيّر المهندس المسندة إليه المهمة، ولا يُنقص سجل المهمة (السجل يُضاف إليه فقط)
+      // وبعد تفعيل «ربط المهندسين بالحسابات» (settings/taskEngineers): لا ينفّذ على مهام مهندس إلا حسابه المربوط
+      allow update: if canWrite('tasks', 'edit')
+        && (isAdmin()
+          || (request.resource.data.get('engineer', '') == resource.data.get('engineer', '')
+              && request.resource.data.get('history', []).size() >= resource.data.get('history', []).size()
+              && (!exists(taskEngPath()) || taskOwner(resource.data.get('engineer', '')))));
       allow delete: if canWrite('tasks', 'delete');
     }
 

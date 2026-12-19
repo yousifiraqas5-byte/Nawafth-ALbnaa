@@ -18,12 +18,33 @@
     function mine() { var e = typeof currentEngineer !== "undefined" ? currentEngineer : ""; return list().filter(function (t) { return t.engineer === e; }); }
     function byId(id) { return list().filter(function (t) { return t.id === id; })[0]; }
     function who() { var u = window.firebaseAuth && window.firebaseAuth.currentUser; return u && u.email ? u.email : ""; }
+    // اسم المنفّذ في السجل: الاسم الذي حدّده المدير لهذا الحساب، وإلا البريد
+    function whoName() { try { var n = window.permDisplayName && window.permDisplayName(); if (n) return n; } catch (e) {} return who(); }
+    function whoUid() { var u = window.firebaseAuth && window.firebaseAuth.currentUser; return u ? u.uid : ""; }
+    function canEdit() { return typeof window.permCan === "function" ? !!window.permCan("tasks", "edit") : true; }
+    // ---------- ربط المهندسين بالحسابات ----------
+    // settings/taskEngineers = { map: { "م. نور": "email@..." } }. قبل إنشاء هذا الربط يبقى السلوك القديم.
+    // بعد إنشائه: لا ينفّذ إجراءات على مهام مهندس إلا حسابه المربوط أو المدير.
+    var engMap = null;
+    function myEmail() { var u = window.firebaseAuth && window.firebaseAuth.currentUser; return u && u.email ? String(u.email).trim().toLowerCase() : ""; }
+    function isAdminUser() { return typeof window.permIsAdmin === "function" && !!window.permIsAdmin(); }
+    function mayAct(t) {
+        if (!t) return false;
+        return C.canActOn(engMap, myEmail(), isAdminUser(), t.engineer);
+    }
+    function denied(t) {
+        if (mayAct(t)) return false;
+        var e = engMap && engMap[t.engineer];
+        msg("هذه المهمة مسندة إلى " + t.engineer + (e ? "" : " (غير مربوط بحساب)") + " — الإجراءات عليها للمهندس المعني أو الإدارة فقط", "error");
+        return true;
+    }
+    function fmtAt(ms) { return ms ? new Date(ms).toLocaleString("ar-IQ", { dateStyle: "short", timeStyle: "short" }) : ""; }
     function el(id) { return document.getElementById(id); }
     function guard(fn, action) { return typeof requireLoginForWrite === "function" ? requireLoginForWrite(fn, "tasks", action) : true; }
 
     // ---------- الإحصائيات ----------
     var STAT_DEFS = [
-        ["total", "إجمالي المهام", "all", "st-total"], ["pending", "قيد التنفيذ", "pending", "st-pending"],
+        ["total", "إجمالي المهام", "all", "st-total"], ["pending", "مفتوحة", "pending", "st-pending"],
         ["completed", "مكتملة", "completed", "st-done"], ["overdue", "متأخرة", "overdue", "st-late"], ["deferred", "مؤجلة", "deferred", "st-defer"]
     ];
     function statsHtml(s, clickable) {
@@ -33,7 +54,49 @@
     }
     function renderOverall() {
         var host = el("tuOverall"); if (!host) return;
-        host.innerHTML = '<div class="tu-over-t">إحصائيات كل المهام</div>' + statsHtml(C.stats(list(), today()), false);
+        host.innerHTML = '<div class="tu-over-t">إحصائيات كل المهام</div>' + statsHtml(C.stats(list(), today()), false) +
+            (isAdminUser() ? '<button type="button" class="tu-link-eng" data-link-eng>🔗 ربط المهندسين بالحسابات' + (engMap === null ? " (غير مفعّل بعد)" : "") + "</button>" : "");
+        var lb = host.querySelector("[data-link-eng]"); if (lb) lb.addEventListener("click", linkDialog);
+        startLive();
+    }
+
+    // نافذة المدير: لكل مهندس حساب (بريد) واحد
+    async function linkDialog() {
+        if (!isAdminUser()) { msg("هذه الميزة للمدير فقط", "error"); return; }
+        var db = typeof getFirestoreDB === "function" ? getFirestoreDB() : window.firebaseDb;
+        if (!db) return;
+        var users = [];
+        try {
+            var fs = await import(FS);
+            var snap = await fs.getDocs(fs.collection(db, "users"));
+            snap.forEach(function (d) { var v = d.data() || {}; if (v.email) users.push({ email: String(v.email).trim().toLowerCase(), name: v.displayName || v.name || "" }); });
+        } catch (e) { msg("تعذر تحميل المستخدمين: " + (e.code || e.message || "خطأ"), "error"); return; }
+        users.sort(function (a, b) { return a.email.localeCompare(b.email); });
+        var engs = typeof ENGINEERS !== "undefined" ? ENGINEERS : [];
+        var cur = engMap || {};
+        var rows = engs.map(function (n, i) {
+            return '<div class="tu-lr"><b>' + esc(n) + '</b><select data-eng="' + i + '"><option value="">— بدون ربط —</option>' +
+                users.map(function (u) { return '<option value="' + esc(u.email) + '"' + (String(cur[n] || "").toLowerCase() === u.email ? " selected" : "") + ">" + esc(u.email) + "</option>"; }).join("") + "</select></div>";
+        }).join("");
+        var o = modal("ربط المهندسين بالحسابات",
+            '<p class="tu-p">بعد الحفظ: كل مهندس يؤشّر وينفّذ إجراءات على مهامه فقط. المهندس غير المربوط لا ينفّذ عليه أحد غير المدير. المهندس يجب أن يكون سجّل الدخول للموقع مرة واحدة ليظهر بريده.</p>' + rows,
+            '<button type="button" class="tu-btn" id="tuLSave">حفظ الربط</button><button type="button" class="tu-btn tu-ghost" data-x>إلغاء</button>');
+        o.querySelector("#tuLSave").addEventListener("click", async function () {
+            var map = {}, used = {}, dup = "";
+            o.querySelectorAll("select[data-eng]").forEach(function (sel) {
+                var n = engs[+sel.getAttribute("data-eng")], v = sel.value;
+                if (!v) return;
+                if (used[v]) dup = v; used[v] = true; map[n] = v;
+            });
+            if (dup) { msg("نفس الحساب مربوط بأكثر من مهندس: " + dup, "error"); return; }
+            this.disabled = true;
+            try {
+                var fs2 = await import(FS);
+                await fs2.setDoc(fs2.doc(db, "settings", "taskEngineers"), { map: map, updatedBy: myEmail(), updatedAt: fs2.serverTimestamp() });
+                try { if (window.ActivityLog) window.ActivityLog.log("tasks", "edit", "تحديث ربط المهندسين بالحسابات"); } catch (e) {}
+                closeModal(); msg("تم حفظ ربط المهندسين");
+            } catch (err) { this.disabled = false; msg("تعذر الحفظ: " + (err.code || err.message || "خطأ"), "error"); }
+        });
     }
 
     // ---------- الهيكل (يُبنى مرة واحدة) ----------
@@ -45,7 +108,7 @@
             '<div class="tu-tabs" id="tuTabs"></div>' +
             '<div class="tu-tools">' +
             '<input type="search" id="tuSearch" placeholder="🔍 بحث في المهام…" autocomplete="off">' +
-            '<select id="tuStatus" title="تصفية حسب الحالة"><option value="all">كل الحالات</option><option value="pending">قيد التنفيذ</option><option value="deferred">مؤجلة</option><option value="overdue">متأخرة</option><option value="completed">مكتملة</option></select>' +
+            '<select id="tuStatus" title="تصفية حسب الحالة"><option value="all">كل الحالات</option><option value="pending">مفتوحة</option><option value="deferred">مؤجلة</option><option value="overdue">متأخرة</option><option value="completed">مكتملة</option></select>' +
             '<select id="tuPrio" title="تصفية حسب الأولوية"><option value="">كل الأولويات</option><option value="high">عالية</option><option value="medium">متوسطة</option><option value="low">منخفضة</option></select>' +
             '<select id="tuSort" title="ترتيب حسب"><option value="created">ترتيب: تاريخ الإضافة</option><option value="due">ترتيب: موعد الإنجاز</option></select>' +
             '<button type="button" id="tuDir" class="tu-dir" title="اتجاه الترتيب"></button>' +
@@ -66,7 +129,7 @@
         var s = el("tuStatus"); if (s) s.value = state.tab;
     }
 
-    var TAB_DEFS = [["all", "جميع المهام"], ["pending", "قيد التنفيذ"], ["completed", "المكتملة"], ["deferred", "المؤجلة"], ["overdue", "المتأخرة"]];
+    var TAB_DEFS = [["all", "جميع المهام"], ["pending", "المفتوحة"], ["completed", "المكتملة"], ["deferred", "المؤجلة"], ["overdue", "المتأخرة"]];
 
     function renderAll() {
         if (!shell()) return;
@@ -89,10 +152,13 @@
         if (task.dueDate) meta += '<span class="' + (od ? "tu-late-t" : "") + '" title="موعد الإنجاز">⏰ ' + C.fmtDate(task.dueDate) + (od ? " (متأخرة " + C.overdueDays(task, t) + " يوم)" : "") + "</span>";
         if (st === "deferred" && task.deferredUntil) meta += "<span>⏸ إلى " + C.fmtDate(task.deferredUntil) + "</span>";
         if (st === "completed") { var d = C.toMs(task.completedAt); if (d) meta += "<span>✔ أُنجزت " + C.fmtMs(d) + "</span>"; }
-        var stCls = od ? "overdue" : st, stTxt = od ? C.STATUS_LABEL.overdue : C.STATUS_LABEL[st];
+        var w = C.wf(task);
+        var stCls = od ? "overdue" : st === "deferred" ? "deferred" : w, stTxt = od ? C.STATUS_LABEL.overdue : st === "deferred" ? C.STATUS_LABEL.deferred : C.WF_LABEL[w];
+        var lu = C.lastUpdate(task);
+        var luHtml = lu && lu.at ? '<div class="tu-last" title="آخر تحديث">🕒 آخر تحديث: ' + esc(lu.by || "—") + " · " + fmtAt(lu.at) + "</div>" : "";
         return '<article class="tu-card tu-p-' + p + (od ? " is-overdue" : "") + (st === "completed" ? " is-done" : "") + (task.pinned ? " is-pinned" : "") + '" data-id="' + esc(task.id) + '">' +
             '<button type="button" class="tu-check" data-act="toggle" title="' + (st === "completed" ? "إرجاع للتنفيذ" : "تم الإنجاز") + '" aria-label="إنجاز">' + (st === "completed" ? "✔" : "") + "</button>" +
-            '<div class="tu-body"><div class="tu-title">' + (task.pinned ? '<span class="tu-pin" title="مثبّتة">📌</span> ' : "") + esc(task.text) + '</div><div class="tu-meta">' + meta + "</div></div>" +
+            '<div class="tu-body" data-act="open" role="button" tabindex="0" title="فتح المهمة"><div class="tu-title">' + (task.pinned ? '<span class="tu-pin" title="مثبّتة">📌</span> ' : "") + esc(task.text) + '</div><div class="tu-meta">' + meta + "</div>" + luHtml + "</div>" +
             '<div class="tu-chips"><span class="tu-chip s-' + stCls + '">' + stTxt + '</span><span class="tu-chip p-' + p + '">' + C.PRIORITY_LABEL[p] + "</span></div>" +
             '<button type="button" class="tu-more" data-act="menu" aria-label="خيارات المهمة" title="خيارات">⋮</button></article>';
     }
@@ -119,6 +185,7 @@
         if (!b || !card) return;
         var id = card.getAttribute("data-id"), act = b.getAttribute("data-act");
         if (act === "menu") { openMenu(b, id); return; }
+        if (act === "open") { detailsDialog(id); return; }
         if (act === "toggle") { var t = byId(id); if (t) setStatus(id, C.status(t) === "completed" ? "pending" : "completed"); }
     }
 
@@ -143,6 +210,7 @@
             '<button data-m="pin">' + (t.pinned ? "📍 إلغاء التثبيت" : "📌 تثبيت بالأعلى") + "</button>" +
             '<button data-m="details">🔎 التفاصيل وسجل التعديلات</button>' +
             '<button data-m="delete" class="tu-danger">🗑 حذف المهمة</button>';
+        if (!mayAct(t)) m.innerHTML = '<button data-m="details">🔎 التفاصيل وسجل التعديلات</button>';
         document.body.appendChild(m);
         var r = btn.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
         var left = Math.min(Math.max(8, r.left), window.innerWidth - mw - 8);
@@ -175,6 +243,7 @@
     async function upd(id, fields, act, text) {
         var db = typeof getFirestoreDB === "function" ? getFirestoreDB() : window.firebaseDb;
         if (!db) return false;
+        var _own = byId(id); if (_own && denied(_own)) return false;
         try {
             var fs = await import(FS);
             var data = Object.assign({}, fields, { updatedAt: fs.serverTimestamp(), history: fs.arrayUnion({ at: Date.now(), by: who(), act: act, text: text }) });
@@ -192,22 +261,44 @@
 
     async function setStatus(id, s) {
         if (!guard(function () { setStatus(id, s); }, "edit")) return;
-        var t = byId(id); if (!t) return;
-        var fs = await import(FS);
-        if (s === "completed") {
-            var ok = await upd(id, { status: "completed", completedAt: fs.serverTimestamp() }, "status", "تغيير الحالة إلى: مكتملة");
-            if (ok) {
-                if (typeof notify === "function") notify("تم إنجاز مهمة", "أنجز " + t.engineer + ": " + t.text, "task");
-                msg("تم نقل المهمة إلى المكتملة");
-            }
-        } else if (s === "pending") {
-            if (await upd(id, { status: "pending", completedAt: null, deferredUntil: null }, "status", "تغيير الحالة إلى: قيد التنفيذ")) msg("أُعيدت المهمة إلى قيد التنفيذ");
+        var t = byId(id); if (!t) return; if (denied(t)) return;
+        if (s === "completed") { applyAction(id, "done", "", null); return; }
+        if (s === "pending") {
+            if (await upd(id, { status: "pending", wf: "inprogress", completedAt: null, completedBy: null, deferredUntil: null }, "status", "تغيير الحالة إلى: قيد التنفيذ")) msg("أُعيدت المهمة إلى قيد التنفيذ");
         }
+    }
+
+    // ---------- إجراءات المهندس: إنجاز / ملاحظة / إنجاز مع ملاحظة ----------
+    // يضيف سجلاً جديداً دائماً (arrayUnion) ولا يمسّ المهندس المسند ولا نص المهمة
+    var busy = false;
+    async function applyAction(id, kind, note, wfSel) {
+        if (busy) return false;
+        var t = byId(id); if (!t) return false; if (denied(t)) return false;
+        var r = C.buildAction(t, kind, { by: whoName(), byUid: whoUid(), note: note, wf: wfSel });
+        if (r.error) { msg(r.error, "error"); return false; }
+        var db = typeof getFirestoreDB === "function" ? getFirestoreDB() : window.firebaseDb;
+        if (!db) return false;
+        busy = true;
+        try {
+            var fs = await import(FS);
+            var data = Object.assign({}, r.fields, { updatedAt: fs.serverTimestamp(), history: fs.arrayUnion(r.entry) });
+            if (kind !== "note") { data.completedAt = fs.serverTimestamp(); data.deferredUntil = null; }
+            await fs.updateDoc(fs.doc(db, "tasks", id), data);
+            try { if (window.ActivityLog) window.ActivityLog.log("tasks", "edit", r.notify.title + " — " + t.text); } catch (e) {}
+            if (typeof notify === "function") notify(r.notify.title, r.notify.body, "task", { page: "tasks" });
+            msg(kind === "note" ? "تمت إضافة الملاحظة" : "تم تأشير إنجاز المهمة");
+            await getTasks(); renderOverall();
+            return true;
+        } catch (err) {
+            console.error("tasks action:", err);
+            msg("تعذر الحفظ: " + (err.code === "permission-denied" ? "لا تملك صلاحية هذا الإجراء" : (err.code || err.message || "خطأ")), "error");
+            return false;
+        } finally { busy = false; }
     }
 
     function togglePin(id) {
         if (!guard(function () { togglePin(id); }, "edit")) return;
-        var t = byId(id); if (!t) return;
+        var t = byId(id); if (!t) return; if (denied(t)) return;
         var v = !t.pinned;
         upd(id, { pinned: v }, "pin", v ? "تثبيت المهمة بالأعلى" : "إلغاء التثبيت").then(function (ok) { if (ok) msg(v ? "تم تثبيت المهمة" : "أُلغي التثبيت"); });
     }
@@ -237,7 +328,7 @@
 
     function editDialog(id) {
         if (!guard(function () { editDialog(id); }, "edit")) return;
-        var t = byId(id); if (!t) return;
+        var t = byId(id); if (!t) return; if (denied(t)) return;
         var o = modal("تعديل المهمة",
             '<label class="tu-l">تفاصيل المهمة</label><textarea id="tuEText" rows="4">' + esc(t.text) + "</textarea>" +
             '<label class="tu-l">الأولوية</label>' + prioPicker(C.prio(t)) +
@@ -259,7 +350,7 @@
 
     function deferDialog(id) {
         if (!guard(function () { deferDialog(id); }, "edit")) return;
-        var t = byId(id); if (!t) return;
+        var t = byId(id); if (!t) return; if (denied(t)) return;
         var o = modal("تأجيل المهمة",
             '<p class="tu-p">«' + esc(t.text.length > 80 ? t.text.slice(0, 80) + "…" : t.text) + "»</p>" +
             '<label class="tu-l">تأجيل إلى تاريخ (اختياري)</label><input type="date" id="tuDDate" value="' + esc(t.deferredUntil || "") + '">',
@@ -273,7 +364,7 @@
 
     function deleteDialog(id) {
         if (!guard(function () { deleteDialog(id); }, "delete")) return;
-        var t = byId(id); if (!t) return;
+        var t = byId(id); if (!t) return; if (denied(t)) return;
         var o = modal("حذف المهمة",
             '<p class="tu-p">هل تريد حذف هذه المهمة نهائياً؟ لا يمكن التراجع عن الحذف.</p><p class="tu-quote">' + esc(t.text) + "</p>",
             '<button type="button" class="tu-btn tu-danger-b" id="tuDel">نعم، احذف</button><button type="button" class="tu-btn tu-ghost" data-x>إلغاء</button>');
@@ -293,22 +384,111 @@
         });
     }
 
+    function timelineHtml(t) {
+        var ICON = { create: "🆕", note: "📝", done: "✅", donenote: "✅📝", status: "🔄", edit: "✏️", defer: "⏸", pin: "📌" };
+        var h = C.history(t).map(function (x) {
+            var cls = x.act === "note" ? " is-note" : (x.act === "done" || x.act === "donenote") ? " is-done" : "";
+            var head = x.act === "note" ? "ملاحظة" : x.act === "donenote" ? "إنجاز مع ملاحظة" : (x.text || "");
+            var body = x.act === "note" ? '<p class="tu-tl-note">' + esc(x.text || "") + "</p>" : (x.act === "donenote" && x.note ? '<p class="tu-tl-note">' + esc(x.note) + "</p>" : "");
+            return '<li class="tu-tl' + cls + '"><span class="tu-tl-i">' + (ICON[x.act] || "•") + '</span><div><b>' + esc(head) + "</b>" + body +
+                "<span>" + fmtAt(x.at) + (x.by ? " — " + esc(x.by) : "") + "</span></div></li>";
+        }).join("");
+        return '<div class="tu-hh">السجل الزمني</div><ul class="tu-timeline">' + (h || "<li>لا يوجد سجل</li>") + "</ul>";
+    }
+
+    function actionsHtml(t) {
+        if (!canEdit()) return '<div class="tu-ro">عرض فقط — لا تملك صلاحية تنفيذ إجراءات على المهام</div>';
+        if (!mayAct(t)) return '<div class="tu-ro">هذه المهمة مسندة إلى ' + esc(t.engineer) + ' — التأشير والملاحظات للمهندس المعني أو الإدارة فقط</div>';
+        var done = C.status(t) === "completed", dis = done ? " disabled" : "";
+        return '<div class="tu-acts">' +
+            '<button type="button" class="tu-act a-done" data-do="done"' + dis + '><span>✅</span>إنجاز المهمة</button>' +
+            '<button type="button" class="tu-act a-note" data-do="note"><span>📝</span>إضافة ملاحظة</button>' +
+            '<button type="button" class="tu-act a-both" data-do="donenote"' + dis + '><span>✅📝</span>إنجاز مع ملاحظة</button></div>' +
+            (done ? '<div class="tu-ro">المهمة مكتملة' + (t.completedBy ? " — أنجزها " + esc(t.completedBy) : "") + " (يمكنك إضافة ملاحظة فقط)</div>" : "");
+    }
+
+    function detailsBody(t) {
+        var st = C.status(t), od = C.isOverdue(t, today()), p = C.prio(t), w = C.wf(t);
+        var row = function (k, v) { return v ? '<div class="tu-r"><span>' + k + "</span><b>" + v + "</b></div>" : ""; };
+        var lu = C.lastUpdate(t);
+        var chipCls = od ? "overdue" : st === "deferred" ? "deferred" : w, chipTxt = od ? C.STATUS_LABEL.overdue : st === "deferred" ? C.STATUS_LABEL.deferred : C.WF_LABEL[w];
+        return '<div class="tu-dstate"><span class="tu-chip s-' + chipCls + '">' + chipTxt + "</span>" +
+            (lu && lu.at ? '<span class="tu-last">🕒 آخر تحديث: ' + esc(lu.by || "—") + " · " + fmtAt(lu.at) + "</span>" : "") + "</div>" +
+            '<p class="tu-full">' + esc(t.text) + "</p>" + actionsHtml(t) +
+            row("المهندس", esc(t.engineer)) + row("الأولوية", C.PRIORITY_LABEL[p]) +
+            row("تاريخ الإضافة", C.fmtMs(C.toMs(t.createdAt))) + row("موعد الإنجاز", C.fmtDate(t.dueDate)) +
+            row("مؤجلة إلى", st === "deferred" ? C.fmtDate(t.deferredUntil) : "") +
+            row("تاريخ الإنجاز", st === "completed" ? C.fmtMs(C.toMs(t.completedAt)) : "") + row("أنجزها", st === "completed" ? esc(t.completedBy || "") : "") +
+            row("مثبّتة", t.pinned ? "نعم" : "") + timelineHtml(t);
+    }
+
     function detailsDialog(id) {
         var t = byId(id); if (!t) return;
-        var st = C.status(t), od = C.isOverdue(t, today()), p = C.prio(t);
-        var row = function (k, v) { return v ? '<div class="tu-r"><span>' + k + "</span><b>" + v + "</b></div>" : ""; };
-        var hist = C.history(t).map(function (h) {
-            var d = new Date(h.at || 0);
-            return '<li><b>' + esc(h.text || "") + "</b><span>" + d.toLocaleString("ar-IQ", { dateStyle: "short", timeStyle: "short" }) + (h.by ? " — " + esc(h.by) : "") + "</span></li>";
-        }).join("");
-        modal("تفاصيل المهمة",
-            '<p class="tu-full">' + esc(t.text) + "</p>" +
-            row("المهندس", esc(t.engineer)) + row("الحالة", od ? "متأخرة" : C.STATUS_LABEL[st]) + row("الأولوية", C.PRIORITY_LABEL[p]) +
-            row("تاريخ الإضافة", C.fmtMs(C.toMs(t.createdAt))) + row("موعد الإنجاز", C.fmtDate(t.dueDate)) +
-            row("مؤجلة إلى", st === "deferred" ? C.fmtDate(t.deferredUntil) : "") + row("تاريخ الإنجاز", st === "completed" ? C.fmtMs(C.toMs(t.completedAt)) : "") +
-            row("مثبّتة", t.pinned ? "نعم" : "") +
-            '<div class="tu-hh">سجل التعديلات</div><ul class="tu-hist">' + (hist || "<li>لا يوجد سجل</li>") + "</ul>",
-            '<button type="button" class="tu-btn tu-ghost" data-x>إغلاق</button>');
+        var o = modal("تفاصيل المهمة", detailsBody(t), '<button type="button" class="tu-btn tu-ghost" data-x>إغلاق</button>');
+        o.setAttribute("data-detail", id);
+        o.addEventListener("click", function (e) {
+            var b = e.target.closest("[data-do]"); if (!b || b.disabled) return;
+            actionDialog(id, b.getAttribute("data-do"));
+        });
+    }
+    // تحديث مباشر لنافذة التفاصيل المفتوحة عند وصول تغيير من Firestore
+    function refreshDetails() {
+        var o = el("tuModal"); if (!o) return;
+        var id = o.getAttribute("data-detail"); if (!id) return;
+        var t = byId(id); if (!t) return;
+        var b = o.querySelector(".tu-db"); if (b) b.innerHTML = detailsBody(t);
+    }
+
+    function actionDialog(id, kind) {
+        if (!guard(function () { actionDialog(id, kind); }, "edit")) return;
+        var t = byId(id); if (!t) return; if (denied(t)) return;
+        var titles = { done: "تأكيد إنجاز المهمة", note: "إضافة ملاحظة", donenote: "إنجاز مع ملاحظة" };
+        var body = '<p class="tu-quote">' + esc(t.text.length > 120 ? t.text.slice(0, 120) + "…" : t.text) + "</p>";
+        if (kind === "done") body += '<p class="tu-p">سيتم تغيير حالة المهمة إلى «مكتملة» وتسجيل التاريخ والوقت واسمك تلقائياً.</p>';
+        else {
+            body += '<label class="tu-l">' + (kind === "donenote" ? "ما الذي تم تنفيذه؟ (إلزامي)" : "الملاحظة أو التحديث (سبب التأخير، العائق، سير العمل…)") + '</label>' +
+                '<textarea id="tuANote" rows="5" maxlength="' + C.NOTE_MAX + '" placeholder="اكتب هنا…"></textarea>';
+            if (kind === "note") body += '<label class="tu-l">حالة المهمة بعد الملاحظة</label><select id="tuAWf"><option value="">بدون تغيير (' + C.WF_LABEL[C.wf(t)] + ')</option>' +
+                C.WF_SETTABLE.map(function (k) { return '<option value="' + k + '">' + C.WF_LABEL[k] + "</option>"; }).join("") + "</select>";
+        }
+        var o = modal(titles[kind], body,
+            '<button type="button" class="tu-btn" id="tuASave">' + (kind === "note" ? "حفظ الملاحظة" : kind === "done" ? "نعم، تم الإنجاز" : "إنجاز وحفظ") + '</button><button type="button" class="tu-btn tu-ghost" id="tuABack">رجوع</button>');
+        o.querySelector("#tuABack").addEventListener("click", function () { detailsDialog(id); });
+        var ta = o.querySelector("#tuANote"); if (ta) ta.focus();
+        o.querySelector("#tuASave").addEventListener("click", async function () {
+            var note = ta ? ta.value.trim() : "";
+            if (kind !== "done" && !note) { msg(kind === "donenote" ? "الملاحظة إلزامية عند الإنجاز مع ملاحظة" : "اكتب الملاحظة أولاً", "error"); if (ta) ta.focus(); return; }
+            var sel = o.querySelector("#tuAWf");
+            this.disabled = true;
+            var ok = await applyAction(id, kind, note, sel ? sel.value : null);
+            if (ok) detailsDialog(id); else this.disabled = false;
+        });
+    }
+
+    // ---------- تحديث مباشر (بدون إعادة تحميل الصفحة) ----------
+    var live = null, liveMap = null;
+    async function startLive() {
+        if (live) return;
+        var db = typeof getFirestoreDB === "function" ? getFirestoreDB() : window.firebaseDb;
+        if (!db) return;
+        try {
+            var fs = await import(FS);
+            if (!liveMap) liveMap = fs.onSnapshot(fs.doc(db, "settings", "taskEngineers"), function (d) {
+                engMap = d.exists() && d.data() && d.data().map && typeof d.data().map === "object" ? d.data().map : null;
+                if (el("tuBoard")) renderAll();
+                refreshDetails();
+            }, function (err) { console.warn("task engineers map:", err && err.code); });
+            live = fs.onSnapshot(fs.collection(db, "tasks"), function (snap) {
+                var rows = [];
+                snap.forEach(function (d) { rows.push(Object.assign({ id: d.id }, d.data())); });
+                rows.sort(function (a, b) { return ((b.createdAt && b.createdAt.seconds) || 0) - ((a.createdAt && a.createdAt.seconds) || 0); });
+                if (typeof tasksCache !== "undefined") { tasksCache.length = 0; rows.forEach(function (r) { tasksCache.push(r); }); }
+                if (typeof updateEngineerStats === "function") updateEngineerStats();
+                if (el("tuBoard")) renderAll();
+                renderOverall();
+                refreshDetails();
+            }, function (err) { console.warn("tasks live:", err && err.code); live = null; });
+        } catch (e) { console.warn("tasks live", e); live = null; }
     }
 
     // ---------- واجهة عامة ----------
@@ -316,7 +496,7 @@
         render: function () {
             var e = typeof currentEngineer !== "undefined" ? currentEngineer : "";
             if (state.engineer !== e) { state.engineer = e; state.tab = "all"; state.q = ""; state.priority = ""; var s = el("tuSearch"); if (s) s.value = ""; var p = el("tuPrio"); if (p) p.value = ""; closeMenu(); }
-            renderAll(); renderOverall();
+            renderAll(); renderOverall(); startLive();
         },
         renderOverall: renderOverall
     };

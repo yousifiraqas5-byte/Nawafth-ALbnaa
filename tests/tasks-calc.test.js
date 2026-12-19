@@ -67,4 +67,74 @@ t("السجل المحفوظ يُدمج ولا يُكرَّر الإنشاء", (
   const h = C.history(mk({ history: [{ at: 5, act: "create", text: "إنشاء" }, { at: 9, act: "edit", text: "تعديل" }] }));
   assert.deepStrictEqual(h.map(x => x.act), ["edit", "create"]);
 });
+
+console.log("\nإجراءات المهندس (إنجاز / ملاحظة / إنجاز مع ملاحظة)");
+t("المهمة القديمة بلا wf تُعرض «جديدة» والمكتملة «مكتملة»", () => {
+  assert.strictEqual(C.wf(mk({})), "new"); assert.strictEqual(C.wf(mk({ wf: "inprogress" })), "inprogress");
+  assert.strictEqual(C.wf(mk({ wf: "waiting" })), "waiting"); assert.strictEqual(C.wf(mk({ status: "completed" })), "completed");
+  assert.strictEqual(C.wf(mk({ wf: "garbage" })), "new");
+});
+t("إنجاز: يغيّر الحالة لمكتملة ويسجّل اسم المهندس والوقت", () => {
+  const r = C.buildAction(mk({}), "done", { by: "م. علي", byUid: "u1", at: 1000 });
+  assert.ok(!r.error); assert.strictEqual(r.fields.status, "completed"); assert.strictEqual(r.fields.wf, "completed");
+  assert.strictEqual(r.fields.completedBy, "م. علي"); assert.strictEqual(r.entry.at, 1000); assert.strictEqual(r.entry.by, "م. علي"); assert.strictEqual(r.entry.act, "done");
+  assert.strictEqual(r.fields.lastUpdate.by, "م. علي"); assert.ok(r.notify.title.indexOf("إنجاز") !== -1);
+});
+t("ملاحظة: لا تغيّر الحالة، وتحفظ الاسم والوقت، والنص إلزامي", () => {
+  const r = C.buildAction(mk({}), "note", { by: "م. علي", note: "بانتظار قطع الغيار", at: 5 });
+  assert.ok(!r.error); assert.strictEqual(r.fields.status, undefined); assert.strictEqual(r.fields.wf, undefined);
+  assert.strictEqual(r.entry.act, "note"); assert.strictEqual(r.entry.text, "بانتظار قطع الغيار");
+  assert.ok(C.buildAction(mk({}), "note", { by: "م. علي", note: "   " }).error);
+});
+t("ملاحظة مع تغيير المسار إلى «بانتظار إجراء» أو «قيد التنفيذ» فقط", () => {
+  assert.strictEqual(C.buildAction(mk({}), "note", { by: "a", note: "x", wf: "waiting" }).fields.wf, "waiting");
+  assert.strictEqual(C.buildAction(mk({}), "note", { by: "a", note: "x", wf: "inprogress" }).fields.wf, "inprogress");
+  assert.strictEqual(C.buildAction(mk({}), "note", { by: "a", note: "x", wf: "completed" }).fields.wf, undefined);
+  assert.strictEqual(C.buildAction(mk({ status: "completed" }), "note", { by: "a", note: "x", wf: "waiting" }).fields.wf, undefined);
+});
+t("إنجاز مع ملاحظة: الملاحظة إلزامية وتُحفظ ضمن السجل", () => {
+  assert.ok(C.buildAction(mk({}), "donenote", { by: "a", note: "" }).error);
+  const r = C.buildAction(mk({}), "donenote", { by: "a", note: "تم تبديل الكونتاكتر", at: 7 });
+  assert.ok(!r.error); assert.strictEqual(r.fields.status, "completed"); assert.strictEqual(r.entry.note, "تم تبديل الكونتاكتر"); assert.strictEqual(r.entry.act, "donenote");
+});
+t("لا إنجاز مكرر، وبلا اسم مهندس أو بملاحظة طويلة جداً يُرفض", () => {
+  assert.ok(C.buildAction(mk({ status: "completed" }), "done", { by: "a" }).error);
+  assert.ok(C.buildAction(mk({}), "done", { by: "" }).error);
+  assert.ok(C.buildAction(mk({}), "note", { by: "a", note: "x".repeat(1001) }).error);
+  assert.ok(C.buildAction(mk({}), "weird", { by: "a" }).error);
+  assert.ok(C.buildAction(null, "done", { by: "a" }).error);
+});
+t("الإجراء لا يمس الحقول الحساسة (المهندس المسند، النص، الإنشاء)", () => {
+  ["done", "note", "donenote"].forEach(k => {
+    const r = C.buildAction(mk({}), k, { by: "a", note: "n" });
+    ["engineer", "text", "createdAt", "history"].forEach(f => assert.strictEqual(r.fields[f], undefined, k + ":" + f));
+  });
+});
+t("السجل: إنجاز المهندس لا يتكرر كسطر مشتق", () => {
+  const at = new Date("2026-12-19T10:00:00").getTime();
+  const h = C.history(mk({ status: "completed", completedAt: at, history: [{ at: at, by: "a", act: "done", text: "تم إنجاز المهمة" }] }));
+  assert.strictEqual(h.filter(x => /الإنجاز|إنجاز/.test(x.text)).length, 1);
+});
+t("آخر تحديث: من الحقل المحفوظ، وإلا من آخر سجل (للمهام القديمة)", () => {
+  assert.strictEqual(C.lastUpdate(mk({ lastUpdate: { at: 9, by: "م. علي", text: "x" } })).by, "م. علي");
+  const old = C.lastUpdate(mk({ history: [{ at: 5, act: "create", text: "إنشاء" }, { at: 8, by: "b", act: "edit", text: "تعديل" }] }));
+  assert.strictEqual(old.by, "b");
+});
+console.log("\nربط المهندس بحسابه");
+t("قبل تفعيل الربط: السلوك القديم (الكل ينفّذ)", () => { assert.strictEqual(C.canActOn(null, "a@x.com", false, "م. نور"), true); });
+t("بعد الربط: مهندس نور يؤشّر على مهامه فقط لا على مهام يوسف", () => {
+  const map = { "م. نور": "noor@x.com", "م. يوسف": "yousif@x.com" };
+  assert.strictEqual(C.canActOn(map, "noor@x.com", false, "م. نور"), true);
+  assert.strictEqual(C.canActOn(map, "noor@x.com", false, "م. يوسف"), false);
+  assert.strictEqual(C.canActOn(map, "NOOR@x.com ", false, "م. نور"), true);
+});
+t("مهندس غير مربوط: لا ينفّذ عليه أحد غير المدير", () => {
+  const map = { "م. نور": "noor@x.com" };
+  assert.strictEqual(C.canActOn(map, "noor@x.com", false, "م. علي"), false);
+  assert.strictEqual(C.canActOn(map, "admin@x.com", true, "م. علي"), true);
+});
+t("حساب بلا بريد أو بريد فارغ بالربط لا يطابق", () => {
+  assert.strictEqual(C.canActOn({ "م. نور": "" }, "", false, "م. نور"), false);
+  assert.strictEqual(C.canActOn({}, "a@x.com", false, "م. نور"), false);
+});
 console.log("\nنجح " + passed + " / فشل " + failed); process.exit(failed ? 1 : 0);
