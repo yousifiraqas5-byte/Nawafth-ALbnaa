@@ -33,7 +33,7 @@ t("التبويب الافتراضي يخفي المكتملة ويعرض الم
 });
 t("عدّادات التبويبات", () => {
   const L = [mk({}), mk({ dueDate: "2026-12-01" }), mk({ status: "completed" }), mk({ status: "deferred" })];
-  assert.deepStrictEqual(C.counts(L, TODAY), { all: 3, pending: 2, completed: 1, deferred: 1, overdue: 1, self: 0, inquiry: 0 });
+  assert.deepStrictEqual(C.counts(L, TODAY), { all: 3, pending: 2, completed: 1, deferred: 1, overdue: 1, inquiry: 0 });
 });
 t("البحث والتصفية بالأولوية", () => {
   const L = [mk({ text: "تصليح المصعد", priority: "high" }), mk({ text: "شراء كابلات", priority: "low" }), mk({ text: "فحص المصعد" })];
@@ -137,11 +137,9 @@ t("حساب بلا بريد أو بريد فارغ بالربط لا يطابق"
   assert.strictEqual(C.canActOn({ "م. نور": "" }, "", false, "م. نور"), false);
   assert.strictEqual(C.canActOn({}, "a@x.com", false, "م. نور"), false);
 });
-t("تبويب أضافها المهندس بنفسه والاستفسار", () => {
-  const ts = [{ id: "1", selfAdded: true, status: "pending" }, { id: "2", status: "pending" }, { id: "3", selfAdded: true, status: "completed" }, { id: "4", inquiryOpen: true, status: "pending" }];
-  const c = C.counts(ts, "2026-12-19");
-  assert.strictEqual(c.self, 1); assert.strictEqual(c.inquiry, 1);
-  assert.deepStrictEqual(C.filter(ts, { tab: "self" }, "2026-12-19").map(x => x.id), ["1"]);
+t("تبويب الاستفسار", () => {
+  const ts = [{ id: "1", status: "pending" }, { id: "4", inquiryOpen: true, status: "pending" }, { id: "5", inquiryOpen: true, status: "completed" }];
+  assert.strictEqual(C.counts(ts, "2026-12-19").inquiry, 1);
   assert.deepStrictEqual(C.filter(ts, { tab: "inquiry" }, "2026-12-19").map(x => x.id), ["4"]);
 });
 t("استفسار: نص إلزامي، يفتح الاستفسار، موجّه لزيد، لا يُنجز المهمة", () => {

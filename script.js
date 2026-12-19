@@ -2441,6 +2441,8 @@ const NOTIF_PAGE_OPENERS = {
 };
 
 function openNotifPage(page) {
+    // أنواع المهام التفصيلية (task_added / task_done / ...) تفتح قسم المهام
+    if (String(page).indexOf("task_") === 0) page = "tasks";
     const fnName = NOTIF_PAGE_OPENERS[page];
     if (fnName && typeof window[fnName] === "function") {
         window[fnName]();
@@ -3264,9 +3266,6 @@ async function addTask() {
                 priority:
                     (document.getElementById("taskPriority") || {}).value || "medium",
 
-                // من أضاف المهمة: «أضافها المهندس بنفسه» = مستخدم غير مدير، أو حساب مربوط بهذا المهندس
-                selfAdded:
-                    !!((window.TasksUI && window.TasksUI.isSelfAdd && window.TasksUI.isSelfAdd(currentEngineer)) || false),
                 createdByUid:
                     (window.firebaseAuth && window.firebaseAuth.currentUser && window.firebaseAuth.currentUser.uid) || "",
 

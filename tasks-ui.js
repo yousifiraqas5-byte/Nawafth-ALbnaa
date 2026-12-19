@@ -108,7 +108,7 @@
             '<div class="tu-tabs" id="tuTabs"></div>' +
             '<div class="tu-tools">' +
             '<input type="search" id="tuSearch" placeholder="🔍 بحث في المهام…" autocomplete="off">' +
-            '<select id="tuStatus" title="تصفية حسب الحالة"><option value="all">كل الحالات</option><option value="pending">مفتوحة</option><option value="deferred">مؤجلة</option><option value="overdue">متأخرة</option><option value="completed">مكتملة</option><option value="self">أضافها المهندس بنفسه</option><option value="inquiry">بانتظار جواب م. زيد</option></select>' +
+            '<select id="tuStatus" title="تصفية حسب الحالة"><option value="all">كل الحالات</option><option value="pending">مفتوحة</option><option value="deferred">مؤجلة</option><option value="overdue">متأخرة</option><option value="completed">مكتملة</option><option value="inquiry">بانتظار جواب م. زيد</option></select>' +
             '<select id="tuPrio" title="تصفية حسب الأولوية"><option value="">كل الأولويات</option><option value="high">عالية</option><option value="medium">متوسطة</option><option value="low">منخفضة</option></select>' +
             '<select id="tuSort" title="ترتيب حسب"><option value="created">ترتيب: تاريخ الإضافة</option><option value="due">ترتيب: موعد الإنجاز</option></select>' +
             '<button type="button" id="tuDir" class="tu-dir" title="اتجاه الترتيب"></button>' +
@@ -129,7 +129,7 @@
         var s = el("tuStatus"); if (s) s.value = state.tab;
     }
 
-    var TAB_DEFS = [["all", "جميع المهام"], ["pending", "المفتوحة"], ["completed", "المكتملة"], ["deferred", "المؤجلة"], ["overdue", "المتأخرة"], ["self", "أضافها المهندس بنفسه"], ["inquiry", "استفسار " + C.INQUIRY_TARGET.name]];
+    var TAB_DEFS = [["all", "جميع المهام"], ["pending", "المفتوحة"], ["completed", "المكتملة"], ["deferred", "المؤجلة"], ["overdue", "المتأخرة"], ["inquiry", "استفسار " + C.INQUIRY_TARGET.name]];
 
     function renderAll() {
         if (!shell()) return;
@@ -152,7 +152,6 @@
         if (task.dueDate) meta += '<span class="' + (od ? "tu-late-t" : "") + '" title="موعد الإنجاز">⏰ ' + C.fmtDate(task.dueDate) + (od ? " (متأخرة " + C.overdueDays(task, t) + " يوم)" : "") + "</span>";
         if (st === "deferred" && task.deferredUntil) meta += "<span>⏸ إلى " + C.fmtDate(task.deferredUntil) + "</span>";
         if (st === "completed") { var d = C.toMs(task.completedAt); if (d) meta += "<span>✔ أُنجزت " + C.fmtMs(d) + "</span>"; }
-        if (task.selfAdded === true) meta += '<span title="أضافها المهندس بنفسه">✍️ أضافها بنفسه</span>';
         if (task.inquiryOpen === true && st !== "completed") meta += '<span class="tu-inq" title="' + esc(task.inquiryText || "") + '">❓ بانتظار جواب ' + esc(C.INQUIRY_TARGET.name) + "</span>";
         var w = C.wf(task);
         var stCls = od ? "overdue" : st === "deferred" ? "deferred" : w, stTxt = od ? C.STATUS_LABEL.overdue : st === "deferred" ? C.STATUS_LABEL.deferred : C.WF_LABEL[w];
@@ -501,13 +500,6 @@
 
     // ---------- واجهة عامة ----------
     window.TasksUI = {
-        // هل المهمة التي تُضاف الآن «أضافها المهندس بنفسه»؟ (حساب مربوط بهذا المهندس، أو مستخدم غير مدير)
-        // هل يحق لهذا الحساب إضافة مهمة لهذا المهندس؟ (بعد ربط المهندسين: لنفسه فقط، والمدير للجميع)
-        canAddFor: function (engineer) { return C.canActOn(engMap, myEmail(), isAdminUser(), engineer); },
-        isSelfAdd: function (engineer) {
-            if (engMap && engineer && String(engMap[engineer] || "").toLowerCase() === String(myEmail()).toLowerCase() && myEmail()) return true;
-            return !isAdminUser();
-        },
         render: function () {
             var e = typeof currentEngineer !== "undefined" ? currentEngineer : "";
             if (state.engineer !== e) { state.engineer = e; state.tab = "all"; state.q = ""; state.priority = ""; var s = el("tuSearch"); if (s) s.value = ""; var p = el("tuPrio"); if (p) p.value = ""; closeMenu(); }

@@ -59,7 +59,6 @@
     // التبويبات: all = كل المهام غير المكتملة (المكتملة مخفية افتراضياً)
     function inTab(t, tab, todayIso) {
         var st = status(t);
-        if (tab === "self") return t && t.selfAdded === true && st !== "completed";
         if (tab === "inquiry") return !!t && t.inquiryOpen === true && st !== "completed";
         if (tab === "completed") return st === "completed";
         if (tab === "pending") return st === "pending";
@@ -68,7 +67,7 @@
         return st !== "completed";
     }
     function counts(tasks, todayIso) {
-        var c = { all: 0, pending: 0, completed: 0, deferred: 0, overdue: 0, self: 0, inquiry: 0 };
+        var c = { all: 0, pending: 0, completed: 0, deferred: 0, overdue: 0, inquiry: 0 };
         (tasks || []).forEach(function (t) { Object.keys(c).forEach(function (k) { if (inTab(t, k, todayIso)) c[k]++; }); });
         return c;
     }
