@@ -353,7 +353,7 @@
         { id: "notifs",  icon: "🔔", name: "إعدادات الإشعارات",        sub: "من يستلم ماذا" }
     ];
     // أنواع الإشعارات التي يتحكم بها المدير لكل مستخدم (المهام التفصيلية + العمل اليومي أولاً)
-    var EVENT_TYPES = ["task_added", "task_done", "task_note", "task_deferred", "task_status", "report"];
+    var EVENT_TYPES = ["task_added", "task_done", "task_note", "task_deferred", "task_status", "task_inquiry", "report"];
     var OTHER_TYPES = ["purchase", "medical", "material", "general", "task"];
     function typeMetaOf(k) { return (window.NotifCalc && NotifCalc.typeMeta) ? NotifCalc.typeMeta(k) : { key: k, name: k, icon: "🔔", desc: "" }; }
     function evtName(k) { return k === "report" ? "العمل اليومي (التقارير)" : typeMetaOf(k).name; }

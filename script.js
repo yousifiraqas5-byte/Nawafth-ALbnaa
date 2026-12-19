@@ -2557,6 +2557,7 @@ async function notify(title, body, type = "general", meta = {}) {
         if (meta.eventId) notificationDoc.eventId = meta.eventId;
         if (meta.faultId) notificationDoc.faultId = meta.faultId;
         if (meta.page) notificationDoc.page = meta.page;
+        if (Array.isArray(meta.audience) && meta.audience.length) notificationDoc.audience = meta.audience.map(function (x) { return String(x).toLowerCase(); });
 
         const ref = await addDoc(
             collection(db, NOTIFICATIONS_COLLECTION),
@@ -2566,7 +2567,7 @@ async function notify(title, body, type = "general", meta = {}) {
         localNotifiedIds.add(ref.id);
 
         // إظهار الإشعار داخل التطبيق
-        if (!window.NotifCenter || window.NotifCenter.toastAllowed({ type: type, createdAt: Date.now() })) showToast(title, body);
+        if (!window.NotifCenter || window.NotifCenter.toastAllowed({ type: type, createdAt: Date.now(), audience: meta.audience })) showToast(title, body);
 
         if (notificationsCache.length > 0) {
             notificationsCache.unshift({
@@ -2584,7 +2585,7 @@ async function notify(title, body, type = "general", meta = {}) {
 
         // إرسال Push لإشعارات المهام والمشتريات والأجهزة الطبية
 
-if ((type === "task" || String(type).indexOf("task_") === 0 || type === "purchase" || type === "medical") && (!window.NotifCenter || window.NotifCenter.pushAllowed(type))) {
+if ((type === "task" || (String(type).indexOf("task_") === 0 && !(Array.isArray(meta.audience) && meta.audience.length)) || type === "purchase" || type === "medical") && (!window.NotifCenter || window.NotifCenter.pushAllowed(type))) {
         console.log("🔥 TASK PUSH START:", {
         title: title,
         body: body,
@@ -3015,6 +3016,11 @@ async function openEngineerTasks(
 
 function openTaskForm() {
 
+    if (window.TasksUI && window.TasksUI.canAddFor && !window.TasksUI.canAddFor(currentEngineer)) {
+        showMessage("⛔ لا يمكنك إضافة مهمة لمهندس آخر — تستطيع إضافة المهام لنفسك فقط", "error");
+        return;
+    }
+
     if (!currentEngineer) {
 
         showMessage(
@@ -3172,6 +3178,10 @@ async function getTasks() {
 async function addTask() {
 
     if (!requireLoginForWrite(addTask, "tasks", "add")) return;
+    if (window.TasksUI && window.TasksUI.canAddFor && !window.TasksUI.canAddFor(currentEngineer)) {
+        showMessage("⛔ لا يمكنك إضافة مهمة لمهندس آخر — تستطيع إضافة المهام لنفسك فقط", "error");
+        return;
+    }
 
     const input =
         document.getElementById(
@@ -3253,6 +3263,12 @@ async function addTask() {
 
                 priority:
                     (document.getElementById("taskPriority") || {}).value || "medium",
+
+                // من أضاف المهمة: «أضافها المهندس بنفسه» = مستخدم غير مدير، أو حساب مربوط بهذا المهندس
+                selfAdded:
+                    !!((window.TasksUI && window.TasksUI.isSelfAdd && window.TasksUI.isSelfAdd(currentEngineer)) || false),
+                createdByUid:
+                    (window.firebaseAuth && window.firebaseAuth.currentUser && window.firebaseAuth.currentUser.uid) || "",
 
                 dueDate:
                     (document.getElementById("taskDue") || {}).value || null,

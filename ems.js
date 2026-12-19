@@ -171,7 +171,7 @@
     function canUpload() {
         var u = (typeof currentUser !== "undefined" && currentUser) || (window.firebaseAuth && window.firebaseAuth.currentUser);
         var em = u && u.email ? String(u.email).toLowerCase() : "";
-        return EMS_WRITERS.indexOf(em) !== -1;
+        return EMS_WRITERS.indexOf(em) !== -1 || !!(window.permIsAdmin && window.permIsAdmin());
     }
     function uploadHtml() {
         if (!canUpload()) return "";
@@ -197,7 +197,7 @@
         var file = input && input.files && input.files[0];
         if (!file) return;
         try {
-            if (!canUpload()) throw new Error("الرفع مسموح لحساب المدير فقط");
+            if (!canUpload()) throw new Error("الرفع مسموح للمدير والمدير المساعد فقط");
             var data = parseExport(await file.text());
             var total = data.works.length + data.notes.length;
             if (!total) throw new Error("الملف لا يحتوي أعمالاً");

@@ -147,3 +147,6 @@ button.tu-stat:hover { box-shadow: 0 2px 8px rgba(0,0,0,.08); transform: transla
 .tu-lr { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--tu-line); }
 .tu-lr b { flex: 0 0 90px; font-size: 14px; }
 .tu-lr select { flex: 1; min-width: 0; }
+
+/* استفسار م. زيد + أضافها بنفسه */
+.tu-inq{background:#fff4e0;color:#8a5a00;border-radius:999px;padding:2px 9px;font-weight:700}

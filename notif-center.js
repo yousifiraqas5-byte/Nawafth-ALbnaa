@@ -21,7 +21,7 @@
     function canEdit() { return can("edit") && !settingsErr; }
     function clone(o) { return JSON.parse(JSON.stringify(o)); }
     function fmtDt(ms) { if (!ms) return "—"; var d = new Date(ms), z = function (x) { return String(x).padStart(2, "0"); }; return z(d.getDate()) + "-" + z(d.getMonth() + 1) + "-" + d.getFullYear() + " " + z(d.getHours()) + ":" + z(d.getMinutes()); }
-    function me() { var c = ctx(); return { uid: c.uid, isAdmin: c.isAdmin, role: c.role, muted: c.muted }; }
+    function me() { var c = ctx(); return { uid: c.uid, email: c.email, isAdmin: c.isAdmin, role: c.role, muted: c.muted }; }
     function errText(e) {
         var code = (e && (e.code || e.message)) || "خطأ";
         if (/permission/i.test(code)) return "permission-denied — قواعد Firestore لا تسمح بهذه العملية (انشر القواعد المحدّثة أو راجع صلاحيات الحساب)";

@@ -33,6 +33,7 @@
         { key: "task_done",     name: "إنجاز مهمة",        desc: "عند تأشير مهمة كمنجزة (مع ملاحظة أو بدونها)", icon: "✅", push: true },
         { key: "task_note",     name: "ملاحظة على مهمة",   desc: "عند إضافة ملاحظة أو تحديث على مهمة", icon: "📝", push: true },
         { key: "task_deferred", name: "تأجيل مهمة",        desc: "عند تأجيل مهمة", icon: "⏸️", push: true },
+        { key: "task_inquiry",  name: "استفسار على مهمة", desc: "استفسار موجّه لمهندس محدد (يصله وللمدير فقط)", icon: "❓", push: false },
         { key: "task_status",   name: "تغيير حالة مهمة",   desc: "عند إعادة فتح مهمة أو تغيير حالتها", icon: "🔄", push: true },
         { key: "purchase",  name: "المشتريات", desc: "عند طلب شراء جديد أو تجهيز طلب", icon: "🛒", push: true },
         { key: "medical",   name: "الأجهزة الطبية", desc: "عند تسجيل جهاز جديد أو تحديث حالة عطل", icon: "🩺", push: true },
@@ -172,6 +173,11 @@
         if (!c.enabled || !c.inApp) return false;
         if (user && Array.isArray(user.muted) && user.muted.indexOf(key) !== -1) return false;
         if (!isRecipient(c, user)) return false;
+        // إشعار موجّه لجهة محددة (مثل استفسار مهمة): لا يراه إلا من في audience والمدير
+        if (n && Array.isArray(n.audience) && n.audience.length) {
+            var em = String((user && user.email) || "").toLowerCase();
+            if (!(user && user.isAdmin) && n.audience.map(function (x) { return String(x).toLowerCase(); }).indexOf(em) === -1) return false;
+        }
         return !expired(settings, n, nowMs);
     }
 

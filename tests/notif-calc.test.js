@@ -42,5 +42,7 @@
   const P1 = N.problems(N.normalize({ types: { task: { to: { mode: "custom" } }, report: { inApp: false, push: false } } }), [{ type: "purchase", pushStatus: "failed" }]);
   t("مشاكل: فشل + بلا مستلم + بلا قناة", P1.map(p => p.kind).sort().join() === "nochannel,norecip,push");
   t("لا مشاكل بالافتراضي", N.problems(D, []).length === 0 && N.problems(N.normalize({ types: { task: { enabled: false, to: { mode: "custom" } } } }), []).length === 0);
-  console.log("مركز الإشعارات (المنطق): ", ok, "نجح،", bad, "فشل"); if (bad) process.exit(1);
+    const inq = { type: "task_inquiry", audience: ["zaid@x.com"], createdAt: Date.now() };
+  t("إشعار موجّه: يراه المستهدف والمدير فقط", N.visibleFor(D, inq, { uid: "z", email: "Zaid@x.com" }, Date.now()) && N.visibleFor(D, inq, { uid: "m", email: "m@x.com", isAdmin: true }, Date.now()) && !N.visibleFor(D, inq, { uid: "o", email: "o@x.com" }, Date.now()) && !N.visibleFor(D, inq, { uid: "o" }, Date.now()));
+console.log("مركز الإشعارات (المنطق): ", ok, "نجح،", bad, "فشل"); if (bad) process.exit(1);
 })();

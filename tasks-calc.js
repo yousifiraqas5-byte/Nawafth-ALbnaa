@@ -59,6 +59,8 @@
     // التبويبات: all = كل المهام غير المكتملة (المكتملة مخفية افتراضياً)
     function inTab(t, tab, todayIso) {
         var st = status(t);
+        if (tab === "self") return t && t.selfAdded === true && st !== "completed";
+        if (tab === "inquiry") return !!t && t.inquiryOpen === true && st !== "completed";
         if (tab === "completed") return st === "completed";
         if (tab === "pending") return st === "pending";
         if (tab === "deferred") return st === "deferred";
@@ -66,7 +68,7 @@
         return st !== "completed";
     }
     function counts(tasks, todayIso) {
-        var c = { all: 0, pending: 0, completed: 0, deferred: 0, overdue: 0 };
+        var c = { all: 0, pending: 0, completed: 0, deferred: 0, overdue: 0, self: 0, inquiry: 0 };
         (tasks || []).forEach(function (t) { Object.keys(c).forEach(function (k) { if (inTab(t, k, todayIso)) c[k]++; }); });
         return c;
     }
@@ -124,19 +126,26 @@
     // يبني نتيجة إجراء المهندس: { error } أو { fields, entry, notify }
     //  kind: "done" (تم إنجاز المهمة) | "note" (ملاحظة بلا إنجاز) | "donenote" (إنجاز مع ملاحظة إلزامية)
     //  o: { by, byUid, note, wf (اختياري مع الملاحظة), at }
+    // الجهة التي يُوجَّه لها «الاستفسار» (يظهر إشعارها لها وللمدير فقط)
+    var INQUIRY_TARGET = { name: "م. زيد", email: "zaidalhaddad88@gmail.com" };
     function buildAction(task, kind, o) {
         o = o || {};
         var by = String(o.by || "").trim(), at = o.at || Date.now(), note = String(o.note == null ? "" : o.note).trim();
         if (!task) return { error: "المهمة غير موجودة" };
         if (!by) return { error: "تعذّر تحديد اسم المهندس" };
-        if (kind !== "done" && kind !== "note" && kind !== "donenote") return { error: "إجراء غير معروف" };
+        if (kind !== "done" && kind !== "note" && kind !== "donenote" && kind !== "inquiry") return { error: "إجراء غير معروف" };
         if (status(task) === "completed" && kind !== "note") return { error: "المهمة مكتملة بالفعل" };
-        if ((kind === "note" || kind === "donenote") && !note) return { error: kind === "donenote" ? "الملاحظة إلزامية عند الإنجاز مع ملاحظة" : "اكتب الملاحظة أولاً" };
+        if ((kind === "note" || kind === "donenote" || kind === "inquiry") && !note) return { error: kind === "donenote" ? "الملاحظة إلزامية عند الإنجاز مع ملاحظة" : kind === "inquiry" ? "اكتب نص الاستفسار أولاً" : "اكتب الملاحظة أولاً" };
         if (note.length > NOTE_MAX) return { error: "الملاحظة أطول من " + NOTE_MAX + " حرفاً" };
         var base = { at: at, by: by, byUid: o.byUid || "" };
         var fields, entry, label;
-        if (kind === "note") {
+        if (kind === "inquiry") {
+            fields = { inquiryOpen: true, inquiryTo: INQUIRY_TARGET.email, inquiryBy: by, inquiryAt: at, inquiryText: clip(note, 300) };
+            entry = Object.assign({}, base, { act: "inquiry", text: "استفسار إلى " + INQUIRY_TARGET.name + ": " + note });
+            label = "استفسار إلى " + INQUIRY_TARGET.name;
+        } else if (kind === "note") {
             fields = {};
+            if (task.inquiryOpen === true && o.canAnswer === true) { fields.inquiryOpen = false; fields.inquiryAnsweredBy = by; fields.inquiryAnsweredAt = at; }
             if (o.wf && WF_SETTABLE.indexOf(o.wf) !== -1 && status(task) !== "completed") fields.wf = o.wf;
             entry = Object.assign({}, base, { act: "note", text: note });
             if (fields.wf) entry.wf = fields.wf;
@@ -150,6 +159,8 @@
         fields.lastUpdate = { at: at, by: by, act: entry.act, text: clip(kind === "done" ? "تم إنجاز المهمة" : note, 120) };
         return {
             fields: fields, entry: entry,
+            audience: kind === "inquiry" ? [INQUIRY_TARGET.email] : null,
+            answered: kind === "note" && fields.inquiryOpen === false,
             notify: { title: label, body: by + " — " + (task.engineer || "") + ": " + clip(task.text, 70) + (note ? " | " + clip(note, 90) : "") }
         };
     }
@@ -173,7 +184,7 @@
     }
 
     return {
-        canActOn: canActOn, WF_LABEL: WF_LABEL, WF_SETTABLE: WF_SETTABLE, NOTE_MAX: NOTE_MAX, wf: wf, buildAction: buildAction, lastUpdate: lastUpdate,
+        canActOn: canActOn, INQUIRY_TARGET: INQUIRY_TARGET, WF_LABEL: WF_LABEL, WF_SETTABLE: WF_SETTABLE, NOTE_MAX: NOTE_MAX, wf: wf, buildAction: buildAction, lastUpdate: lastUpdate,
         PRIORITIES: PRIORITIES, PRIORITY_LABEL: PRIORITY_LABEL, STATUS_LABEL: STATUS_LABEL,
         toMs: toMs, isoOf: isoOf, fmtDate: fmtDate, fmtMs: fmtMs, prio: prio, status: status, isOverdue: isOverdue,
         daysSince: daysSince, overdueDays: overdueDays, stats: stats, inTab: inTab, counts: counts,

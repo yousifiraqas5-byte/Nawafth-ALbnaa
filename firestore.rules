@@ -214,7 +214,9 @@ service cloud.firestore {
     // مهام المهندسين
     match /tasks/{documentId} {
       allow read: if canRead('tasks');
-      allow create: if canWrite('tasks', 'add');
+      // بعد ربط المهندسين بالحسابات: غير المدير يضيف المهام لمهندسه المربوط فقط
+      allow create: if canWrite('tasks', 'add')
+        && (isAdmin() || !exists(taskEngPath()) || taskOwner(request.resource.data.get('engineer', '')));
       // غير المدير: لا يغيّر المهندس المسندة إليه المهمة، ولا يُنقص سجل المهمة (السجل يُضاف إليه فقط)
       // وبعد تفعيل «ربط المهندسين بالحسابات» (settings/taskEngineers): لا ينفّذ على مهام مهندس إلا حسابه المربوط
       allow update: if canWrite('tasks', 'edit')
@@ -412,12 +414,13 @@ service cloud.firestore {
     // غيّر البريد الثاني إلى حساب المزامنة الذي أنشأته في Authentication.
     // ==========================================================
     function isEmsWriter() {
-      return isSignedIn()
+      return isDelegate()
+        || (isSignedIn()
         && request.auth.token.email != null
         && request.auth.token.email.lower() in [
           'yousif.altaee9@gmail.com',
           'ems-sync@nawafth.local'
-        ];
+        ]);
     }
 
     match /emsWorkLog/{documentId} {
