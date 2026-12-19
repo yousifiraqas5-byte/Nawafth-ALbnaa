@@ -152,6 +152,7 @@
         if (task.dueDate) meta += '<span class="' + (od ? "tu-late-t" : "") + '" title="موعد الإنجاز">⏰ ' + C.fmtDate(task.dueDate) + (od ? " (متأخرة " + C.overdueDays(task, t) + " يوم)" : "") + "</span>";
         if (st === "deferred" && task.deferredUntil) meta += "<span>⏸ إلى " + C.fmtDate(task.deferredUntil) + "</span>";
         if (st === "completed") { var d = C.toMs(task.completedAt); if (d) meta += "<span>✔ أُنجزت " + C.fmtMs(d) + "</span>"; }
+        if (task.partialRemaining && st !== "completed") meta += '<span class="tu-inq" title="' + esc("تم: " + (task.partialDone || "")) + '">🟡 المتبقي: ' + esc(task.partialRemaining) + "</span>";
         if (task.inquiryOpen === true && st !== "completed") meta += '<span class="tu-inq" title="' + esc(task.inquiryText || "") + '">❓ بانتظار جواب ' + esc(C.INQUIRY_TARGET.name) + "</span>";
         var w = C.wf(task);
         var stCls = od ? "overdue" : st === "deferred" ? "deferred" : w, stTxt = od ? C.STATUS_LABEL.overdue : st === "deferred" ? C.STATUS_LABEL.deferred : C.WF_LABEL[w];
@@ -277,10 +278,10 @@
     // ---------- إجراءات المهندس: إنجاز / ملاحظة / إنجاز مع ملاحظة ----------
     // يضيف سجلاً جديداً دائماً (arrayUnion) ولا يمسّ المهندس المسند ولا نص المهمة
     var busy = false;
-    async function applyAction(id, kind, note, wfSel) {
+    async function applyAction(id, kind, note, wfSel, remaining) {
         if (busy) return false;
         var t = byId(id); if (!t) return false; if (denied(t)) return false;
-        var r = C.buildAction(t, kind, { by: whoName(), byUid: whoUid(), note: note, wf: wfSel, canAnswer: isAdminUser() || String(myEmail()).toLowerCase() === C.INQUIRY_TARGET.email });
+        var r = C.buildAction(t, kind, { by: whoName(), byUid: whoUid(), note: note, remaining: remaining, wf: wfSel, canAnswer: isAdminUser() || String(myEmail()).toLowerCase() === C.INQUIRY_TARGET.email });
         if (r.error) { msg(r.error, "error"); return false; }
         var db = typeof getFirestoreDB === "function" ? getFirestoreDB() : window.firebaseDb;
         if (!db) return false;
@@ -291,8 +292,8 @@
             if (kind === "done" || kind === "donenote") { data.completedAt = fs.serverTimestamp(); data.deferredUntil = null; }
             await fs.updateDoc(fs.doc(db, "tasks", id), data);
             try { if (window.ActivityLog) window.ActivityLog.log("tasks", "edit", r.notify.title + " — " + t.text); } catch (e) {}
-            if (typeof notify === "function") notify(r.notify.title, r.notify.body, kind === "inquiry" ? "task_inquiry" : kind === "note" ? "task_note" : "task_done", { page: "tasks", engineer: t.engineer, taskId: id, audience: r.audience || undefined });
-            msg(kind === "inquiry" ? "أُرسل الاستفسار إلى " + C.INQUIRY_TARGET.name : kind === "note" ? (r.answered ? "تمت إضافة الملاحظة وإغلاق الاستفسار" : "تمت إضافة الملاحظة") : "تم تأشير إنجاز المهمة");
+            if (typeof notify === "function") notify(r.notify.title, r.notify.body, kind === "inquiry" ? "task_inquiry" : kind === "note" || kind === "partial" ? "task_note" : "task_done", { page: "tasks", engineer: t.engineer, taskId: id, audience: r.audience || undefined });
+            msg(kind === "partial" ? "تم تسجيل الإنجاز الجزئي" : kind === "inquiry" ? "أُرسل الاستفسار إلى " + C.INQUIRY_TARGET.name : kind === "note" ? (r.answered ? "تمت إضافة الملاحظة وإغلاق الاستفسار" : "تمت إضافة الملاحظة") : "تم تأشير إنجاز المهمة");
             await getTasks(); renderOverall();
             return true;
         } catch (err) {
@@ -391,11 +392,11 @@
     }
 
     function timelineHtml(t) {
-        var ICON = { create: "🆕", note: "📝", done: "✅", donenote: "✅📝", status: "🔄", inquiry: "❓", edit: "✏️", defer: "⏸", pin: "📌" };
+        var ICON = { create: "🆕", note: "📝", partial: "🟡", done: "✅", donenote: "✅📝", status: "🔄", inquiry: "❓", edit: "✏️", defer: "⏸", pin: "📌" };
         var h = C.history(t).map(function (x) {
             var cls = x.act === "note" ? " is-note" : (x.act === "done" || x.act === "donenote") ? " is-done" : "";
-            var head = x.act === "note" ? "ملاحظة" : x.act === "inquiry" ? "استفسار" : x.act === "donenote" ? "إنجاز مع ملاحظة" : (x.text || "");
-            var body = (x.act === "note" || x.act === "inquiry") ? '<p class="tu-tl-note">' + esc(x.text || "") + "</p>" : (x.act === "donenote" && x.note ? '<p class="tu-tl-note">' + esc(x.note) + "</p>" : "");
+            var head = x.act === "partial" ? "إنجاز جزئي" : x.act === "note" ? "ملاحظة" : x.act === "inquiry" ? "استفسار" : x.act === "donenote" ? "إنجاز مع ملاحظة" : (x.text || "");
+            var body = x.act === "partial" ? '<p class="tu-tl-note"><b>تم:</b> ' + esc(x.done || "") + '<br><b>المتبقي:</b> ' + esc(x.remaining || "") + "</p>" : (x.act === "note" || x.act === "inquiry") ? '<p class="tu-tl-note">' + esc(x.text || "") + "</p>" : (x.act === "donenote" && x.note ? '<p class="tu-tl-note">' + esc(x.note) + "</p>" : "");
             return '<li class="tu-tl' + cls + '"><span class="tu-tl-i">' + (ICON[x.act] || "•") + '</span><div><b>' + esc(head) + "</b>" + body +
                 "<span>" + fmtAt(x.at) + (x.by ? " — " + esc(x.by) : "") + "</span></div></li>";
         }).join("");
@@ -409,6 +410,7 @@
         return '<div class="tu-acts">' +
             '<button type="button" class="tu-act a-done" data-do="done"' + dis + '><span>✅</span>إنجاز المهمة</button>' +
             '<button type="button" class="tu-act a-note" data-do="note"><span>📝</span>إضافة ملاحظة</button>' +
+            '<button type="button" class="tu-act a-part" data-do="partial"' + dis + '><span>🟡</span>إنجاز جزئي</button>' +
             '<button type="button" class="tu-act a-both" data-do="donenote"' + dis + '><span>✅📝</span>إنجاز مع ملاحظة</button></div>' +
             (done ? '<div class="tu-ro">المهمة مكتملة' + (t.completedBy ? " — أنجزها " + esc(t.completedBy) : "") + " (يمكنك إضافة ملاحظة فقط)</div>" : "");
     }
@@ -448,10 +450,14 @@
     function actionDialog(id, kind) {
         if (!guard(function () { actionDialog(id, kind); }, "edit")) return;
         var t = byId(id); if (!t) return; if (denied(t)) return;
-        var titles = { done: "تأكيد إنجاز المهمة", note: "إضافة ملاحظة", donenote: "إنجاز مع ملاحظة", inquiry: "استفسار إلى " + C.INQUIRY_TARGET.name };
+        var titles = { done: "تأكيد إنجاز المهمة", note: "إضافة ملاحظة", donenote: "إنجاز مع ملاحظة", partial: "إنجاز جزئي", inquiry: "استفسار إلى " + C.INQUIRY_TARGET.name };
         var body = '<p class="tu-quote">' + esc(t.text.length > 120 ? t.text.slice(0, 120) + "…" : t.text) + "</p>";
         if (kind === "done") body += '<p class="tu-p">سيتم تغيير حالة المهمة إلى «مكتملة» وتسجيل التاريخ والوقت واسمك تلقائياً.</p>';
-        else {
+        else if (kind === "partial") {
+            body += '<label class="tu-l">ما الذي تم إنجازه؟ (إلزامي)</label><textarea id="tuANote" rows="3" maxlength="' + C.NOTE_MAX + '" placeholder="مثال: تم تركيب الأنابيب وفحص الضغط"></textarea>' +
+                '<label class="tu-l">ما المتبقي؟ (إلزامي)</label><textarea id="tuARem" rows="3" maxlength="' + C.NOTE_MAX + '" placeholder="مثال: بقي العزل والتشغيل التجريبي"></textarea>' +
+                '<p class="tu-p">تبقى المهمة مفتوحة وتتحول إلى «قيد التنفيذ».</p>';
+        } else {
             body += '<label class="tu-l">' + (kind === "inquiry" ? "نص الاستفسار (يصل إلى " + C.INQUIRY_TARGET.name + " والمدير)" : kind === "donenote" ? "ما الذي تم تنفيذه؟ (إلزامي)" : "الملاحظة أو التحديث (سبب التأخير، العائق، سير العمل…)") + '</label>' +
                 '<textarea id="tuANote" rows="5" maxlength="' + C.NOTE_MAX + '" placeholder="اكتب هنا…"></textarea>';
             if (kind === "note" && t.inquiryOpen === true && (isAdminUser() || String(myEmail()).toLowerCase() === C.INQUIRY_TARGET.email)) body += '<p class="tu-p">❓ على هذه المهمة استفسار مفتوح — حفظ ملاحظتك يُغلقه.</p>';
@@ -459,15 +465,20 @@
                 C.WF_SETTABLE.map(function (k) { return '<option value="' + k + '">' + C.WF_LABEL[k] + "</option>"; }).join("") + "</select>";
         }
         var o = modal(titles[kind], body,
-            '<button type="button" class="tu-btn" id="tuASave">' + (kind === "inquiry" ? "إرسال الاستفسار" : kind === "note" ? "حفظ الملاحظة" : kind === "done" ? "نعم، تم الإنجاز" : "إنجاز وحفظ") + '</button><button type="button" class="tu-btn tu-ghost" id="tuABack">رجوع</button>');
+            '<button type="button" class="tu-btn" id="tuASave">' + (kind === "inquiry" ? "إرسال الاستفسار" : kind === "partial" ? "حفظ الإنجاز الجزئي" : kind === "note" ? "حفظ الملاحظة" : kind === "done" ? "نعم، تم الإنجاز" : "إنجاز وحفظ") + '</button><button type="button" class="tu-btn tu-ghost" id="tuABack">رجوع</button>');
         o.querySelector("#tuABack").addEventListener("click", function () { detailsDialog(id); });
         var ta = o.querySelector("#tuANote"); if (ta) ta.focus();
         o.querySelector("#tuASave").addEventListener("click", async function () {
             var note = ta ? ta.value.trim() : "";
+            var remTa = o.querySelector("#tuARem"), rem = remTa ? remTa.value.trim() : "";
+            if (kind === "partial") {
+                if (!note) { msg("اكتب ما تم إنجازه", "error"); ta.focus(); return; }
+                if (!rem) { msg("اكتب المتبقي من المهمة", "error"); remTa.focus(); return; }
+            }
             if (kind !== "done" && !note) { msg(kind === "donenote" ? "الملاحظة إلزامية عند الإنجاز مع ملاحظة" : kind === "inquiry" ? "اكتب نص الاستفسار أولاً" : "اكتب الملاحظة أولاً", "error"); if (ta) ta.focus(); return; }
             var sel = o.querySelector("#tuAWf");
             this.disabled = true;
-            var ok = await applyAction(id, kind, note, sel ? sel.value : null);
+            var ok = await applyAction(id, kind, note, sel ? sel.value : null, rem);
             if (ok) detailsDialog(id); else this.disabled = false;
         });
     }

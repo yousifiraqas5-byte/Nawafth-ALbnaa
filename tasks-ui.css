@@ -123,13 +123,14 @@ button.tu-stat:hover { box-shadow: 0 2px 8px rgba(0,0,0,.08); transform: transla
 .tu-body[data-act="open"] { cursor: pointer; }
 .tu-last { font-size: 12px; color: var(--tu-m); margin-top: 4px; }
 .tu-dstate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
-.tu-acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 14px; }
+.tu-acts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 4px 0 14px; }
 .tu-act { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 64px; border: 1px solid var(--tu-line); border-radius: 14px; background: #fff; font: inherit; font-weight: 800; font-size: 13.5px; color: var(--tu-t); cursor: pointer; padding: 8px 4px; text-align: center; transition: transform .12s, box-shadow .12s; }
 .tu-act span { font-size: 20px; line-height: 1; }
 .tu-act:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 3px 10px rgba(0,0,0,.1); }
 .tu-act:disabled { opacity: .45; cursor: not-allowed; }
 .tu-act.a-done { background: var(--tu-g); border-color: var(--tu-g); color: #fff; }
 .tu-act.a-note { background: #e6effa; border-color: #c9dcf3; color: #1d4f8a; }
+.tu-act.a-part { background: #fff4e0; border-color: #f0d9a8; color: #8a5a00; }
 .tu-act.a-both { background: var(--tu-gl); border-color: #b9dcc9; color: var(--tu-gd); }
 .tu-ro { background: #f6f8f7; border-radius: 10px; padding: 8px 12px; font-size: 13px; color: var(--tu-m); margin: 0 0 12px; }
 .tu-timeline { list-style: none; max-height: 280px; overflow-y: auto; margin: 0; padding: 0; }

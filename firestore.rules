@@ -241,6 +241,20 @@ service cloud.firestore {
       allow write: if isSignedIn();
     }
 
+    // الإشعارات الخاصة بجهة محددة (مثل استفسار مهمة لـ م. زيد): لا يقرؤها إلا المذكور بحقل audience أو المدير
+    // (الاستعلام بالعميل: where("audience","array-contains", <البريد بأحرف صغيرة>)؛ رمز Firebase Auth يحمل البريد بأحرف صغيرة)
+    match /notifications_private/{documentId} {
+      allow read: if isAdmin()
+        || (isSignedIn()
+            && request.auth.token.email != null
+            && request.auth.token.email in resource.data.get('audience', []));
+      allow create: if isSignedIn()
+        && request.resource.data.audience is list
+        && request.resource.data.audience.size() > 0
+        && request.resource.data.audience.size() <= 5;
+      allow update, delete: if isAdmin();
+    }
+
     // رموز الأجهزة المسجلة للإشعارات
     match /notificationTokens/{documentId} {
       allow read: if true;

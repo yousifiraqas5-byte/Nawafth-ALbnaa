@@ -2534,6 +2534,7 @@ function updateNotificationBadge() {
     badge.textContent = count > 99 ? "99+" : count;
     badge.style.display = count ? "" : "none";
 }
+const OWNER_NOTIFY_EMAIL = "yousif.altaee9@gmail.com";
 async function notify(title, body, type = "general", meta = {}) {
     const db = getFirestoreDB();
     if (!db) return;
@@ -2589,8 +2590,11 @@ async function notify(title, body, type = "general", meta = {}) {
         if (meta.engineer) notificationDoc.engineer = String(meta.engineer);
         if (Array.isArray(meta.audience) && meta.audience.length) notificationDoc.audience = meta.audience.map(function (x) { return String(x).toLowerCase(); });
 
+        // إشعار موجّه لجهة محددة: مجموعة خاصة (مع المدير العام ضمن المستلمين)
+        const isPrivate = Array.isArray(notificationDoc.audience) && notificationDoc.audience.length > 0;
+        if (isPrivate && notificationDoc.audience.indexOf(OWNER_NOTIFY_EMAIL) === -1) notificationDoc.audience.push(OWNER_NOTIFY_EMAIL);
         const ref = await addDoc(
-            collection(db, NOTIFICATIONS_COLLECTION),
+            collection(db, isPrivate ? "notifications_private" : NOTIFICATIONS_COLLECTION),
             notificationDoc
         );
 
@@ -2609,6 +2613,7 @@ async function notify(title, body, type = "general", meta = {}) {
                 page: meta.page || undefined,
                 taskId: meta.taskId || undefined,
                 engineer: meta.engineer || undefined,
+                audience: Array.isArray(meta.audience) ? meta.audience : undefined,
                 _seen: true
             });
 
@@ -2733,6 +2738,61 @@ function showToast(title, body) {
     }, 6000);
 }
 
+let notifMainRaw = [];
+let notifPrivRaw = [];
+let notifPrivUnsub = null;
+let notifPrivEmail = "";
+let notifFirstMain = true;
+let notifFirstPriv = true;
+
+// دمج الإشعارات العامة + الخاصة (الموجّهة لجهة محددة) وعرضها
+function ingestNotifications(isFirstLoad) {
+    notificationsRaw = notifMainRaw.concat(notifPrivRaw).sort((a, b) => notifMs(b) - notifMs(a));
+    window.__notifRaw = notificationsRaw;
+    const docs = notificationsRaw.filter(notifVisible);
+    const newItems = docs.filter(d => !notificationsCache.some(c => c.id === d.id));
+
+    notificationsCache = docs;
+
+    renderNotifications();
+    updateNotificationBadge();
+
+    // أول تحميل = الإشعارات القديمة، لا تُظهر نافذة منبثقة لها
+    if (!isFirstLoad) newItems.forEach(d => {
+        if (!localNotifiedIds.has(d.id) && (!window.NotifCenter || window.NotifCenter.toastAllowed(d))) {
+            showToast(d.title || "إشعار جديد", d.body || "");
+        }
+    });
+}
+
+// الإشعارات الخاصة (مثل استفسار مهمة) تُحفظ في مجموعة منفصلة لا يقرؤها إلا المذكور بها والمدير (قواعد Firestore)
+function startPrivateNotificationsListener() {
+    const db = getFirestoreDB();
+    const email = (currentUser && currentUser.email) ? String(currentUser.email).toLowerCase() : "";
+    if (!db || email === notifPrivEmail) return;
+    if (notifPrivUnsub) { try { notifPrivUnsub(); } catch (e) {} notifPrivUnsub = null; }
+    notifPrivEmail = email;
+    notifPrivRaw = []; notifFirstPriv = true;
+    if (!email) { ingestNotifications(true); return; }
+
+    import("https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js")
+        .then(({ collection, query, where, orderBy, limit, onSnapshot }) => {
+            if (notifPrivEmail !== email) return;
+            const q = query(
+                collection(db, "notifications_private"),
+                where("audience", "array-contains", email),
+                limit(50)
+            );
+            notifPrivUnsub = onSnapshot(q, snapshot => {
+                const first = notifFirstPriv; notifFirstPriv = false;
+                notifPrivRaw = [];
+                snapshot.forEach(doc => notifPrivRaw.push({ id: doc.id, ...doc.data() }));
+                ingestNotifications(first);
+            }, error => { console.warn("الإشعارات الخاصة:", error && error.code); });
+        })
+        .catch(error => console.error("خطأ بدء مستمع الإشعارات الخاصة:", error));
+}
+
 function startNotificationsListener() {
     const db = getFirestoreDB();
     if (!db) return;
@@ -2749,40 +2809,25 @@ function startNotificationsListener() {
                 limit(50)
             );
 
-            let firstNotifSnapshot = true;
             notificationsUnsubscribe = onSnapshot(q, snapshot => {
-                const isFirstLoad = firstNotifSnapshot;
-                firstNotifSnapshot = false;
-                const allDocs = [];
+                const isFirstLoad = notifFirstMain;
+                notifFirstMain = false;
+                notifMainRaw = [];
 
                 snapshot.forEach(doc => {
-                    allDocs.push({
+                    notifMainRaw.push({
                         id: doc.id,
                         ...doc.data()
                     });
                 });
 
-                notificationsRaw = allDocs;
-                window.__notifRaw = allDocs;
-                const docs = allDocs.filter(notifVisible);
-                const newItems = docs.filter(d => !notificationsCache.some(c => c.id === d.id));
-
-                notificationsCache = docs;
-
-                renderNotifications();
-                updateNotificationBadge();
-
-                // أول تحميل = الإشعارات القديمة، لا تُظهر نافذة منبثقة لها
-                if (!isFirstLoad) newItems.forEach(d => {
-                    if (!localNotifiedIds.has(d.id) && (!window.NotifCenter || window.NotifCenter.toastAllowed(d))) {
-                        showToast(d.title || "إشعار جديد", d.body || "");
-                    }
-                });
+                ingestNotifications(isFirstLoad);
             });
         })
         .catch(error => {
             console.error("خطأ بدء مستمع الإشعارات:", error);
         });
+    startPrivateNotificationsListener();
 }
 
 async function setupMessagingForeground() {
@@ -7926,6 +7971,7 @@ function handleAuthStateChanged(user, authInstance) {
   currentUser = user || null;
   authUserUid = user ? user.uid : null;
   updateHeaderAuthUI();
+  try { if (typeof startPrivateNotificationsListener === "function") startPrivateNotificationsListener(); } catch (e) {}
 
   // تحميل صلاحيات المستخدم وتحديث ملف تعريفه (permissions.js)
   if (typeof permsOnAuth === "function") {

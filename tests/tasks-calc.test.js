@@ -154,4 +154,17 @@ t("ملاحظة من زيد/المدير تُغلق الاستفسار، ومل�
   assert.strictEqual(C.buildAction(task, "note", { by: "زيد", note: "نعم", canAnswer: true }).fields.inquiryOpen, false);
   assert.strictEqual(C.buildAction(task, "note", { by: "نور", note: "ملاحظة" }).fields.inquiryOpen, undefined);
 });
+t("إنجاز جزئي: يتطلب الحقلين ويبقي المهمة مفتوحة", () => {
+  const task = { id: "a", engineer: "م. نور", text: "تركيب", status: "pending", wf: "new" };
+  assert.ok(C.buildAction(task, "partial", { by: "نور", note: "", remaining: "س" }).error);
+  assert.ok(C.buildAction(task, "partial", { by: "نور", note: "س", remaining: "" }).error);
+  const r = C.buildAction(task, "partial", { by: "نور", note: "تركيب الأنابيب", remaining: "العزل" });
+  assert.ok(!r.error);
+  assert.strictEqual(r.fields.status, undefined);
+  assert.strictEqual(r.fields.wf, "inprogress");
+  assert.strictEqual(r.fields.partialRemaining, "العزل");
+  assert.strictEqual(r.entry.act, "partial");
+  assert.ok(r.entry.text.indexOf("العزل") !== -1 && r.entry.text.indexOf("تركيب الأنابيب") !== -1);
+  assert.ok(C.buildAction({ status: "completed", engineer: "x", text: "y" }, "partial", { by: "n", note: "a", remaining: "b" }).error);
+});
 console.log("\nنجح " + passed + " / فشل " + failed); process.exit(failed ? 1 : 0);

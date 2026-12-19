@@ -132,13 +132,24 @@
         var by = String(o.by || "").trim(), at = o.at || Date.now(), note = String(o.note == null ? "" : o.note).trim();
         if (!task) return { error: "المهمة غير موجودة" };
         if (!by) return { error: "تعذّر تحديد اسم المهندس" };
-        if (kind !== "done" && kind !== "note" && kind !== "donenote" && kind !== "inquiry") return { error: "إجراء غير معروف" };
+        if (kind !== "done" && kind !== "note" && kind !== "donenote" && kind !== "inquiry" && kind !== "partial") return { error: "إجراء غير معروف" };
         if (status(task) === "completed" && kind !== "note") return { error: "المهمة مكتملة بالفعل" };
+        var remaining = String(o.remaining == null ? "" : o.remaining).trim();
+        if (kind === "partial") {
+            if (!note) return { error: "اكتب ما تم إنجازه" };
+            if (!remaining) return { error: "اكتب المتبقي من المهمة" };
+            if (remaining.length > NOTE_MAX) return { error: "النص أطول من " + NOTE_MAX + " حرفاً" };
+        }
         if ((kind === "note" || kind === "donenote" || kind === "inquiry") && !note) return { error: kind === "donenote" ? "الملاحظة إلزامية عند الإنجاز مع ملاحظة" : kind === "inquiry" ? "اكتب نص الاستفسار أولاً" : "اكتب الملاحظة أولاً" };
         if (note.length > NOTE_MAX) return { error: "الملاحظة أطول من " + NOTE_MAX + " حرفاً" };
         var base = { at: at, by: by, byUid: o.byUid || "" };
         var fields, entry, label;
-        if (kind === "inquiry") {
+        if (kind === "partial") {
+            fields = { partialDone: clip(note, 300), partialRemaining: clip(remaining, 300), partialAt: at, partialBy: by };
+            if (status(task) !== "completed") fields.wf = "inprogress";
+            entry = Object.assign({}, base, { act: "partial", text: "إنجاز جزئي — تم: " + note + " | المتبقي: " + remaining, done: note, remaining: remaining });
+            label = "إنجاز جزئي لمهمة";
+        } else if (kind === "inquiry") {
             fields = { inquiryOpen: true, inquiryTo: INQUIRY_TARGET.email, inquiryBy: by, inquiryAt: at, inquiryText: clip(note, 300) };
             entry = Object.assign({}, base, { act: "inquiry", text: "استفسار إلى " + INQUIRY_TARGET.name + ": " + note });
             label = "استفسار إلى " + INQUIRY_TARGET.name;
@@ -155,12 +166,12 @@
             if (kind === "donenote") entry.note = note;
             label = kind === "done" ? "تم إنجاز مهمة" : "إنجاز مهمة مع ملاحظة";
         }
-        fields.lastUpdate = { at: at, by: by, act: entry.act, text: clip(kind === "done" ? "تم إنجاز المهمة" : note, 120) };
+        fields.lastUpdate = { at: at, by: by, act: entry.act, text: clip(kind === "done" ? "تم إنجاز المهمة" : kind === "partial" ? "جزئي — المتبقي: " + remaining : note, 120) };
         return {
             fields: fields, entry: entry,
             audience: kind === "inquiry" ? [INQUIRY_TARGET.email] : null,
             answered: kind === "note" && fields.inquiryOpen === false,
-            notify: { title: label, body: by + " — " + (task.engineer || "") + ": " + clip(task.text, 70) + (note ? " | " + clip(note, 90) : "") }
+            notify: { title: label, body: by + " — " + (task.engineer || "") + ": " + clip(task.text, 70) + (kind === "partial" ? " | تم: " + clip(note, 60) + " | المتبقي: " + clip(remaining, 60) : note ? " | " + clip(note, 90) : "") }
         };
     }
 
