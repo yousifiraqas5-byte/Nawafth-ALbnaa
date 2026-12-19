@@ -394,6 +394,11 @@ function getFirestoreDB() {
 
 function showPage(pageId) {
 
+    // بوابة الدخول: بدون حساب لا يُفتح إلا صفحة التسجيل
+    if (window.__authGate && !currentUser && pageId !== "authPage") {
+        pageId = "authPage";
+    }
+
     const pages =
         document.querySelectorAll(".page");
 
@@ -7850,8 +7855,23 @@ function handleAuthStateChanged(user, authInstance) {
       pageBeforeAuthPrompt = null;
     }
   }
-  // عدم تسجيل الدخول (أو تسجيل الخروج) لا يغيّر الصفحة الحالية أبداً —
-  // التصفح يبقى مفتوحًا دائمًا لكل الزوار.
+  else {
+    // بوابة الدخول: من لم يسجّل دخوله تظهر له شاشة إنشاء الحساب أولاً
+    // ولا يمكنه فتح أي قسم قبل التسجيل.
+    window.__authGate = true;
+    pageBeforeAuthPrompt = "homePage";
+    showPage("authPage");
+    renderAuth();
+    switchAuthMode(true);
+    applyAuthGateUI();
+  }
+  if (user) { window.__authGate = false; applyAuthGateUI(); }
+}
+
+// إخفاء زر "متابعة بدون تسجيل" عند تفعيل البوابة
+function applyAuthGateUI() {
+  const back = document.getElementById("authBackButton");
+  if (back) back.style.display = window.__authGate ? "none" : "";
 }
 
 // ============================================================
@@ -7869,6 +7889,7 @@ function openAuth() {
 // إغلاق واجهة تسجيل الدخول والعودة للتصفح بدون تسجيل دخول
 // (يُلغي أي عملية كتابة كانت بانتظار تسجيل الدخول)
 function closeAuthOverlay() {
+  if (window.__authGate && !currentUser) return;
   const target = pageBeforeAuthPrompt || "homePage";
   pendingWriteAction = null;
   pageBeforeAuthPrompt = null;

@@ -1,0 +1,11 @@
+const S = require("../fuel-stats.js");
+let ok = 0, bad = 0; const t = (n, c) => { if (c) ok++; else { bad++; console.log("✗", n); } };
+const r = S.summarize(S.MONTHLY);
+t("7 أشهر", r.count === 7 && S.MONTHLY.map(x => x.m).join() === "5,6,7,8,9,10,11");
+t("المجموع 23765", r.total === 23765);
+t("المعدل", Math.round(r.avg) === 3395);
+t("الأعلى تشرين الثاني 5535", r.max.m === 11 && r.max.liters === 5535);
+t("الأقل تشرين الأول 2385", r.min.m === 10 && r.min.liters === 2385);
+t("الكميات كما أدخلها المستخدم", S.MONTHLY.map(x => x.liters).join() === "2500,2500,2430,5220,3195,2385,5535");
+t("تنسيق", S.fmt(23765) === "23,765");
+console.log("إحصائيات الكاز:", ok, "نجح،", bad, "فشل"); if (bad) process.exit(1);

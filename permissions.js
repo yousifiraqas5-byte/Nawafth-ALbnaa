@@ -64,6 +64,7 @@
     // يستلم إشعاراً عندما يضيف مستخدم آخر شيئاً (يحدده المدير لكل مستخدم)
     // هل يصل هذا المستخدم إشعار عند إضافة المستخدم fromUid؟ (القائمة التي يحددها المدير؛ وللتوافق: القديم «الكل»)
     window.permNotifyFrom = function (fromUid) {
+        if (state.isAdmin && fromUid) return true; // المدير لا يملك مستند صلاحيات، فيصله إشعار إضافة كل المستخدمين (يمكن ضبط الأنواع من إدارة الإشعارات)
         var pp = state.perms;
         if (!pp || !fromUid) return false;
         if (Array.isArray(pp.notifyFrom)) return pp.notifyFrom.indexOf(fromUid) !== -1;

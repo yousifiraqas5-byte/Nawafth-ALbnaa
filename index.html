@@ -72,6 +72,7 @@ content="default"
     rel="stylesheet"
     href="fuel-report.css"
   >
+<link rel="stylesheet" href="fuel-stats.css">
 <link rel="stylesheet" href="inventory-ui.css">
 <link rel="stylesheet" href="tasks-ui.css">
 <link rel="stylesheet" href="polish.css">
@@ -6244,6 +6245,8 @@ content="default"
 
   <button type="button" id="fuelReportBtn" class="fuel-dl-toggle" onclick="openFuelReport()">📊 تقرير الصرف</button>
 
+  <button type="button" id="fuelStatsBtn" class="fuel-dl-toggle" onclick="openFuelStats()">📈 الإحصائيات</button>
+
 </section>
 
 <div id="fuelViewOnly" class="fuel-banner is-info" hidden></div>
@@ -6468,7 +6471,7 @@ FIREBASE
     // ملفات الأقسام الثانوية: تُحمَّل بعد script.js بالتوازي وتُنفَّذ بنفس الترتيب
     window.__lazyDone = false;
     window.__loadLazy = function () {
-      var list = ["oxygen-seed.js", "oxygen.js", "hospital-map-data.js", "hospital-map.js", "electricity-data.js", "electricity.js", "fuel-report.js", "water-seed.js", "water.js", "water-report.js", "tasks-ui.js", "ems.js", "medwaste-data.js", "medwaste-stats.js", "medwaste.js", "medwaste-entry.js"];
+      var list = ["oxygen-seed.js", "oxygen.js", "hospital-map-data.js", "hospital-map.js", "electricity-data.js", "electricity.js", "fuel-report.js", "fuel-stats.js", "water-seed.js", "water.js", "water-report.js", "tasks-ui.js", "ems.js", "medwaste-data.js", "medwaste-stats.js", "medwaste.js", "medwaste-entry.js"];
       var left = list.length;
       var done = function () {
         window.__lazyDone = true;

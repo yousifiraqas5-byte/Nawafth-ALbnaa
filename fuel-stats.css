@@ -1,0 +1,12 @@
+.fstat-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:14px}
+.fstat-cards div{background:#f4f9f6;border-radius:12px;padding:10px;text-align:center}
+.fstat-cards b{display:block;font-size:20px;color:#0f3d29}.fstat-cards span{font-size:12px;color:#5b6b63}
+.fstat-table{width:100%;border-collapse:collapse;font-size:14px}
+.fstat-table th,.fstat-table td{padding:9px 8px;border-bottom:1px solid #e3ece7;text-align:start}
+.fstat-table th{background:#eaf4ef;color:#0f3d29;font-size:13px}
+.fstat-table small{color:#7a8a82}
+.fstat-num{font-weight:800;font-variant-numeric:tabular-nums}
+.fstat-table tfoot td{font-weight:800;background:#f4f9f6;border-top:2px solid #0f7b4f}
+.fstat-bar{background:#edf2ef;border-radius:6px;height:10px;min-width:80px;overflow:hidden}
+.fstat-bar i{display:block;height:100%;background:#0f7b4f;border-radius:6px}
+.fstat-note{color:#6b7a72;font-size:12px;margin-top:10px}
