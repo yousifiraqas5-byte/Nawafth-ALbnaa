@@ -2463,7 +2463,7 @@ function openNotificationTarget(id) {
 
 function getNotificationIcon(type) {
     if (type === "report") return "📋";
-    if (type === "task") return "✅";
+    if (type === "task" || String(type).indexOf("task_") === 0) return "✅";
     if (type === "purchase") return "🛒";
     if (type === "material") return "📦";
 if (type === "medical") return "🩺";
@@ -2584,7 +2584,7 @@ async function notify(title, body, type = "general", meta = {}) {
 
         // إرسال Push لإشعارات المهام والمشتريات والأجهزة الطبية
 
-if ((type === "task" || type === "purchase" || type === "medical") && (!window.NotifCenter || window.NotifCenter.pushAllowed(type))) {
+if ((type === "task" || String(type).indexOf("task_") === 0 || type === "purchase" || type === "medical") && (!window.NotifCenter || window.NotifCenter.pushAllowed(type))) {
         console.log("🔥 TASK PUSH START:", {
         title: title,
         body: body,
@@ -2604,8 +2604,10 @@ if ((type === "task" || type === "purchase" || type === "medical") && (!window.N
             body: body
         };
         if (meta.eventId) workerPayload.eventId = meta.eventId;
-        if (meta.faultId) workerPayload.data = { faultId: meta.faultId, type: type };
-        else workerPayload.data = { page: meta.page || type, type: type };
+        // أنواع المهام التفصيلية (task_*) تُرسل للـ Worker بنوعها القديم «task» حفاظاً على التوافق
+        const pushType = String(type).indexOf("task_") === 0 ? "task" : type;
+        if (meta.faultId) workerPayload.data = { faultId: meta.faultId, type: pushType };
+        else workerPayload.data = { page: meta.page || pushType, type: pushType };
 
         const response = await fetch(
             "https://nawafth-notifications.yousifiraqas5.workers.dev/",
@@ -3286,7 +3288,7 @@ async function addTask() {
         notify(
             "مهمة جديدة",
             "تمت إضافة مهمة للمهندس " + currentEngineer + ": " + text,
-            "task"
+            "task_added"
         );
 
         await getTasks();
@@ -3674,7 +3676,7 @@ async function completeTask(
         notify(
             "تم إنجاز مهمة",
             "أنجز " + (task ? task.engineer : "") + ": " + (task ? task.text : ""),
-            "task"
+            "task_done"
         );
 
         showMessage(

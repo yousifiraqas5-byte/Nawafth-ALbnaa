@@ -75,3 +75,56 @@ html:not(.perms-ready) #homePage .main-grid::before {
 #permissionsPage .perms-notify .perms-btn{padding:4px 10px;font-size:12px}
 
 #permissionsPage .perms-table tr.perms-group td{background:#eaf4ef;color:#0f3d29;font-weight:800;font-size:12px;text-align:right;padding:6px 10px;border-bottom:1px solid #d5e5dc}
+
+/* ===== لوحة الصلاحيات الجديدة (4 أقسام) ===== */
+#permissionsPage .perms-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;margin:0 0 12px;font-size:14px;font-weight:700}
+#permissionsPage .perms-strip.is-on{background:#e6f4ec;color:#14603b}
+#permissionsPage .perms-strip.is-off{background:#fff4e0;color:#8a5a00}
+#permissionsPage .perms-btn.is-sm{padding:6px 12px;font-size:13px;border-radius:9px}
+#permissionsPage .perms-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 0 14px}
+#permissionsPage .perms-tab{display:flex;align-items:center;gap:10px;text-align:right;padding:12px;border:1px solid #e5e7eb;border-radius:14px;background:#fff;font:inherit;cursor:pointer;min-width:0}
+#permissionsPage .perms-tab.is-on{border-color:#14724e;background:#eef7f2;box-shadow:0 0 0 2px rgba(20,114,78,.15)}
+#permissionsPage .perms-tab-ico{font-size:24px;flex:none}
+#permissionsPage .perms-tab-txt{display:flex;flex-direction:column;min-width:0}
+#permissionsPage .perms-tab-txt b{font-size:14px;color:#0f3d29}
+#permissionsPage .perms-tab-txt small{color:#6b7280;font-size:12px}
+#permissionsPage .perms-view{min-height:120px}
+#permissionsPage .perms-hint{text-align:center;padding:18px}
+#permissionsPage .perms-badge.is-custom{background:#fef3c7;color:#92400e}
+#permissionsPage .perms-utable td small,#permissionsPage .perms-utable th+th{display:block}
+#permissionsPage .perms-utable td small{color:#6b7280;margin-top:2px}
+#permissionsPage .perms-utable td,#permissionsPage .perms-utable th{text-align:right;vertical-align:middle}
+#permissionsPage .perms-utable tr.is-disabled{opacity:.6}
+#permissionsPage .perms-acts{display:flex;gap:6px;flex-wrap:wrap}
+#permissionsPage .perms-rolegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 12px}
+#permissionsPage .perms-rolecard{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:right;padding:14px;border:1px solid #e5e7eb;border-radius:14px;background:#fff;font:inherit;cursor:pointer}
+#permissionsPage .perms-rolecard.is-on{border-color:#14724e;background:#eef7f2;box-shadow:0 0 0 2px rgba(20,114,78,.15)}
+#permissionsPage .perms-rolecard small{color:#6b7280}
+#permissionsPage .perms-rc-ico{font-size:26px}
+#permissionsPage .perms-edited{color:#92400e;font-weight:700}
+#permissionsPage .perms-bulk{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#permissionsPage .perms-group-d{border:1px solid #e5e7eb;border-radius:12px;margin:10px 0;padding:0 12px 8px;background:#fcfdfc}
+#permissionsPage .perms-group-d>summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;font-weight:800;color:#0f3d29;list-style:none}
+#permissionsPage .perms-group-d>summary::-webkit-details-marker{display:none}
+#permissionsPage .perms-ptable th,#permissionsPage .perms-ptable td{width:15%}
+#permissionsPage .perms-ptable td:first-child,#permissionsPage .perms-ptable th:first-child{width:40%}
+#permissionsPage .perms-table input[type=checkbox]{width:20px;height:20px;accent-color:#14724e}
+#permissionsPage .perms-pickrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+#permissionsPage .perms-pickrow select{flex:1 1 240px;padding:10px;border:1px solid #cfd8d3;border-radius:10px;font:inherit;background:#fff}
+#permissionsPage .perms-saved{margin-top:10px;padding:10px 12px;border-radius:10px;background:#e6f4ec;color:#14603b;font-weight:700}
+#permissionsPage .perms-evtgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin:10px 0}
+#permissionsPage .perms-evt{display:flex;align-items:flex-start;gap:10px;padding:10px;border:1px solid #e5e7eb;border-radius:12px;background:#fff;cursor:pointer}
+#permissionsPage .perms-evt input{width:20px;height:20px;margin-top:2px;accent-color:#14724e;flex:none}
+#permissionsPage .perms-evt span b{display:block;font-size:14px}
+#permissionsPage .perms-evt small{display:block;color:#6b7280;font-size:12px}
+#permissionsPage .perms-evt-ico{font-size:20px;flex:none}
+#permissionsPage .perms-notifperm{display:flex;gap:16px;flex-wrap:wrap;margin-top:6px}
+@media (max-width:760px){
+  #permissionsPage .perms-tabs{grid-template-columns:1fr 1fr}
+  #permissionsPage .perms-tab-txt small{display:none}
+  #permissionsPage .perms-utable thead{display:none}
+  #permissionsPage .perms-utable,#permissionsPage .perms-utable tbody,#permissionsPage .perms-utable tr,#permissionsPage .perms-utable td{display:block;width:100%}
+  #permissionsPage .perms-utable tr{border:1px solid #e5e7eb;border-radius:12px;padding:8px 10px;margin:8px 0;background:#fff}
+  #permissionsPage .perms-utable td{border:0;padding:4px 0}
+  #permissionsPage .perms-utable td[data-label]::before{content:attr(data-label) ": ";color:#6b7280;font-size:12px}
+}

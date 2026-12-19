@@ -28,7 +28,12 @@
 
     // الأنواع الموجودة فعلياً بالنظام (script.js → notify، و activity-log.js). push: هل يدعمها الـ Worker حالياً
     var BASE_TYPES = [
-        { key: "task",      name: "المهام", desc: "عند إضافة مهمة جديدة أو إنجاز مهمة", icon: "✅", push: true },
+        { key: "task",      name: "المهام (قديم)", desc: "إشعارات المهام القديمة قبل تقسيمها لأنواع", icon: "✅", push: true },
+        { key: "task_added",    name: "إضافة مهمة",        desc: "عند إضافة مهمة جديدة لمهندس", icon: "➕", push: true },
+        { key: "task_done",     name: "إنجاز مهمة",        desc: "عند تأشير مهمة كمنجزة (مع ملاحظة أو بدونها)", icon: "✅", push: true },
+        { key: "task_note",     name: "ملاحظة على مهمة",   desc: "عند إضافة ملاحظة أو تحديث على مهمة", icon: "📝", push: true },
+        { key: "task_deferred", name: "تأجيل مهمة",        desc: "عند تأجيل مهمة", icon: "⏸️", push: true },
+        { key: "task_status",   name: "تغيير حالة مهمة",   desc: "عند إعادة فتح مهمة أو تغيير حالتها", icon: "🔄", push: true },
         { key: "purchase",  name: "المشتريات", desc: "عند طلب شراء جديد أو تجهيز طلب", icon: "🛒", push: true },
         { key: "medical",   name: "الأجهزة الطبية", desc: "عند تسجيل جهاز جديد أو تحديث حالة عطل", icon: "🩺", push: true },
         { key: "report",    name: "التقارير اليومية", desc: "عند تسجيل تقرير يومي جديد", icon: "📋", push: false },

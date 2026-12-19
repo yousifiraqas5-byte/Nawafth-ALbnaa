@@ -126,7 +126,21 @@
         { id: "engineer", name: "مهندس", desc: "عرض + إضافة وتعديل (بلا حذف) بالأقسام الفنية" },
         { id: "manager", name: "مدير أقسام", desc: "كل العمليات بكل الأقسام" }
     ];
-    function roleSections(roleId) {
+    // قوالب الأدوار المعدَّلة من شاشة الأدوار (settings/roles). الافتراضي = القوالب المبرمجة أعلاه.
+    var roleOverrides = {};
+    var EDITABLE_ROLES = ["viewer", "engineer", "manager"];
+    function clampViewOnly(n) {
+        SECTIONS.forEach(function (s) { if (s.viewOnly && n[s.key]) { n[s.key].add = n[s.key].edit = n[s.key].delete = false; } });
+        return n;
+    }
+    function setRoleOverrides(o) {
+        roleOverrides = {};
+        EDITABLE_ROLES.forEach(function (id) {
+            if (o && o[id] && typeof o[id] === "object") roleOverrides[id] = clampViewOnly(normalize({ sections: o[id].sections || o[id] }));
+        });
+    }
+    function hasRoleOverride(id) { return !!roleOverrides[id]; }
+    function defaultRoleSections(roleId) {
         var out = {};
         SECTIONS.forEach(function (s) {
             var o = { view: true, add: false, edit: false, delete: false };
@@ -138,6 +152,39 @@
         });
         return out;
     }
+    function roleSections(roleId) {
+        if (roleOverrides[roleId]) return JSON.parse(JSON.stringify(roleOverrides[roleId]));
+        return defaultRoleSections(roleId);
+    }
+    // عدد الصلاحيات المفعّلة (كل خانة عرض/إضافة/تعديل/حذف مفعّلة = 1)
+    function countGranted(n) {
+        var c = 0; n = n || {};
+        sectionKeys().forEach(function (k) { ACTIONS.forEach(function (a) { if (n[k] && n[k][a] === true) c++; }); });
+        return c;
+    }
+    // أقصى عدد ممكن (الأقسام القابلة للكتابة 4 خانات، والعرض-فقط خانة واحدة)
+    function maxGrantable() {
+        var c = 0; SECTIONS.forEach(function (s) { c += s.viewOnly ? 1 : ACTIONS.length; }); return c;
+    }
+    // تحديد جماعي على مسودة: mode = all | none | read ؛ group اختياري (اسم المجموعة). لا يمس الأقسام خارج المجموعة.
+    function bulk(draft, mode, group) {
+        var out = normalize({ sections: JSON.parse(JSON.stringify(draft || {})) });
+        SECTIONS.forEach(function (s) {
+            if (group && s.group !== group) return;
+            ACTIONS.forEach(function (a) {
+                if (mode === "none") out[s.key][a] = false;
+                else if (mode === "read") out[s.key][a] = a === "view";
+                else out[s.key][a] = s.viewOnly ? a === "view" : true;
+            });
+        });
+        return out;
+    }
+    function groupNames() {
+        var seen = [], out = [];
+        SECTIONS.forEach(function (s) { if (s.group && seen.indexOf(s.group) === -1) { seen.push(s.group); out.push(s.group); } });
+        return out;
+    }
+
     // أي دور تطابقه المسودة تماماً (أو null إذا مخصّصة)
     function detectRole(normalizedSections) {
         var cur = normalizedSections || {};
@@ -173,6 +220,8 @@
         ADMIN_EMAILS: ADMIN_EMAILS, ACTIONS: ACTIONS, ACTION_LABELS: ACTION_LABELS, SECTIONS: SECTIONS,
         sectionKeys: sectionKeys, isAdminEmail: isAdminEmail, normalize: normalize, can: can,
         ROLES: ROLES, roleSections: roleSections, detectRole: detectRole,
+        setRoleOverrides: setRoleOverrides, hasRoleOverride: hasRoleOverride, defaultRoleSections: defaultRoleSections, EDITABLE_ROLES: EDITABLE_ROLES,
+        countGranted: countGranted, maxGrantable: maxGrantable, bulk: bulk, groupNames: groupNames,
         materialSection: materialSection, normalizePublic: normalizePublic, summary: summary, emptySections: emptySections, toStored: toStored
     };
 });

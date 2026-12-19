@@ -24,7 +24,8 @@
     var state = {
         loaded: false, enforce: false, publicSections: [], publicDraft: null, signedIn: false, uid: null, email: null,
         isAdmin: false, perms: null,
-        users: [], permsByUid: {}, selectedUid: null, draft: null, filter: ""
+        users: [], permsByUid: {}, selectedUid: null, draft: null, filter: "",
+        disabled: false, view: "users", roleSel: null, roleDraft: null, closedGroups: {}, savedMsg: ""
     };
     window.PermState = state;
 
@@ -39,7 +40,7 @@
     // ---------- واجهة برمجية عامة يستخدمها script.js ----------
     window.permCan = function (section, action) {
         return PermCalc.can({
-            signedIn: state.signedIn, isAdmin: state.isAdmin, enforce: state.enforce, publicSections: state.publicSections, perms: state.perms
+            signedIn: state.signedIn && !(state.disabled && !state.isAdmin), isAdmin: state.isAdmin, enforce: state.enforce, publicSections: state.publicSections, perms: state.perms
         }, section, action);
     };
 
@@ -101,6 +102,7 @@
         state.email = user ? (user.email || "") : null;
         state.isAdmin = !!user && PermCalc.isAdminEmail(user.email);
         state.perms = null;
+        state.disabled = false;
 
         // عرض فوري من آخر صلاحيات محفوظة بهذا المتصفح (للواجهة فقط؛ القواعد في Firebase هي الحماية الفعلية)
         // ثم يُتحقق من Firebase بالخلفية ويُصحَّح العرض إن تغيّرت
@@ -110,6 +112,7 @@
                 state.enforce = cached.enforce === true;
                 state.publicSections = PermCalc.normalizePublic(cached.publicSections || []);
                 state.perms = cached.perms || null;
+                state.disabled = !!(state.perms && state.perms.disabled === true);
                 state.loaded = true;
                 applyUi();
             }
@@ -131,6 +134,8 @@
 
             // قراءة الإعدادات وصلاحيات المستخدم بالتوازي (أسرع من الانتظار المتتالي)
             var pAccess = fs.getDoc(fs.doc(database, "settings", "access"));
+            var pRoles = fs.getDoc(fs.doc(database, "settings", "roles"));
+            pRoles.catch(function () {});
             var pPerms = user ? fs.getDoc(fs.doc(database, "permissions", user.uid)) : null;
             if (pPerms) pPerms.catch(function () {});
             pAccess.catch(function () {});
@@ -142,11 +147,18 @@
                 state.publicSections = PermCalc.normalizePublic(s.exists() ? s.data().publicSections : []);
             } catch (e) { console.warn("تعذر قراءة إعدادات الوصول:", e); }
 
+            // قوالب الأدوار المعدَّلة من شاشة الأدوار (إن وُجدت)
+            try {
+                var rs = await pRoles;
+                PermCalc.setRoleOverrides(rs.exists() ? rs.data().roles : {});
+            } catch (e) { /* الافتراضي */ }
+
             if (user) {
                 // صلاحيات هذا المستخدم (مرتبطة بـ uid)
                 try {
                     var p = await pPerms;
                     state.perms = p.exists() ? p.data() : null;
+                    state.disabled = !!(state.perms && state.perms.disabled === true);
                 } catch (e) { console.warn("تعذر قراءة الصلاحيات:", e); }
 
                 // ملف تعريف المستخدم: يُكتب في الخلفية دون تأخير عرض الأقسام
@@ -326,115 +338,300 @@
         }
     };
 
+    // ======================================================================
+    // الواجهة الجديدة: لوحة بأربعة أقسام مستقلة (المستخدمون / الأدوار / صلاحيات الأقسام / الإشعارات)
+    // ======================================================================
+    var VIEWS = [
+        { id: "users",   icon: "👥", name: "إدارة المستخدمين",         sub: "الحسابات والحالة" },
+        { id: "roles",   icon: "🧩", name: "الأدوار الوظيفية",         sub: "قوالب الصلاحيات" },
+        { id: "sections", icon: "🔐", name: "صلاحيات الأقسام والعمليات", sub: "عرض / إضافة / تعديل / حذف" },
+        { id: "notifs",  icon: "🔔", name: "إعدادات الإشعارات",        sub: "من يستلم ماذا" }
+    ];
+    // أنواع الإشعارات التي يتحكم بها المدير لكل مستخدم (المهام التفصيلية + العمل اليومي أولاً)
+    var EVENT_TYPES = ["task_added", "task_done", "task_note", "task_deferred", "task_status", "report"];
+    var OTHER_TYPES = ["purchase", "medical", "material", "general", "task"];
+    function typeMetaOf(k) { return (window.NotifCalc && NotifCalc.typeMeta) ? NotifCalc.typeMeta(k) : { key: k, name: k, icon: "🔔", desc: "" }; }
+    function evtName(k) { return k === "report" ? "العمل اليومي (التقارير)" : typeMetaOf(k).name; }
+
+    function userById(id) { return state.users.filter(function (x) { return x.id === id; })[0]; }
+    function userLabel(u) {
+        var p = state.permsByUid[u.id] || {};
+        return p.appName || u.displayName || u.email || u.id;
+    }
+    function isDisabledUser(u) { var p = state.permsByUid[u.id]; return !!(p && p.disabled === true) || u.status === "disabled"; }
+    function roleNameOf(u) {
+        if (PermCalc.isAdminEmail(u.email)) return { id: "admin", name: "مدير النظام" };
+        var n = PermCalc.normalize(state.permsByUid[u.id]);
+        if (!PermCalc.summary(n)) return { id: "none", name: "بدون صلاحيات" };
+        var r = PermCalc.detectRole(n);
+        if (!r) return { id: "custom", name: "صلاحيات مخصّصة" };
+        return { id: r, name: PermCalc.ROLES.filter(function (x) { return x.id === r; })[0].name };
+    }
+    function savedBanner() { return state.savedMsg ? '<div class="perms-saved" role="status">✅ ' + esc(state.savedMsg) + "</div>" : ""; }
+    function flash(t) { state.savedMsg = t; msg(t); }
+
+    function tabsHtml() {
+        return '<nav class="perms-tabs" role="tablist">' + VIEWS.map(function (v) {
+            return '<button type="button" role="tab" class="perms-tab' + (state.view === v.id ? " is-on" : "") + '" aria-selected="' + (state.view === v.id) + '" onclick="permsView(\'' + v.id + '\')">' +
+                '<span class="perms-tab-ico">' + v.icon + '</span><span class="perms-tab-txt"><b>' + v.name + "</b><small>" + v.sub + "</small></span></button>";
+        }).join("") + "</nav>";
+    }
+
+    function enforceStrip() {
+        return '<div class="perms-strip ' + (state.enforce ? "is-on" : "is-off") + '"><span>' + (state.enforce ? "🔒 فرض الصلاحيات: مفعّل — كل مستخدم يعمل ضمن ما مُنح له" : "🔓 فرض الصلاحيات: غير مفعّل — أي مستخدم مسجّل يستطيع الكتابة حالياً") + "</span>" +
+            '<button type="button" class="perms-btn is-sm ' + (state.enforce ? "is-secondary" : "") + '" onclick="permsToggleEnforce()">' + (state.enforce ? "إيقاف الفرض" : "تفعيل الفرض") + "</button></div>";
+    }
+
+    // ---------- 1) المستخدمون ----------
+    function usersViewHtml() {
+        var q = state.filter.trim().toLowerCase();
+        var users = state.users.filter(function (u) {
+            return !q || String(u.email || "").toLowerCase().indexOf(q) !== -1 || String(u.displayName || "").toLowerCase().indexOf(q) !== -1 ||
+                String((state.permsByUid[u.id] || {}).appName || "").toLowerCase().indexOf(q) !== -1;
+        });
+        var withPerms = Object.keys(state.permsByUid).filter(function (k) { return PermCalc.summary(PermCalc.normalize(state.permsByUid[k])) > 0; }).length;
+        var disabledN = state.users.filter(isDisabledUser).length;
+        var rows = users.map(function (u) {
+            var admin = PermCalc.isAdminEmail(u.email), r = roleNameOf(u), off = isDisabledUser(u);
+            var cnt = admin ? PermCalc.maxGrantable() : PermCalc.countGranted(PermCalc.normalize(state.permsByUid[u.id]));
+            var roleCls = admin ? "is-admin" : (r.id === "none" ? "" : (r.id === "custom" ? "is-custom" : "is-ok"));
+            return "<tr class=\"" + (off ? "is-disabled" : "") + '">' +
+                '<td data-label="المستخدم"><b>' + esc(userLabel(u)) + "</b><small>" + esc(u.email || "(بدون بريد)") + "</small></td>" +
+                '<td data-label="الدور"><span class="perms-badge ' + roleCls + '">' + esc(r.name) + "</span>" + (admin || r.id === "none" ? "" : " <small>" + cnt + " صلاحية</small>") + "</td>" +
+                '<td data-label="الحالة">' + (off ? '<span class="perms-badge is-off">معطّل</span>' : '<span class="perms-badge is-ok">نشط</span>') + "<small>آخر دخول: " + fmtDate(u.lastLoginAt || u.lastSignInAt) + "</small></td>" +
+                '<td data-label="إجراءات" class="perms-acts">' +
+                  '<button type="button" class="perms-btn is-sm" onclick="permsEditUser(\'' + esc(u.id) + '\',\'sections\')">✏️ الصلاحيات</button>' +
+                  '<button type="button" class="perms-btn is-sm is-secondary" onclick="permsEditUser(\'' + esc(u.id) + '\',\'notifs\')">🔔 الإشعارات</button>' +
+                  (admin ? "" : '<button type="button" class="perms-btn is-sm ' + (off ? "" : "is-danger") + '" onclick="permsToggleDisabled(\'' + esc(u.id) + '\')">' + (off ? "✔️ تفعيل الحساب" : "⛔ تعطيل") + "</button>") +
+                "</td></tr>";
+        }).join("");
+        return '<div class="perms-card">' +
+            '<div class="perms-bar"><input id="permsSearch" type="search" placeholder="ابحث بالاسم أو البريد…" value="' + esc(state.filter) + '" oninput="permsSearch(this.value)">' +
+              '<button type="button" class="perms-btn is-secondary" onclick="permsSync()">🔄 مزامنة</button>' +
+              '<button type="button" class="perms-btn is-secondary" onclick="ActivityLog.open()">📜 سجل النشاط</button>' +
+              '<button type="button" class="perms-btn is-secondary" onclick="CompanySettings.openEngineers()">👨‍💼 المهندسون</button></div>' +
+            '<p class="perms-muted">' + state.users.length + " مستخدم — " + withPerms + " لديهم صلاحيات" + (disabledN ? " — " + disabledN + " معطّل" : "") + ". المستخدم الذي لم يفتح الموقع بعد يظهر بزر المزامنة.</p>" +
+            '<div class="perms-table-wrap"><table class="perms-table perms-utable"><thead><tr><th>المستخدم</th><th>الدور الوظيفي</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>' +
+            (rows || '<tr><td colspan="4" class="perms-muted">لا يوجد مستخدمون مطابقون.</td></tr>') + "</tbody></table></div></div>";
+    }
+
+    // ---------- 2) الأدوار ----------
+    function roleCardsHtml() {
+        var max = PermCalc.maxGrantable();
+        var cards = PermCalc.ROLES.map(function (r) {
+            var n = PermCalc.countGranted(PermCalc.roleSections(r.id));
+            var users = state.users.filter(function (u) { return roleNameOf(u).id === r.id; }).length;
+            return '<button type="button" class="perms-rolecard' + (state.roleSel === r.id ? " is-on" : "") + '" onclick="permsRoleSelect(\'' + r.id + '\')">' +
+                '<span class="perms-rc-ico">' + ({ viewer: "👁️", engineer: "🛠️", manager: "🗂️" }[r.id] || "👤") + "</span><b>" + esc(r.name) + "</b><small>" + esc(r.desc) + "</small>" +
+                '<span class="perms-badge is-ok">' + n + " / " + max + " صلاحية</span><small>" + users + " مستخدم</small>" + (PermCalc.hasRoleOverride(r.id) ? '<small class="perms-edited">معدَّل</small>' : "") + "</button>";
+        }).join("");
+        cards += '<button type="button" class="perms-rolecard' + (state.roleSel === "admin" ? " is-on" : "") + '" onclick="permsRoleSelect(\'admin\')"><span class="perms-rc-ico">👑</span><b>مدير النظام</b><small>كل الصلاحيات دائماً ولا تُقيَّد</small><span class="perms-badge is-admin">' + max + " / " + max + " صلاحية</span><small>" + state.users.filter(function (u) { return PermCalc.isAdminEmail(u.email); }).length + " مستخدم</small></button>";
+        return '<div class="perms-rolegrid">' + cards + "</div>";
+    }
+    function rolesViewHtml() {
+        var sel = state.roleSel, body = "";
+        if (sel === "admin") {
+            body = '<div class="perms-card"><b>👑 مدير النظام</b><p class="perms-muted">حساب المدير يملك كل الصلاحيات في كل الأقسام دائماً، ولا يمكن تقييدها أو تعديلها من هنا (هذا حماية للنظام).</p></div>';
+        } else if (sel && state.roleDraft) {
+            var r = PermCalc.ROLES.filter(function (x) { return x.id === sel; })[0];
+            body = '<div class="perms-card"><div class="perms-row"><div><b>' + esc(r.name) + "</b><p class=\"perms-muted\">عدّل صلاحيات هذا الدور. التعديل يغيّر القالب الذي يُطبَّق عند اختيار الدور لأي مستخدم، ويمكنك تطبيقه فوراً على من يحملونه حالياً عند الحفظ.</p></div>" +
+                '<span class="perms-badge is-ok" id="permsCount">' + PermCalc.countGranted(state.roleDraft) + " / " + PermCalc.maxGrantable() + " صلاحية</span></div>" +
+                bulkBarHtml("permsRoleBulk") + permTableHtml(state.roleDraft, "permsRoleToggle", "permsRoleBulk") +
+                '<div class="perms-actions"><button type="button" class="perms-btn" onclick="permsRoleSave()">💾 حفظ الدور</button>' +
+                (PermCalc.hasRoleOverride(sel) ? '<button type="button" class="perms-btn is-secondary" onclick="permsRoleReset()">↩️ استرجاع الافتراضي</button>' : "") + "</div>" + savedBanner() + "</div>";
+        } else {
+            body = '<p class="perms-muted perms-hint">اختر دوراً من البطاقات أعلاه لعرض صلاحياته وتعديلها.</p>';
+        }
+        return roleCardsHtml() + body;
+    }
+
+    // ---------- أدوات الجدول المشتركة ----------
+    function bulkBarHtml(fn, group) {
+        var g = group ? ",'" + esc(group) + "'" : "";
+        return '<div class="perms-bulk"><button type="button" class="perms-btn is-sm is-secondary" onclick="' + fn + "('all'" + g + ')">☑️ تحديد الكل</button>' +
+            '<button type="button" class="perms-btn is-sm is-secondary" onclick="' + fn + "('none'" + g + ')">⬜ إلغاء الكل</button>' +
+            '<button type="button" class="perms-btn is-sm is-secondary" onclick="' + fn + "('read'" + g + ')">👁️ قراءة فقط</button></div>';
+    }
+    function permTableHtml(d, toggleFn, bulkFn) {
+        var head = "<tr><th>اسم القسم</th>" + PermCalc.ACTIONS.map(function (a) { return "<th>" + PermCalc.ACTION_LABELS[a] + "</th>"; }).join("") + "</tr>";
+        return PermCalc.groupNames().map(function (g) {
+            var secs = PermCalc.SECTIONS.filter(function (s) { return s.group === g; });
+            var on = secs.reduce(function (n, s) { return n + PermCalc.ACTIONS.filter(function (a) { return d[s.key][a]; }).length; }, 0);
+            var rows = secs.map(function (s) {
+                return "<tr><td>" + esc(s.name) + (s.viewOnly ? ' <small class="perms-muted">(عرض فقط)</small>' : "") + "</td>" + PermCalc.ACTIONS.map(function (a) {
+                    var disabled = s.viewOnly && a !== "view";
+                    return '<td data-label="' + PermCalc.ACTION_LABELS[a] + '"><input type="checkbox" ' + (d[s.key][a] ? "checked " : "") + (disabled ? "disabled " : "") +
+                        'onchange="' + toggleFn + "('" + s.key + "','" + a + "',this.checked)\"></td>";
+                }).join("") + "</tr>";
+            }).join("");
+            return '<details class="perms-group-d" data-g="' + esc(g) + '" ' + (state.closedGroups[g] ? "" : "open ") + 'ontoggle="permsGroupToggle(this)"><summary><span>📁 ' + esc(g) + '</span><span class="perms-badge">' + secs.length + " أقسام</span></summary>" +
+                bulkBarHtml(bulkFn, g) +
+                '<div class="perms-table-wrap"><table class="perms-table perms-ptable"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table></div></details>";
+        }).join("");
+    }
+    window.permsGroupToggle = function (el) { state.closedGroups[el.getAttribute("data-g")] = !el.open; };
+    function refreshCount(d) { var el = document.getElementById("permsCount"); if (el) el.textContent = PermCalc.countGranted(d) + " / " + PermCalc.maxGrantable() + " صلاحية"; }
+
+    window.permsRoleSelect = function (id) {
+        state.roleSel = id; state.savedMsg = "";
+        state.roleDraft = id === "admin" ? null : PermCalc.normalize({ sections: PermCalc.roleSections(id) });
+        render();
+    };
+    window.permsRoleToggle = function (sec, act, on) { if (state.roleDraft && state.roleDraft[sec]) { state.roleDraft[sec][act] = !!on; refreshCount(state.roleDraft); } };
+    window.permsRoleBulk = function (mode, group) { if (!state.roleDraft) return; state.roleDraft = PermCalc.bulk(state.roleDraft, mode, group); render(); };
+
+    async function writeRoles(roles, okText) {
+        var database = db(); if (!database || !state.isAdmin) return false;
+        try {
+            var fs = await import(FS_URL);
+            await fs.setDoc(fs.doc(database, "settings", "roles"), { roles: roles, updatedAt: fs.serverTimestamp(), updatedBy: state.email || "" }, { merge: false });
+            PermCalc.setRoleOverrides(roles);
+            return true;
+        } catch (e) { console.error(e); msg("تعذر حفظ الأدوار: " + (e.code || e.message), "error"); return false; }
+    }
+    function currentRoleDocs() {
+        var out = {};
+        PermCalc.EDITABLE_ROLES.forEach(function (id) { if (PermCalc.hasRoleOverride(id)) out[id] = { sections: PermCalc.toStored(PermCalc.normalize({ sections: PermCalc.roleSections(id) })) }; });
+        return out;
+    }
+    // تطبيق قالب دور على من يحملونه حالياً (قبل التعديل)
+    async function applyRoleToHolders(roleId, holders, newSections) {
+        var database = db(), fs = await import(FS_URL), n = 0;
+        for (var i = 0; i < holders.length; i++) {
+            var u = holders[i];
+            try {
+                await fs.setDoc(fs.doc(database, "permissions", u.id), { sections: newSections, updatedAt: fs.serverTimestamp(), updatedBy: state.email || "" }, { merge: true });
+                state.permsByUid[u.id] = Object.assign({}, state.permsByUid[u.id] || {}, { sections: newSections });
+                n++;
+            } catch (e) { console.error(e); }
+        }
+        return n;
+    }
+    window.permsRoleSave = async function () {
+        var id = state.roleSel; if (!id || id === "admin" || !state.roleDraft) return;
+        var holders = state.users.filter(function (u) { return roleNameOf(u).id === id && !PermCalc.isAdminEmail(u.email); });
+        var stored = PermCalc.toStored(state.roleDraft);
+        var docs = currentRoleDocs(); docs[id] = { sections: stored };
+        if (!(await writeRoles(docs, ""))) return;
+        var applied = 0;
+        if (holders.length && window.confirm("تم حفظ قالب الدور. هل تطبّق الصلاحيات الجديدة فوراً على " + holders.length + " مستخدم يحملون هذا الدور حالياً؟\n(إن ضغطت إلغاء يبقون بصلاحياتهم القديمة وتظهر لهم «صلاحيات مخصّصة»)")) applied = await applyRoleToHolders(id, holders, stored);
+        state.roleDraft = PermCalc.normalize({ sections: PermCalc.roleSections(id) });
+        flash("تم حفظ الدور" + (applied ? " وتطبيقه على " + applied + " مستخدم" : ""));
+        render();
+    };
+    window.permsRoleReset = async function () {
+        var id = state.roleSel; if (!id || !PermCalc.hasRoleOverride(id)) return;
+        if (!window.confirm("استرجاع الصلاحيات الافتراضية لهذا الدور؟")) return;
+        var docs = currentRoleDocs(); delete docs[id];
+        if (!(await writeRoles(docs, ""))) return;
+        state.roleDraft = PermCalc.normalize({ sections: PermCalc.roleSections(id) });
+        flash("تم استرجاع الدور الافتراضي"); render();
+    };
+
+    // ---------- 3) صلاحيات الأقسام والعمليات ----------
+    function userPickHtml(excludeAdmin) {
+        var opts = state.users.filter(function (u) { return !excludeAdmin || !PermCalc.isAdminEmail(u.email); }).map(function (u) {
+            return '<option value="' + esc(u.id) + '"' + (u.id === state.selectedUid ? " selected" : "") + ">" + esc(userLabel(u) + (u.email && userLabel(u) !== u.email ? " — " + u.email : "")) + "</option>";
+        }).join("");
+        return '<div class="perms-pickrow"><label for="permsPick">المستخدم:</label><select id="permsPick" class="perms-pick" onchange="permsPick(this.value)"><option value="">— اختر مستخدماً —</option>' + opts + "</select></div>";
+    }
+    window.permsPick = function (uid) {
+        state.selectedUid = uid || null; state.savedMsg = "";
+        state.draft = uid ? PermCalc.normalize(state.permsByUid[uid]) : null;
+        render();
+    };
+    window.permsEditUser = function (uid, view) { state.view = view; window.permsPick(uid); window.scrollTo && window.scrollTo(0, 0); };
+
+    function sectionsViewHtml() {
+        var pick = userPickHtml(false), u = state.selectedUid ? userById(state.selectedUid) : null;
+        var pubCard = publicCardHtml();
+        if (!u) return '<div class="perms-card">' + pick + '<p class="perms-muted perms-hint">اختر مستخدماً لتعديل صلاحياته.</p></div>' + pubCard;
+        var p = state.permsByUid[u.id] || {};
+        var nameBox = '<div class="perms-name"><label for="permsAppName">الاسم داخل البرنامج</label><input id="permsAppName" type="text" maxlength="40" placeholder="مثال: م. يوسف" value="' + esc(p.appName || "") + '">' +
+            '<button type="button" class="perms-btn is-sm is-secondary" onclick="permsSaveName()">حفظ الاسم</button></div>';
+        if (PermCalc.isAdminEmail(u.email)) {
+            return '<div class="perms-card">' + pick + "<b>" + esc(u.email) + "</b>" + nameBox + '<p class="perms-muted">حساب المدير: يملك كل الصلاحيات دائماً ولا يمكن تقييدها أو تعديلها من هنا.</p></div>' + pubCard;
+        }
+        var d = state.draft, curRole = PermCalc.detectRole(d), off = isDisabledUser(u);
+        var roleBtns = PermCalc.ROLES.map(function (r) {
+            return '<button type="button" class="perms-btn is-sm is-role' + (curRole === r.id ? " is-on" : "") + '" title="' + esc(r.desc) + '" onclick="permsApplyRole(\'' + r.id + '\')">' + esc(r.name) + "</button>";
+        }).join("");
+        return '<div class="perms-card">' + pick +
+            '<div class="perms-row"><div><b>' + esc(u.email || "") + "</b>" + (off ? ' <span class="perms-badge is-off">معطّل</span>' : "") + '<p class="perms-muted">UID: <code>' + esc(u.id) + "</code></p></div>" +
+              '<span class="perms-badge is-ok" id="permsCount">' + PermCalc.countGranted(d) + " / " + PermCalc.maxGrantable() + " صلاحية</span></div>" +
+            nameBox +
+            '<div class="perms-roles"><span class="perms-muted">دور جاهز:</span> ' + roleBtns + '<span class="perms-muted perms-role-now">' + (curRole ? "الدور الحالي: " + esc(PermCalc.ROLES.filter(function (r) { return r.id === curRole; })[0].name) : "صلاحيات مخصّصة") + "</span></div>" +
+            '<label class="perms-limit"><input type="checkbox" id="permsViewOnly" ' + (p.viewPerms ? "checked " : "") + '> يشاهد شاشة الصلاحيات (قراءة فقط، بدون تعديل)</label>' +
+            '<label class="perms-limit"><input type="checkbox" id="permsMwOnly" ' + (p.mwCurrentOnly ? "checked " : "") + '> النفايات الطبية: يرى الشهر الحالي فقط</label>' +
+            bulkBarHtml("permsBulk") + permTableHtml(d, "permsToggle", "permsBulk") +
+            '<div class="perms-actions"><button type="button" class="perms-btn" onclick="permsSave()">💾 حفظ الصلاحيات</button>' +
+              '<button type="button" class="perms-btn is-danger" onclick="permsRevokeAll()">سحب كل الصلاحيات</button></div>' + savedBanner() + "</div>" + pubCard;
+    }
+    window.permsBulk = function (mode, group) { if (!state.draft) return; state.draft = PermCalc.bulk(state.draft, mode, group); render(); };
+
+    // ---------- 4) الإشعارات ----------
+    function notifsViewHtml() {
+        var pick = userPickHtml(false), u = state.selectedUid ? userById(state.selectedUid) : null;
+        var top = '<div class="perms-card"><div class="perms-row"><div><b>🔔 إعدادات الإشعارات لكل مستخدم</b><p class="perms-muted">اختر المستخدم ثم حدّد أنواع الإشعارات التي تصله ومن يُشعَر بإضافاتهم. الإعدادات العامة (إيقاف مؤقت، أولوية، ساعات الدوام) من مركز الإشعارات.</p></div>' +
+            '<button type="button" class="perms-btn is-secondary" onclick="NotifCenter.open()">⚙️ مركز الإشعارات</button></div>' + pick + "</div>";
+        if (!u) return top + '<p class="perms-muted perms-hint">اختر مستخدماً لضبط إشعاراته.</p>';
+        var muted = Array.isArray((state.permsByUid[u.id] || {}).notifMuted) ? state.permsByUid[u.id].notifMuted : [];
+        function row(k) {
+            var m = typeMetaOf(k);
+            return '<label class="perms-evt"><input type="checkbox" class="permsEvt" value="' + esc(k) + '" ' + (muted.indexOf(k) === -1 ? "checked " : "") + '><span class="perms-evt-ico">' + (k === "report" ? "📋" : m.icon) + "</span><span><b>" + esc(evtName(k)) + "</b><small>" + esc(k === "report" ? "عند تسجيل تقرير يومي جديد" : (m.desc || "")) + "</small></span></label>";
+        }
+        var n = notifPermsOf(state.permsByUid[u.id]);
+        function cb(id, on, t) { return '<label class="perms-limit"><input type="checkbox" id="' + id + '" ' + (on ? "checked " : "") + "> " + t + "</label>"; }
+        return top + '<div class="perms-card"><div class="perms-row"><b>أحداث تصل ' + esc(userLabel(u)) + '</b><span><button type="button" class="perms-btn is-sm is-secondary" onclick="permsEvtAll(true)">الكل</button> <button type="button" class="perms-btn is-sm is-secondary" onclick="permsEvtAll(false)">لا شيء</button></span></div>' +
+            '<p class="perms-muted">المعلَّم = يصله الإشعار. غير المعلَّم = لا يصله ولا يظهر عنده.</p><div class="perms-evtgrid">' + EVENT_TYPES.map(row).join("") + "</div>" +
+            '<details class="perms-group-d"><summary><span>أنواع أخرى</span></summary><div class="perms-evtgrid">' + OTHER_TYPES.map(row).join("") + "</div></details></div>" +
+            notifyPickerHtml(u) +
+            '<div class="perms-card"><b>🛠️ إدارة مركز الإشعارات</b><div class="perms-notifperm">' + cb("permsNpView", n.view, "عرض الإعدادات") + cb("permsNpEdit", n.edit, "تعديل الإعدادات") + cb("permsNpLog", n.log, "إدارة السجل واللوحة") + "</div></div>" +
+            '<div class="perms-actions"><button type="button" class="perms-btn" onclick="permsNotifSave()">💾 حفظ إعدادات الإشعارات</button></div>' + savedBanner();
+    }
+    window.permsEvtAll = function (on) { Array.prototype.forEach.call(document.querySelectorAll("input.permsEvt"), function (i) { i.checked = !!on; }); };
+    window.permsNotifSave = function () {
+        var u = state.selectedUid ? userById(state.selectedUid) : null; if (!u) return;
+        var old = state.permsByUid[u.id] || {};
+        var shown = [], muted = Array.isArray(old.notifMuted) ? old.notifMuted.slice() : [];
+        Array.prototype.forEach.call(document.querySelectorAll("input.permsEvt"), function (i) {
+            shown.push(i.value);
+            var at = muted.indexOf(i.value);
+            if (!i.checked && at === -1) muted.push(i.value);
+            if (i.checked && at !== -1) muted.splice(at, 1);
+        });
+        var sections = old.sections && typeof old.sections === "object" ? old.sections : {};
+        writePerms(u.id, u.email, sections, "تم حفظ إعدادات إشعارات " + userLabel(u), undefined, undefined, undefined, readNotifyInput(), readNotifPermsInput(), muted);
+    };
+
+    // ---------- تعطيل/تفعيل الحساب ----------
+    window.permsToggleDisabled = function (uid) {
+        var u = userById(uid); if (!u || PermCalc.isAdminEmail(u.email) || !state.isAdmin) return;
+        var off = isDisabledUser(u);
+        if (!window.confirm((off ? "تفعيل حساب " : "تعطيل حساب ") + (u.email || "المستخدم") + "؟" + (off ? "" : "\nلن يستطيع الإضافة أو التعديل أو الحذف حتى تعيد تفعيله.") )) return;
+        var old = state.permsByUid[uid] || {};
+        var sections = old.sections && typeof old.sections === "object" ? old.sections : {};
+        writePerms(uid, u.email, sections, (off ? "تم تفعيل حساب " : "تم تعطيل حساب ") + (u.email || "المستخدم"), undefined, undefined, undefined, undefined, undefined, undefined, !off);
+    };
+
+    window.permsView = function (v) { state.view = v; state.savedMsg = ""; render(); };
+
     function render() {
         var box = document.getElementById("permsContent");
         if (!box) return;
-
-        var q = state.filter.trim().toLowerCase();
-        var users = state.users.filter(function (u) {
-            return !q || String(u.email || "").toLowerCase().indexOf(q) !== -1 || String(u.displayName || "").toLowerCase().indexOf(q) !== -1;
-        });
-
-        var rows = users.map(function (u) {
-            var isAdminUser = PermCalc.isAdminEmail(u.email);
-            var n = PermCalc.summary(PermCalc.normalize(state.permsByUid[u.id]));
-            var badge = isAdminUser ? '<span class="perms-badge is-admin">مدير</span>'
-                : (n ? '<span class="perms-badge is-ok">' + n + " قسم</span>" : '<span class="perms-badge">بدون صلاحيات</span>');
-            var status = u.status === "disabled" ? '<span class="perms-badge is-off">معطّل</span>' : "";
-            return '<button type="button" class="perms-user' + (u.id === state.selectedUid ? " is-selected" : "") +
-                '" onclick="permsSelect(\'' + esc(u.id) + '\')">' +
-                '<span class="perms-user-main"><b>' + esc(u.email || "(بدون بريد)") + "</b>" +
-                ((state.permsByUid[u.id] && state.permsByUid[u.id].appName) ? '<small class="perms-appname">الاسم: ' + esc(state.permsByUid[u.id].appName) + "</small>" : "") +
-                '<small>' + esc(u.displayName || "") + (u.displayName ? " · " : "") + "آخر دخول: " + fmtDate(u.lastLoginAt || u.lastSignInAt) + "</small></span>" +
-                '<span>' + badge + status + "</span></button>";
-        }).join("");
-
-        var withPerms = Object.keys(state.permsByUid).filter(function (k) {
-            return PermCalc.summary(PermCalc.normalize(state.permsByUid[k])) > 0;
-        }).length;
-
-        box.innerHTML =
-            '<div class="perms-card">' +
-              '<div class="perms-row"><div><b>فرض الصلاحيات: ' + (state.enforce ? '<span class="perms-on">مفعّل</span>' : '<span class="perms-off">غير مفعّل (الوضع الحالي المفتوح)</span>') + "</b>" +
-              '<p class="perms-muted">' + (state.enforce
-                    ? "كل مستخدم يعمل فقط ضمن ما مُنح له. المدير يملك كل شيء."
-                    : "ما زال أي مستخدم مسجّل يستطيع الإضافة والتعديل كما كان. حدّد صلاحيات المستخدمين أولاً ثم فعّل الفرض.") + "</p></div>" +
-              '<button type="button" class="perms-btn ' + (state.enforce ? "is-secondary" : "") + '" onclick="permsToggleEnforce()">' +
-                (state.enforce ? "إيقاف الفرض" : "تفعيل الفرض") + "</button></div>" +
-            "</div>" +
-            publicCardHtml() +
-            '<div class="perms-bar">' +
-              '<input id="permsSearch" type="search" placeholder="ابحث بالبريد الإلكتروني…" value="' + esc(state.filter) + '" oninput="permsSearch(this.value)">' +
-              '<button type="button" class="perms-btn is-secondary" onclick="permsSync()">🔄 مزامنة المستخدمين</button>' +
-              '<button type="button" class="perms-btn is-secondary" onclick="ActivityLog.open()">📜 سجل النشاط</button>' +
-              '<button type="button" class="perms-btn is-secondary" onclick="NotifCenter.open()">🔔 إدارة الإشعارات</button>' +
-              '<button type="button" class="perms-btn is-secondary" onclick="CompanySettings.openEngineers()">👨‍💼 المهندسون</button>' +
-            "</div>" +
-            '<p class="perms-muted">' + state.users.length + " مستخدم — " + withPerms + " لديهم صلاحيات. المستخدمون الذين لم يفتحوا التطبيق بعد يظهرون بزر المزامنة.</p>" +
-            '<div class="perms-list">' + (rows || '<p class="perms-muted">لا يوجد مستخدمون مطابقون.</p>') + "</div>" +
-            '<div id="permsEditor">' + editorHtml() + "</div>";
-
+        var body = state.view === "roles" ? rolesViewHtml() : state.view === "sections" ? sectionsViewHtml() : state.view === "notifs" ? notifsViewHtml() : usersViewHtml();
+        box.innerHTML = enforceStrip() + tabsHtml() + '<section class="perms-view" id="permsView-' + state.view + '">' + body + "</section>";
         if (!state.isAdmin) applyReadOnly(box);
-
-        // إبقاء المؤشر في خانة البحث بعد إعادة الرسم
         var s = document.getElementById("permsSearch");
         if (s && state.filter) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
     }
 
     // المشاهد (غير المدير): يرى القوائم فقط. الكتابة ممنوعة أيضاً من قواعد Firestore.
     function applyReadOnly(box) {
-        Array.prototype.forEach.call(box.querySelectorAll("input:not(#permsSearch), select, textarea"), function (el) { el.disabled = true; });
+        Array.prototype.forEach.call(box.querySelectorAll("input:not(#permsSearch), select:not(.perms-pick), textarea"), function (el) { el.disabled = true; });
         Array.prototype.forEach.call(box.querySelectorAll("button.perms-btn"), function (b) { b.style.display = "none"; });
-        Array.prototype.forEach.call(box.querySelectorAll(".perms-actions, .perms-roles"), function (b) { b.style.display = "none"; });
-        var s = box.querySelector(".perms-bar"); if (s && !box.querySelector(".perms-ro-note")) s.insertAdjacentHTML("beforebegin", '<p class="perms-muted perms-ro-note">وضع المشاهدة فقط: لا يمكنك تعديل الصلاحيات.</p>');
-    }
-
-    function editorHtml() {
-        if (!state.selectedUid) return "";
-        var u = state.users.filter(function (x) { return x.id === state.selectedUid; })[0];
-        if (!u) return "";
-        if (PermCalc.isAdminEmail(u.email)) {
-            return '<div class="perms-card"><b>' + esc(u.email) + '</b>' + '<div class="perms-name"><label for="permsAppName">الاسم داخل البرنامج</label>' +
-              '<input id="permsAppName" type="text" maxlength="40" placeholder="مثال: م. يوسف" value="' + esc(((state.permsByUid[u.id] || {}).appName) || "") + '">' +
-              '<button type="button" class="perms-btn is-secondary" onclick="permsSaveName()">حفظ الاسم</button></div>' +
-              notifyPickerHtml(u) +
-              '<p class="perms-muted">حساب المدير: يملك كل الصلاحيات دائماً ولا يمكن تقييدها أو تعديلها من هنا.</p></div>';
-        }
-        var d = state.draft;
-        var head = "<tr><th>القسم</th>" + PermCalc.ACTIONS.map(function (a) { return "<th>" + PermCalc.ACTION_LABELS[a] + "</th>"; }).join("") + "</tr>";
-        var lastGroup = null;
-        var body = PermCalc.SECTIONS.map(function (s) {
-            var gh = "";
-            if (s.group && s.group !== lastGroup) {
-                lastGroup = s.group;
-                gh = '<tr class="perms-group"><td colspan="' + (PermCalc.ACTIONS.length + 1) + '">' + esc(s.group) + "</td></tr>";
-            }
-            return gh + "<tr><td>" + esc(s.name) + "</td>" + PermCalc.ACTIONS.map(function (a) {
-                var disabled = s.viewOnly && a !== "view";
-                return '<td><input type="checkbox" ' + (d[s.key][a] ? "checked " : "") + (disabled ? "disabled " : "") +
-                    'onchange="permsToggle(\'' + s.key + "','" + a + "',this.checked)\"></td>";
-            }).join("") + "</tr>";
-        }).join("");
-        var curRole = PermCalc.detectRole(d);
-        var roleBtns = PermCalc.ROLES.map(function (r) {
-            return '<button type="button" class="perms-btn is-role' + (curRole === r.id ? " is-on" : "") + '" title="' + esc(r.desc) + '" onclick="permsApplyRole(\'' + r.id + '\')">' + esc(r.name) + "</button>";
-        }).join("");
-        var roleHtml = '<div class="perms-roles"><span class="perms-muted">دور جاهز:</span> ' + roleBtns + '<span class="perms-muted perms-role-now">' + (curRole ? "الدور الحالي: " + esc(PermCalc.ROLES.filter(function (r) { return r.id === curRole; })[0].name) : "صلاحيات مخصّصة") + "</span></div>";
-        return '<div class="perms-card">' +
-            '<div class="perms-row"><div><b>' + esc(u.email || "") + '</b><p class="perms-muted">معرّف الحساب (UID): <code>' + esc(u.id) + "</code></p></div></div>" +
-            '<div class="perms-name"><label for="permsAppName">الاسم داخل البرنامج</label>' +
-              '<input id="permsAppName" type="text" maxlength="40" placeholder="مثال: م. يوسف" value="' + esc(((state.permsByUid[u.id] || {}).appName) || "") + '">' +
-              '<button type="button" class="perms-btn is-secondary" onclick="permsSaveName()">حفظ الاسم</button></div>' +
-              notifyPickerHtml(u) +
-            notifPermsHtml(u) +
-            '<label class="perms-limit"><input type="checkbox" id="permsViewOnly" ' + (((state.permsByUid[u.id] || {}).viewPerms) ? "checked " : "") + '> يشاهد شاشة الصلاحيات (قراءة فقط، بدون تعديل)</label>' +
-            '<label class="perms-limit"><input type="checkbox" id="permsMwOnly" ' + (((state.permsByUid[u.id] || {}).mwCurrentOnly) ? "checked " : "") + '> النفايات الطبية: يرى الشهر الحالي فقط (لا يفتح الأشهر الأخرى)</label>' +
-            roleHtml +
-            '<div class="perms-table-wrap"><table class="perms-table"><thead>' + head + "</thead><tbody>" + body + "</tbody></table></div>" +
-            '<div class="perms-actions">' +
-              '<button type="button" class="perms-btn" onclick="permsSave()">حفظ الصلاحيات</button>' +
-              '<button type="button" class="perms-btn is-danger" onclick="permsRevokeAll()">سحب كل الصلاحيات</button>' +
-            "</div></div>";
+        Array.prototype.forEach.call(box.querySelectorAll(".perms-actions, .perms-roles, .perms-bulk"), function (b) { b.style.display = "none"; });
+        var s = box.querySelector(".perms-tabs"); if (s && !box.querySelector(".perms-ro-note")) s.insertAdjacentHTML("beforebegin", '<p class="perms-muted perms-ro-note">وضع المشاهدة فقط: لا يمكنك تعديل الصلاحيات.</p>');
     }
 
     // تطبيق دور جاهز على المسودة (لا يُحفظ حتى يضغط المدير «حفظ الصلاحيات»)
@@ -456,10 +653,10 @@
     };
 
     window.permsToggle = function (section, action, checked) {
-        if (state.draft && state.draft[section]) state.draft[section][action] = !!checked;
+        if (state.draft && state.draft[section]) { state.draft[section][action] = !!checked; refreshCount(state.draft); }
     };
 
-    async function writePerms(uid, email, sections, okText, appName, mwOnly, viewPerms, notifyFrom, notifPerms) {
+    async function writePerms(uid, email, sections, okText, appName, mwOnly, viewPerms, notifyFrom, notifPerms, notifMutedNew, disabledNew) {
         var database = db();
         if (!database || !state.isAdmin) return;
         try {
@@ -470,15 +667,16 @@
             if (mwOnly === undefined) mwOnly = !!(state.permsByUid[uid] && state.permsByUid[uid].mwCurrentOnly);
             var oldP = state.permsByUid[uid] || {};
             var nPerms = notifPerms === undefined ? notifPermsOf(oldP) : notifPerms;
-            var nMuted = Array.isArray(oldP.notifMuted) ? oldP.notifMuted : [];
+            var nMuted = Array.isArray(notifMutedNew) ? notifMutedNew : (Array.isArray(oldP.notifMuted) ? oldP.notifMuted : []);
+            var nDisabled = disabledNew === undefined ? oldP.disabled === true : !!disabledNew;
             await fs.setDoc(fs.doc(database, "permissions", uid), {
-                uid: uid, email: email || "", sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms, notifyFrom: notifyFrom, notifyOthers: false, notifPerms: nPerms, notifMuted: nMuted,
+                uid: uid, email: email || "", sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms, notifyFrom: notifyFrom, notifyOthers: false, notifPerms: nPerms, notifMuted: nMuted, disabled: nDisabled,
                 updatedAt: fs.serverTimestamp(), updatedBy: state.email || ""
             });
-            state.permsByUid[uid] = { uid: uid, email: email, sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms, notifyFrom: notifyFrom, notifyOthers: false, notifPerms: nPerms, notifMuted: nMuted };
+            state.permsByUid[uid] = { uid: uid, email: email, sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms, notifyFrom: notifyFrom, notifyOthers: false, notifPerms: nPerms, notifMuted: nMuted, disabled: nDisabled };
             if (uid === state.uid) { state.perms = state.permsByUid[uid]; try { if (typeof updateHeaderAuthUI === "function") updateHeaderAuthUI(); } catch (e) {} }
             state.draft = PermCalc.normalize(state.permsByUid[uid]);
-            msg(okText);
+            flash(okText);
             render();
         } catch (e) {
             console.error(e);
@@ -509,12 +707,6 @@
     window.permsNotifyAll = function (on) {
         Array.prototype.forEach.call(document.querySelectorAll("#permsNotifyBox input.permsNotifyU"), function (i) { i.checked = !!on; });
     };
-
-    function notifPermsHtml(u) {
-        var n = notifPermsOf(state.permsByUid[u.id]);
-        function cb(id, on, t) { return '<label class="perms-limit"><input type="checkbox" id="' + id + '" ' + (on ? "checked " : "") + '> ' + t + "</label>"; }
-        return '<div class="perms-notifperm"><span class="perms-muted">🔔 إدارة الإشعارات:</span>' + cb("permsNpView", n.view, "عرض الإعدادات") + cb("permsNpEdit", n.edit, "تعديل الإعدادات") + cb("permsNpLog", n.log, "إدارة السجل واللوحة") + "</div>";
-    }
 
     function notifyPickerHtml(u) {
         var sel = notifyListOf(u.id);

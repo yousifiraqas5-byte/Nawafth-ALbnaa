@@ -76,8 +76,16 @@ service cloud.firestore {
       return /databases/$(database)/documents/permissions/$(request.auth.uid);
     }
 
+    // حساب عطّله المدير (permissions/{uid}.disabled = true): لا يكتب ولا تُحتسب صلاحياته (المدير نفسه غير مشمول)
+    function isDisabled() {
+      return isSignedIn() && !isAdmin()
+        && exists(myPermPath())
+        && get(myPermPath()).data.get('disabled', false) == true;
+    }
+
     function hasPerm(section, action) {
       return isSignedIn()
+        && !isDisabled()
         && exists(myPermPath())
         && get(myPermPath()).data.get('sections', {}).get(section, {}).get(action, false) == true;
     }
@@ -95,7 +103,7 @@ service cloud.firestore {
 
     // كتابة في قسم: action = add | edit | delete
     function canWrite(section, action) {
-      return isSignedIn() && (isAdmin() || !enforced() || isPublic(section) || hasPerm(section, action));
+      return isSignedIn() && !isDisabled() && (isAdmin() || !enforced() || isPublic(section) || hasPerm(section, action));
     }
 
     // ربط المهندسين بحساباتهم: settings/taskEngineers = { map: { "م. نور": "email" } } (المدير فقط يكتبه)
@@ -114,7 +122,7 @@ service cloud.firestore {
 
     // خزانات الكاز: المحرّر الأصلي دائماً، وغيره فقط بعد تفعيل الفرض ومنحه الصلاحية
     function fuelWrite(action) {
-      return isSignedIn() && (isFuelEditor() || isAdmin() || (enforced() && hasPerm('fuel', action)));
+      return isSignedIn() && !isDisabled() && (isFuelEditor() || isAdmin() || (enforced() && hasPerm('fuel', action)));
     }
 
     // المستخدمون المسجّلون (ملف تعريف يُنشأ عند الدخول)
