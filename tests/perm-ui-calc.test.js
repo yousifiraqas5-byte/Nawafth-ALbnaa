@@ -38,6 +38,11 @@
   t("قواعد: isDisabled معرّفة", /function isDisabled\(\)/.test(rules));
   t("قواعد: canWrite يمنع المعطّل", /function canWrite[\s\S]{0,120}!isDisabled\(\)/.test(rules));
   t("قواعد: hasPerm يمنع المعطّل", /function hasPerm[\s\S]{0,120}!isDisabled\(\)/.test(rules));
-  t("قواعد: المدير غير مشمول بالتعطيل", /function isDisabled\(\)[\s\S]{0,120}!isAdmin\(\)/.test(rules));
+  t("قواعد: المدير غير مشمول بالتعطيل", /function isDisabled\(\)[\s\S]{0,120}!isOwner\(\)/.test(rules));
+  t("قواعد: المدير العام isOwner منفصل", /function isOwner\(\)/.test(rules) && /function isAdmin\(\)[\s\S]{0,60}isOwner\(\) \|\| isDelegate\(\)/.test(rules));
+  t("قواعد: المدير المساعد يعتمد fullAdmin وغير معطّل", /function isDelegate\(\)[\s\S]{0,260}fullAdmin[\s\S]{0,120}disabled/.test(rules));
+  const pm = rules.slice(rules.indexOf("match /permissions/{userId}"), rules.indexOf("match /settings/{documentId}"));
+  t("قواعد permissions: المساعد لا يكتب حساب المدير العام (إنشاء/تعديل/حذف)", /allow create:[\s\S]*isOwnerEmail\(request\.resource/.test(pm) && /allow update:[\s\S]*isOwnerEmail\(resource\.data/.test(pm) && /allow delete:[\s\S]*isOwnerEmail\(resource\.data/.test(pm));
+  t("قواعد permissions: لا write مفتوح للمساعد", !/allow write: if isAdmin\(\)/.test(pm));
   console.log("منطق واجهة الصلاحيات: ", ok, "نجح،", bad, "فشل"); if (bad) process.exit(1);
 })();

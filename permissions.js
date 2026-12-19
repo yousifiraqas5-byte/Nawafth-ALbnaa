@@ -25,7 +25,7 @@
         loaded: false, enforce: false, publicSections: [], publicDraft: null, signedIn: false, uid: null, email: null,
         isAdmin: false, perms: null,
         users: [], permsByUid: {}, selectedUid: null, draft: null, filter: "",
-        disabled: false, view: "users", roleSel: null, roleDraft: null, closedGroups: {}, savedMsg: ""
+        disabled: false, isOwner: false, view: "users", roleSel: null, roleDraft: null, closedGroups: {}, savedMsg: ""
     };
     window.PermState = state;
 
@@ -50,6 +50,8 @@
     // الاسم الذي يحدده المدير لهذا الحساب (يظهر داخل البرنامج بدل البريد). فارغ إن لم يُحدَّد.
     // قيد «النفايات الطبية: الشهر الحالي فقط» (يحدده المدير لمستخدم معيّن؛ المدير نفسه غير مقيّد)
     // مشاهد شاشة الصلاحيات (قراءة فقط): يحدده المدير لمستخدم معيّن
+    // مدير مساعد: يمنحه المدير العام (fullAdmin) ما لم يُعطَّل حسابه — قواعد Firestore تطبق نفس الشرط
+    function isDelegateDoc(p) { return !!p && p.fullAdmin === true && p.disabled !== true; }
     function isViewer() { return !state.isAdmin && !!(state.perms && state.perms.viewPerms === true); }
     // صلاحيات «إدارة الإشعارات» (يمنحها المدير): view / edit / log
     function notifPermsOf(doc) { var n = doc && doc.notifPerms && typeof doc.notifPerms === "object" ? doc.notifPerms : {}; return { view: n.view === true, edit: n.edit === true, log: n.log === true }; }
@@ -100,7 +102,8 @@
         state.signedIn = !!user;
         state.uid = user ? user.uid : null;
         state.email = user ? (user.email || "") : null;
-        state.isAdmin = !!user && PermCalc.isAdminEmail(user.email);
+        state.isOwner = !!user && PermCalc.isAdminEmail(user.email);
+        state.isAdmin = state.isOwner;
         state.perms = null;
         state.disabled = false;
 
@@ -113,6 +116,7 @@
                 state.publicSections = PermCalc.normalizePublic(cached.publicSections || []);
                 state.perms = cached.perms || null;
                 state.disabled = !!(state.perms && state.perms.disabled === true);
+                state.isAdmin = state.isOwner || isDelegateDoc(state.perms);
                 state.loaded = true;
                 applyUi();
             }
@@ -159,6 +163,7 @@
                     var p = await pPerms;
                     state.perms = p.exists() ? p.data() : null;
                     state.disabled = !!(state.perms && state.perms.disabled === true);
+                    state.isAdmin = state.isOwner || isDelegateDoc(state.perms);
                 } catch (e) { console.warn("تعذر قراءة الصلاحيات:", e); }
 
                 // ملف تعريف المستخدم: يُكتب في الخلفية دون تأخير عرض الأقسام
@@ -361,6 +366,7 @@
     function isDisabledUser(u) { var p = state.permsByUid[u.id]; return !!(p && p.disabled === true) || u.status === "disabled"; }
     function roleNameOf(u) {
         if (PermCalc.isAdminEmail(u.email)) return { id: "admin", name: "مدير النظام" };
+        if ((state.permsByUid[u.id] || {}).fullAdmin === true) return { id: "subadmin", name: "مدير مساعد" };
         var n = PermCalc.normalize(state.permsByUid[u.id]);
         if (!PermCalc.summary(n)) return { id: "none", name: "بدون صلاحيات" };
         var r = PermCalc.detectRole(n);
@@ -394,14 +400,15 @@
         var rows = users.map(function (u) {
             var admin = PermCalc.isAdminEmail(u.email), r = roleNameOf(u), off = isDisabledUser(u);
             var cnt = admin ? PermCalc.maxGrantable() : PermCalc.countGranted(PermCalc.normalize(state.permsByUid[u.id]));
-            var roleCls = admin ? "is-admin" : (r.id === "none" ? "" : (r.id === "custom" ? "is-custom" : "is-ok"));
+            var roleCls = (admin || r.id === "subadmin") ? "is-admin" : (r.id === "none" ? "" : (r.id === "custom" ? "is-custom" : "is-ok"));
             return "<tr class=\"" + (off ? "is-disabled" : "") + '">' +
                 '<td data-label="المستخدم"><b>' + esc(userLabel(u)) + "</b><small>" + esc(u.email || "(بدون بريد)") + "</small></td>" +
-                '<td data-label="الدور"><span class="perms-badge ' + roleCls + '">' + esc(r.name) + "</span>" + (admin || r.id === "none" ? "" : " <small>" + cnt + " صلاحية</small>") + "</td>" +
+                '<td data-label="الدور"><span class="perms-badge ' + roleCls + '">' + esc(r.name) + "</span>" + (admin || r.id === "none" || r.id === "subadmin" ? "" : " <small>" + cnt + " صلاحية</small>") + "</td>" +
                 '<td data-label="الحالة">' + (off ? '<span class="perms-badge is-off">معطّل</span>' : '<span class="perms-badge is-ok">نشط</span>') + "<small>آخر دخول: " + fmtDate(u.lastLoginAt || u.lastSignInAt) + "</small></td>" +
                 '<td data-label="إجراءات" class="perms-acts">' +
                   '<button type="button" class="perms-btn is-sm" onclick="permsEditUser(\'' + esc(u.id) + '\',\'sections\')">✏️ الصلاحيات</button>' +
                   '<button type="button" class="perms-btn is-sm is-secondary" onclick="permsEditUser(\'' + esc(u.id) + '\',\'notifs\')">🔔 الإشعارات</button>' +
+                  ((!admin && state.isOwner) ? '<button type="button" class="perms-btn is-sm is-secondary" title="يعمل كالمدير تماماً عدا تعديل المدير العام" onclick="permsToggleFullAdmin(\'' + esc(u.id) + '\')">' + (r.id === "subadmin" ? "👑 إلغاء المدير المساعد" : "👑 صلاحيات كاملة") + "</button>" : "") +
                   (admin ? "" : '<button type="button" class="perms-btn is-sm ' + (off ? "" : "is-danger") + '" onclick="permsToggleDisabled(\'' + esc(u.id) + '\')">' + (off ? "✔️ تفعيل الحساب" : "⛔ تعطيل") + "</button>") +
                 "</td></tr>";
         }).join("");
@@ -550,7 +557,7 @@
         var nameBox = '<div class="perms-name"><label for="permsAppName">الاسم داخل البرنامج</label><input id="permsAppName" type="text" maxlength="40" placeholder="مثال: م. يوسف" value="' + esc(p.appName || "") + '">' +
             '<button type="button" class="perms-btn is-sm is-secondary" onclick="permsSaveName()">حفظ الاسم</button></div>';
         if (PermCalc.isAdminEmail(u.email)) {
-            return '<div class="perms-card">' + pick + "<b>" + esc(u.email) + "</b>" + nameBox + '<p class="perms-muted">حساب المدير: يملك كل الصلاحيات دائماً ولا يمكن تقييدها أو تعديلها من هنا.</p></div>' + pubCard;
+            return '<div class="perms-card">' + pick + "<b>" + esc(u.email) + "</b>" + (state.isOwner ? nameBox : "") + '<p class="perms-muted">حساب المدير العام: يملك كل الصلاحيات دائماً ولا يمكن تقييدها أو تعديلها من هنا.</p></div>' + pubCard;
         }
         var d = state.draft, curRole = PermCalc.detectRole(d), off = isDisabledUser(u);
         var roleBtns = PermCalc.ROLES.map(function (r) {
@@ -613,6 +620,16 @@
         writePerms(uid, u.email, sections, (off ? "تم تفعيل حساب " : "تم تعطيل حساب ") + (u.email || "المستخدم"), undefined, undefined, undefined, undefined, undefined, undefined, !off);
     };
 
+    // منح/سحب «مدير مساعد»: كل صلاحيات المدير عدا التحكم بحساب المدير العام (للمدير العام فقط)
+    window.permsToggleFullAdmin = function (uid) {
+        var u = userById(uid); if (!u || !state.isOwner || PermCalc.isAdminEmail(u.email)) return;
+        var on = (state.permsByUid[uid] || {}).fullAdmin === true;
+        if (!window.confirm((on ? "سحب صلاحيات المدير المساعد من " : "منح صلاحيات كاملة (مدير مساعد) لـ ") + (u.email || "المستخدم") + "؟" + (on ? "" : "\nسيعمل كالمدير تماماً (يعدّل الصلاحيات والإعدادات) عدا أنه لا يستطيع تعديل أو سحب صلاحيات المدير العام."))) return;
+        var old = state.permsByUid[uid] || {};
+        var sections = old.sections && typeof old.sections === "object" ? old.sections : {};
+        writePerms(uid, u.email, sections, (on ? "تم سحب صلاحيات المدير المساعد من " : "تم منح صلاحيات المدير المساعد لـ ") + (u.email || "المستخدم"), undefined, undefined, undefined, undefined, undefined, undefined, undefined, !on);
+    };
+
     window.permsView = function (v) { state.view = v; state.savedMsg = ""; render(); };
 
     function render() {
@@ -655,7 +672,7 @@
         if (state.draft && state.draft[section]) { state.draft[section][action] = !!checked; refreshCount(state.draft); }
     };
 
-    async function writePerms(uid, email, sections, okText, appName, mwOnly, viewPerms, notifyFrom, notifPerms, notifMutedNew, disabledNew) {
+    async function writePerms(uid, email, sections, okText, appName, mwOnly, viewPerms, notifyFrom, notifPerms, notifMutedNew, disabledNew, fullAdminNew) {
         var database = db();
         if (!database || !state.isAdmin) return;
         try {
@@ -668,11 +685,12 @@
             var nPerms = notifPerms === undefined ? notifPermsOf(oldP) : notifPerms;
             var nMuted = Array.isArray(notifMutedNew) ? notifMutedNew : (Array.isArray(oldP.notifMuted) ? oldP.notifMuted : []);
             var nDisabled = disabledNew === undefined ? oldP.disabled === true : !!disabledNew;
+            var nFull = fullAdminNew === undefined ? oldP.fullAdmin === true : !!fullAdminNew;
             await fs.setDoc(fs.doc(database, "permissions", uid), {
-                uid: uid, email: email || "", sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms, notifyFrom: notifyFrom, notifyOthers: false, notifPerms: nPerms, notifMuted: nMuted, disabled: nDisabled,
+                uid: uid, email: email || "", sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms, notifyFrom: notifyFrom, notifyOthers: false, notifPerms: nPerms, notifMuted: nMuted, disabled: nDisabled, fullAdmin: nFull,
                 updatedAt: fs.serverTimestamp(), updatedBy: state.email || ""
             });
-            state.permsByUid[uid] = { uid: uid, email: email, sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms, notifyFrom: notifyFrom, notifyOthers: false, notifPerms: nPerms, notifMuted: nMuted, disabled: nDisabled };
+            state.permsByUid[uid] = { uid: uid, email: email, sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms, notifyFrom: notifyFrom, notifyOthers: false, notifPerms: nPerms, notifMuted: nMuted, disabled: nDisabled, fullAdmin: nFull };
             if (uid === state.uid) { state.perms = state.permsByUid[uid]; try { if (typeof updateHeaderAuthUI === "function") updateHeaderAuthUI(); } catch (e) {} }
             state.draft = PermCalc.normalize(state.permsByUid[uid]);
             flash(okText);

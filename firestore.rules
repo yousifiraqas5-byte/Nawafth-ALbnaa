@@ -43,10 +43,28 @@ service cloud.firestore {
     //   بما مُنح له صراحةً: view / add / edit / delete لكل قسم على حدة.
     // - المدير وحده يكتب في permissions و settings (فلا يستطيع مستخدم تعديل صلاحياته).
     // ==========================================================
-    function isAdmin() {
+    // المدير العام (صاحب النظام): حسابه ثابت بالبريد ولا يستطيع أحد سحب صلاحياته
+    function isOwner() {
       return isSignedIn()
         && request.auth.token.email != null
         && request.auth.token.email.lower() == 'yousif.altaee9@gmail.com';
+    }
+
+    function isOwnerEmail(e) {
+      return e is string && e.lower() == 'yousif.altaee9@gmail.com';
+    }
+
+    // مدير مساعد: يمنحه المدير العام (permissions/{uid}.fullAdmin = true) فيعمل كالمدير تماماً
+    // إلا أنه لا يستطيع تعديل أو سحب صلاحيات المدير العام (انظر match /permissions)
+    function isDelegate() {
+      return isSignedIn()
+        && exists(myPermPath())
+        && get(myPermPath()).data.get('fullAdmin', false) == true
+        && get(myPermPath()).data.get('disabled', false) != true;
+    }
+
+    function isAdmin() {
+      return isOwner() || isDelegate();
     }
 
     function accessSettingsPath() {
@@ -78,7 +96,7 @@ service cloud.firestore {
 
     // حساب عطّله المدير (permissions/{uid}.disabled = true): لا يكتب ولا تُحتسب صلاحياته (المدير نفسه غير مشمول)
     function isDisabled() {
-      return isSignedIn() && !isAdmin()
+      return isSignedIn() && !isOwner()
         && exists(myPermPath())
         && get(myPermPath()).data.get('disabled', false) == true;
     }
@@ -137,7 +155,14 @@ service cloud.firestore {
     // صلاحيات المستخدمين (المدير فقط يكتب؛ المستخدم يقرأ صلاحياته)
     match /permissions/{userId} {
       allow read: if isAdmin() || canViewPerms() || (isSignedIn() && request.auth.uid == userId);
-      allow write: if isAdmin();
+      // المدير العام يكتب كل شيء. المدير المساعد يكتب لكل الحسابات ما عدا حساب المدير العام.
+      allow create: if isOwner()
+        || (isDelegate() && !isOwnerEmail(request.resource.data.get('email', '')));
+      allow update: if isOwner()
+        || (isDelegate() && !isOwnerEmail(request.resource.data.get('email', ''))
+            && !isOwnerEmail(resource.data.get('email', '')));
+      allow delete: if isOwner()
+        || (isDelegate() && !isOwnerEmail(resource.data.get('email', '')));
     }
 
     // إعدادات الوصول (قراءة للجميع لتعرف الواجهة هل الفرض مفعّل؛ الكتابة للمدير)
