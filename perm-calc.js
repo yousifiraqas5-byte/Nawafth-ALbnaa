@@ -123,12 +123,13 @@
     var ENGINEER_WRITE = ["reports", "tasks", "medical", "mechanics", "water", "oxygen", "electricity", "buildings", "fuel"];
     var ROLES = [
         { id: "viewer", name: "مشاهد", desc: "عرض فقط" },
+        { id: "technician", name: "فني", desc: "عرض + إضافة فقط (بلا تعديل أو حذف) بالأقسام الفنية" },
         { id: "engineer", name: "مهندس", desc: "عرض + إضافة وتعديل (بلا حذف) بالأقسام الفنية" },
         { id: "manager", name: "مدير أقسام", desc: "كل العمليات بكل الأقسام" }
     ];
     // قوالب الأدوار المعدَّلة من شاشة الأدوار (settings/roles). الافتراضي = القوالب المبرمجة أعلاه.
     var roleOverrides = {};
-    var EDITABLE_ROLES = ["viewer", "engineer", "manager"];
+    var EDITABLE_ROLES = ["viewer", "technician", "engineer", "manager"];
     function clampViewOnly(n) {
         SECTIONS.forEach(function (s) { if (s.viewOnly && n[s.key]) { n[s.key].add = n[s.key].edit = n[s.key].delete = false; } });
         return n;
@@ -147,6 +148,7 @@
             if (!s.viewOnly) {
                 if (roleId === "manager") { o.add = o.edit = o.delete = true; }
                 else if (roleId === "engineer" && ENGINEER_WRITE.indexOf(s.key) !== -1) { o.add = o.edit = true; }
+                else if (roleId === "technician" && ENGINEER_WRITE.indexOf(s.key) !== -1) { o.add = true; }
             }
             out[s.key] = o;
         });

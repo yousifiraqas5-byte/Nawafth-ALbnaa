@@ -19,7 +19,7 @@
 
     var PRIORITIES = { normal: "عادي", important: "مهم", urgent: "عاجل" };
     // أدوار المستلمين: admin = حساب المدير، والباقي من الأدوار الجاهزة بالصلاحيات (perm-calc.js)
-    var ROLES = { admin: "المدير", manager: "مدير أقسام", engineer: "مهندس", viewer: "مشاهد", custom: "صلاحيات مخصّصة" };
+    var ROLES = { admin: "المدير", manager: "مدير أقسام", engineer: "مهندس", technician: "فني", viewer: "مشاهد", custom: "صلاحيات مخصّصة" };
     var SECTION_NAMES = {
         storage: "المخازن", kitchen: "المطبخ", medical: "الأجهزة الطبية", reports: "التقارير اليومية", purchases: "المشتريات", tasks: "المهام",
         fuel: "خزانات الكاز", water: "معالجة المياه", mechanics: "الميكانيك", buildings: "أبنية المستشفى", ems: "أعمال EMS",

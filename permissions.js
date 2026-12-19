@@ -422,7 +422,7 @@
             var n = PermCalc.countGranted(PermCalc.roleSections(r.id));
             var users = state.users.filter(function (u) { return roleNameOf(u).id === r.id; }).length;
             return '<button type="button" class="perms-rolecard' + (state.roleSel === r.id ? " is-on" : "") + '" onclick="permsRoleSelect(\'' + r.id + '\')">' +
-                '<span class="perms-rc-ico">' + ({ viewer: "👁️", engineer: "🛠️", manager: "🗂️" }[r.id] || "👤") + "</span><b>" + esc(r.name) + "</b><small>" + esc(r.desc) + "</small>" +
+                '<span class="perms-rc-ico">' + ({ viewer: "👁️", technician: "🔧", engineer: "🛠️", manager: "🗂️" }[r.id] || "👤") + "</span><b>" + esc(r.name) + "</b><small>" + esc(r.desc) + "</small>" +
                 '<span class="perms-badge is-ok">' + n + " / " + max + " صلاحية</span><small>" + users + " مستخدم</small>" + (PermCalc.hasRoleOverride(r.id) ? '<small class="perms-edited">معدَّل</small>' : "") + "</button>";
         }).join("");
         cards += '<button type="button" class="perms-rolecard' + (state.roleSel === "admin" ? " is-on" : "") + '" onclick="permsRoleSelect(\'admin\')"><span class="perms-rc-ico">👑</span><b>مدير النظام</b><small>كل الصلاحيات دائماً ولا تُقيَّد</small><span class="perms-badge is-admin">' + max + " / " + max + " صلاحية</span><small>" + state.users.filter(function (u) { return PermCalc.isAdminEmail(u.email); }).length + " مستخدم</small></button>";

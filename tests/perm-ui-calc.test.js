@@ -18,6 +18,9 @@
   const g = P.groupNames()[0], gp = P.bulk(P.emptySections(), "all", g);
   t("التحديد الجماعي لمجموعة لا يمسّ غيرها", P.SECTIONS.every(s => s.group === g ? gp[s.key].view : !gp[s.key].view));
   t("المجموعات معروفة", P.groupNames().length >= 4);
+  const tc = P.roleSections("technician");
+  t("دور فني: عرض لكل الأقسام + إضافة فقط بالفنية (بلا تعديل/حذف)", P.countGranted(tc) > P.countGranted(v) && P.countGranted(tc) < P.countGranted(e) && P.SECTIONS.every(s => !tc[s.key].edit && !tc[s.key].delete) && tc.tasks.add === true && tc.purchases.add === false);
+  t("اكتشاف دور فني", P.detectRole(P.normalize({ sections: tc })) === "technician");
   // تعديل دور
   const before = P.countGranted(P.roleSections("viewer"));
   P.setRoleOverrides({ viewer: { sections: P.toStored(P.bulk(P.emptySections(), "read")) } });
