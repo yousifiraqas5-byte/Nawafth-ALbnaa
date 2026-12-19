@@ -253,7 +253,7 @@
             await fs.updateDoc(fs.doc(db, "tasks", id), data);
             try { var _t = byId(id); if (window.ActivityLog) window.ActivityLog.log("tasks", "edit", (text || act) + (_t ? " — " + _t.text : "")); } catch (e) {}
             if ((act === "defer" || act === "status") && typeof notify === "function") {
-                try { notify(act === "defer" ? "تأجيل مهمة" : "تغيير حالة مهمة", (_own ? _own.engineer + ": " + _own.text : "") + (text ? " — " + text : ""), act === "defer" ? "task_deferred" : "task_status", { page: "tasks" }); } catch (e) {}
+                try { notify(act === "defer" ? "تأجيل مهمة" : "تغيير حالة مهمة", (_own ? _own.engineer + ": " + _own.text : "") + (text ? " — " + text : ""), act === "defer" ? "task_deferred" : "task_status", { page: "tasks", engineer: _own ? _own.engineer : "", taskId: id }); } catch (e) {}
             }
             await getTasks();
             renderOverall();
@@ -291,7 +291,7 @@
             if (kind === "done" || kind === "donenote") { data.completedAt = fs.serverTimestamp(); data.deferredUntil = null; }
             await fs.updateDoc(fs.doc(db, "tasks", id), data);
             try { if (window.ActivityLog) window.ActivityLog.log("tasks", "edit", r.notify.title + " — " + t.text); } catch (e) {}
-            if (typeof notify === "function") notify(r.notify.title, r.notify.body, kind === "inquiry" ? "task_inquiry" : kind === "note" ? "task_note" : "task_done", { page: "tasks", audience: r.audience || undefined });
+            if (typeof notify === "function") notify(r.notify.title, r.notify.body, kind === "inquiry" ? "task_inquiry" : kind === "note" ? "task_note" : "task_done", { page: "tasks", engineer: t.engineer, taskId: id, audience: r.audience || undefined });
             msg(kind === "inquiry" ? "أُرسل الاستفسار إلى " + C.INQUIRY_TARGET.name : kind === "note" ? (r.answered ? "تمت إضافة الملاحظة وإغلاق الاستفسار" : "تمت إضافة الملاحظة") : "تم تأشير إنجاز المهمة");
             await getTasks(); renderOverall();
             return true;
@@ -500,6 +500,10 @@
 
     // ---------- واجهة عامة ----------
     window.TasksUI = {
+        // فتح تفاصيل مهمة محددة (من الإشعارات)
+        openTask: function (id) { if (!byId(id)) return false; detailsDialog(id); return true; },
+        // هل يحق لهذا الحساب إضافة مهمة لهذا المهندس؟ (بعد ربط المهندسين: لنفسه فقط، والمدير للجميع)
+        canAddFor: function (engineer) { return C.canActOn(engMap, myEmail(), isAdminUser(), engineer); },
         render: function () {
             var e = typeof currentEngineer !== "undefined" ? currentEngineer : "";
             if (state.engineer !== e) { state.engineer = e; state.tab = "all"; state.q = ""; state.priority = ""; var s = el("tuSearch"); if (s) s.value = ""; var p = el("tuPrio"); if (p) p.value = ""; closeMenu(); }

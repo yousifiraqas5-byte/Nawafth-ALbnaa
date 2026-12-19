@@ -2451,11 +2451,37 @@ function openNotifPage(page) {
     return false;
 }
 
+// يفتح المهمة نفسها: صفحة مهندسها ثم تفاصيل المهمة. للإشعارات القديمة (بلا taskId) يُستنتج المهندس والمهمة من نص الإشعار.
+async function openTaskFromNotification(n) {
+    try {
+        let eng = n.engineer || "";
+        const body = String(n.body || "");
+        if (!eng) eng = ENGINEERS.slice().sort((a, b) => b.length - a.length).find(e => body.indexOf(e) !== -1) || "";
+        if (!eng) { openNotifPage("tasks"); return; }
+        await openEngineerTasks(eng);
+        let id = n.taskId || "";
+        if (!id) {
+            const t = (tasksCache || []).find(x => x.engineer === eng && x.text && body.indexOf(String(x.text).trim()) !== -1);
+            if (t) id = t.id;
+        }
+        if (id && window.TasksUI && window.TasksUI.openTask) {
+            if (!window.TasksUI.openTask(id)) showMessage("هذه المهمة لم تعد موجودة (ربما حُذفت)", "error");
+        }
+    } catch (e) {
+        console.error("openTaskFromNotification:", e);
+        openNotifPage("tasks");
+    }
+}
+
 function openNotificationTarget(id) {
     const n = notificationsCache.find(x => String(x.id) === String(id));
     if (!n) return;
     if (n.type === "medical" && n.faultId) {
         openMedicalFaultById(n.faultId);
+        return;
+    }
+    if (n.taskId || n.type === "task" || String(n.type).indexOf("task_") === 0) {
+        openTaskFromNotification(n);
         return;
     }
     if (!openNotifPage(n.page || n.section || n.type)) {
@@ -2559,6 +2585,8 @@ async function notify(title, body, type = "general", meta = {}) {
         if (meta.eventId) notificationDoc.eventId = meta.eventId;
         if (meta.faultId) notificationDoc.faultId = meta.faultId;
         if (meta.page) notificationDoc.page = meta.page;
+        if (meta.taskId) notificationDoc.taskId = String(meta.taskId);
+        if (meta.engineer) notificationDoc.engineer = String(meta.engineer);
         if (Array.isArray(meta.audience) && meta.audience.length) notificationDoc.audience = meta.audience.map(function (x) { return String(x).toLowerCase(); });
 
         const ref = await addDoc(
@@ -2579,6 +2607,8 @@ async function notify(title, body, type = "general", meta = {}) {
                 type: type,
                 faultId: meta.faultId || undefined,
                 page: meta.page || undefined,
+                taskId: meta.taskId || undefined,
+                engineer: meta.engineer || undefined,
                 _seen: true
             });
 
@@ -3241,7 +3271,7 @@ async function addTask() {
             "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js"
         );
 
-        await addDoc(
+        const _newTaskRef = await addDoc(
             collection(
                 db,
                 TASKS_COLLECTION
@@ -3303,7 +3333,8 @@ async function addTask() {
         notify(
             "مهمة جديدة",
             "تمت إضافة مهمة للمهندس " + currentEngineer + ": " + text,
-            "task_added"
+            "task_added",
+            { page: "tasks", engineer: currentEngineer, taskId: _newTaskRef && _newTaskRef.id }
         );
 
         await getTasks();
@@ -3691,7 +3722,8 @@ async function completeTask(
         notify(
             "تم إنجاز مهمة",
             "أنجز " + (task ? task.engineer : "") + ": " + (task ? task.text : ""),
-            "task_done"
+            "task_done",
+            { page: "tasks", engineer: task ? task.engineer : "", taskId: id }
         );
 
         showMessage(
