@@ -452,7 +452,7 @@
             '<button type="button" class="perms-btn is-sm is-secondary" onclick="' + fn + "('none'" + g + ')">⬜ إلغاء الكل</button>' +
             '<button type="button" class="perms-btn is-sm is-secondary" onclick="' + fn + "('read'" + g + ')">👁️ قراءة فقط</button></div>';
     }
-    function permTableHtml(d, toggleFn, bulkFn) {
+    function permTableHtml(d, toggleFn, bulkFn, extras) {
         var head = "<tr><th>اسم القسم</th>" + PermCalc.ACTIONS.map(function (a) { return "<th>" + PermCalc.ACTION_LABELS[a] + "</th>"; }).join("") + "</tr>";
         return PermCalc.groupNames().map(function (g) {
             var secs = PermCalc.SECTIONS.filter(function (s) { return s.group === g; });
@@ -462,7 +462,7 @@
                     var disabled = s.viewOnly && a !== "view";
                     return '<td data-label="' + PermCalc.ACTION_LABELS[a] + '"><input type="checkbox" ' + (d[s.key][a] ? "checked " : "") + (disabled ? "disabled " : "") +
                         'onchange="' + toggleFn + "('" + s.key + "','" + a + "',this.checked)\"></td>";
-                }).join("") + "</tr>";
+                }).join("") + "</tr>" + ((extras && extras[s.key]) ? '<tr class="perms-extra"><td colspan="' + (PermCalc.ACTIONS.length + 1) + '">' + extras[s.key] + "</td></tr>" : "");
             }).join("");
             return '<details class="perms-group-d" data-g="' + esc(g) + '" ' + (state.closedGroups[g] ? "" : "open ") + 'ontoggle="permsGroupToggle(this)"><summary><span>📁 ' + esc(g) + '</span><span class="perms-badge">' + secs.length + " أقسام</span></summary>" +
                 bulkBarHtml(bulkFn, g) +
@@ -562,8 +562,7 @@
             nameBox +
             '<div class="perms-roles"><span class="perms-muted">دور جاهز:</span> ' + roleBtns + '<span class="perms-muted perms-role-now">' + (curRole ? "الدور الحالي: " + esc(PermCalc.ROLES.filter(function (r) { return r.id === curRole; })[0].name) : "صلاحيات مخصّصة") + "</span></div>" +
             '<label class="perms-limit"><input type="checkbox" id="permsViewOnly" ' + (p.viewPerms ? "checked " : "") + '> يشاهد شاشة الصلاحيات (قراءة فقط، بدون تعديل)</label>' +
-            '<label class="perms-limit"><input type="checkbox" id="permsMwOnly" ' + (p.mwCurrentOnly ? "checked " : "") + '> النفايات الطبية: يرى الشهر الحالي فقط</label>' +
-            bulkBarHtml("permsBulk") + permTableHtml(d, "permsToggle", "permsBulk") +
+            bulkBarHtml("permsBulk") + permTableHtml(d, "permsToggle", "permsBulk", { medwaste: '<label class="perms-limit perms-sub"><input type="checkbox" id="permsMwOnly" ' + (p.mwCurrentOnly ? "checked " : "") + '> ↳ يرى الشهر الحالي فقط (لا يفتح الأشهر الأخرى)</label>' }) +
             '<div class="perms-actions"><button type="button" class="perms-btn" onclick="permsSave()">💾 حفظ الصلاحيات</button>' +
               '<button type="button" class="perms-btn is-danger" onclick="permsRevokeAll()">سحب كل الصلاحيات</button></div>' + savedBanner() + "</div>" + pubCard;
     }

@@ -35,7 +35,7 @@
     function denied(t) {
         if (mayAct(t)) return false;
         var e = engMap && engMap[t.engineer];
-        msg("هذه المهمة مسندة إلى " + t.engineer + (e ? "" : " (غير مربوط بحساب)") + " — الإجراءات عليها للمهندس المعني أو الإدارة فقط", "error");
+        msg("⛔ لا يمكنك التغيير على مهمة مهندس آخر — هذه المهمة مسندة إلى " + t.engineer + (e ? "" : " (غير مربوط بحساب)") + "، والإجراءات عليها له أو للإدارة فقط", "error");
         return true;
     }
     function fmtAt(ms) { return ms ? new Date(ms).toLocaleString("ar-IQ", { dateStyle: "short", timeStyle: "short" }) : ""; }
@@ -185,7 +185,7 @@
         if (!b || !card) return;
         var id = card.getAttribute("data-id"), act = b.getAttribute("data-act");
         if (act === "menu") { openMenu(b, id); return; }
-        if (act === "open") { detailsDialog(id); return; }
+        if (act === "open") { var _ot = byId(id); if (_ot && !mayAct(_ot)) denied(_ot); detailsDialog(id); return; }
         if (act === "toggle") { var t = byId(id); if (t) setStatus(id, C.status(t) === "completed" ? "pending" : "completed"); }
     }
 

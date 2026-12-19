@@ -153,3 +153,6 @@ html:not(.perms-ready) #homePage .main-grid::before {
   #permissionsPage .perms-btn{flex:1 1 auto}
   #permissionsPage .perms-acts .perms-btn{flex:1 1 30%;padding:8px 6px}
 }
+
+#permissionsPage .perms-table tr.perms-extra td{text-align:right;background:#f6faf8;padding:6px 14px}
+#permissionsPage .perms-sub{margin:0;font-weight:600;color:#14603b}
