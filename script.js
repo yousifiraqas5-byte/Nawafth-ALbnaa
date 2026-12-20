@@ -2766,14 +2766,18 @@ function ingestNotifications(isFirstLoad) {
 }
 
 // الإشعارات الخاصة (مثل استفسار مهمة) تُحفظ في مجموعة منفصلة لا يقرؤها إلا المذكور بها والمدير (قواعد Firestore)
-function startPrivateNotificationsListener() {
+// ملاحظة: لا تستخدم المتغيّر currentUser هنا — يُعرَّف لاحقاً بالملف (let) فيسبب خطأ «before initialization» أثناء بدء التطبيق.
+function startPrivateNotificationsListener(user) {
     const db = getFirestoreDB();
-    const email = (currentUser && currentUser.email) ? String(currentUser.email).toLowerCase() : "";
+    let u = user || null;
+    if (!u) { try { u = window.firebaseAuth && window.firebaseAuth.currentUser; } catch (e) { u = null; } }
+    const email = (u && u.email) ? String(u.email).toLowerCase() : "";
     if (!db || email === notifPrivEmail) return;
     if (notifPrivUnsub) { try { notifPrivUnsub(); } catch (e) {} notifPrivUnsub = null; }
     notifPrivEmail = email;
+    const hadPriv = notifPrivRaw.length > 0;
     notifPrivRaw = []; notifFirstPriv = true;
-    if (!email) { ingestNotifications(true); return; }
+    if (!email) { if (hadPriv) ingestNotifications(true); return; }
 
     import("https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js")
         .then(({ collection, query, where, orderBy, limit, onSnapshot }) => {
@@ -7971,7 +7975,7 @@ function handleAuthStateChanged(user, authInstance) {
   currentUser = user || null;
   authUserUid = user ? user.uid : null;
   updateHeaderAuthUI();
-  try { if (typeof startPrivateNotificationsListener === "function") startPrivateNotificationsListener(); } catch (e) {}
+  try { if (typeof startPrivateNotificationsListener === "function") startPrivateNotificationsListener(user || null); } catch (e) {}
 
   // تحميل صلاحيات المستخدم وتحديث ملف تعريفه (permissions.js)
   if (typeof permsOnAuth === "function") {

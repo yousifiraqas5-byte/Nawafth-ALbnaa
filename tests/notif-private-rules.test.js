@@ -12,4 +12,9 @@ t("التعديل والحذف للمدير فقط", () => assert.ok(/allow upda
 t("الإنشاء يتطلب audience قائمة غير فارغة", () => assert.ok(/audience is list/.test(blk) && /size\(\) > 0/.test(blk)));
 t("notify يكتب الموجّه إلى notifications_private ويضيف المدير", () => { assert.ok(/isPrivate \? "notifications_private"/.test(script)); assert.ok(/OWNER_NOTIFY_EMAIL/.test(script)); });
 t("المستمع الخاص يستعلم بـ array-contains على بريد المستخدم", () => assert.ok(/where\("audience", "array-contains", email\)/.test(script)));
+t("المستمع الخاص لا يلمس currentUser (let معرَّف متأخراً → خطأ TDZ عند البدء)", () => {
+  const a = script.indexOf("function startPrivateNotificationsListener"), b = script.indexOf("function startNotificationsListener");
+  const body = script.slice(a, b).replace(/\/\/.*$/gm, "");
+  assert.ok(a > 0 && b > a); assert.ok(!/(?<![.\w])currentUser\b/.test(body));
+});
 console.log("\nنجح " + ok + " / فشل " + bad); process.exit(bad ? 1 : 0);
