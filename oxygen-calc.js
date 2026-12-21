@@ -203,7 +203,7 @@
     function monthLabel(ym) { var p = String(ym).split("-"); return MONTHS_AR[Number(p[1]) - 1] + " " + p[0]; }
     function nextYm(ym) { var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) + 1; if (m > 12) { m = 1; y++; } return y + "-" + z2(m); }
     // جدول التعبئة لكل شهر. مصدران لا يتكرران:
-    //  - «من القراءات»: كل صعود في المستوى بين قراءتين (أكبر من minFill) = تعبئة، و«هدر اثناء التعبئة» قبلها يُسجَّل كهدر منفصل
+    //  - «من القراءات»: كل صعود في المستوى بين قراءتين (أكبر من minFill) = تعبئة، و«هدر اثناء التعبئة» قبلها يُضاف للمعبأ الإجمالي ويُخصم منه (الصافي = الصعود)
     //  - «مسجلة»: عمليات زر «إضافة كمية (تعبئة)»؛ وإذا وُجدت تعبئة مسجلة بنفس اليوم (±يوم) تُهمل تعبئة القراءات المقابلة لها
     //  - أول قراءة بالسجل تُعدّ «تعبئة أولية» (opts.initial !== false) بافتراض أن الخزان كان فارغاً قبلها
     function monthlyFills(rows, opts) {
@@ -216,7 +216,7 @@
             if (!prev) { if (opts.initial !== false) fills.push({ date: r.date, litres: Number(r.liters), waste: 0, src: "initial" }); }
             else if (Number(r.liters) > Number(prev.liters)) {
                 var d = Number(r.liters) - Number(prev.liters);
-                if (d >= minFill) fills.push({ date: r.date, litres: d, waste: pend, src: "readings" }); else small++;
+                if (d >= minFill) fills.push({ date: r.date, litres: d + pend, waste: pend, src: "readings" }); else small++;   // المعبأ الإجمالي = الصعود + الهدر أثناء التعبئة؛ الصافي = الصعود
                 pend = 0;
             }
             prev = r;
