@@ -54,3 +54,11 @@
 #oxygenPage .ox-card.is-fill{border-right-color:#0f766e}
 #oxygenPage .ox-card.is-waste{border-right-color:#c2410c}
 #oxygenPage .ox-card.is-net{border-right-color:#166534;background:#f0fdf4}
+.ox-box .ox-seg{display:flex;gap:6px;margin-bottom:6px}
+.ox-box .ox-seg button{flex:1;padding:8px 6px;font-size:13px;background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+.ox-box .ox-seg button.is-on{background:#176b45;color:#fff;border-color:#176b45}
+.ox-box .ox-calc{margin-top:10px;display:flex;flex-direction:column;gap:4px}
+.ox-box .ox-cr{display:flex;justify-content:space-between;padding:7px 10px;border-radius:8px;background:#f1f5f9;font-size:14px}
+.ox-box .ox-cr.is-waste{background:#fff1e6;color:#c2410c}
+.ox-box .ox-cr.is-net{background:#e7f6ec;color:#166534;font-weight:800}
+#oxygenPage .ox-refills .ox-wastec{color:#c2410c}

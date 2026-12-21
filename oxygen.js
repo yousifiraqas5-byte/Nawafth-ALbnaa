@@ -11,7 +11,7 @@
             return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
         });
     }
-    function fmt(n) { return Number(n).toLocaleString("en-US", { maximumFractionDigits: 0 }); }
+    function fmt(n) { return Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 }); }
     function fd(s) { return s ? String(s).split("-").reverse().join("/") : "—"; }   // DD/MM/YYYY
     function todayISO() {
         var d = new Date();
@@ -47,7 +47,7 @@
             state.rows = [];
             snap.forEach(function (d) {
                 var v = d.data() || {};
-                state.rows.push({ id: d.id, liters: v.liters, date: v.date, notes: v.notes, by: v.createdBy, type: v.type, refillLiters: v.refillLiters, wasteLiters: v.wasteLiters,
+                state.rows.push({ id: d.id, liters: v.liters, date: v.date, notes: v.notes, by: v.createdBy, type: v.type, refillLiters: v.refillLiters, wasteLiters: v.wasteLiters, method: v.method, netLiters: v.netLiters, readBeforeVent: v.readBeforeVent, readAfterVent: v.readAfterVent, readAfterFill: v.readAfterFill,
                     ts: v.ts != null ? v.ts : (v.createdAt && v.createdAt.toMillis ? v.createdAt.toMillis() : 0) });
             });
             state.loaded = true;
@@ -74,9 +74,9 @@
         var lr = ov.lastRefill, who = lr && lr.by && String(lr.by).indexOf("@") < 0 ? " · " + esc(lr.by) : "";
         return '<div class="ox-cards">' +
             card("آخر عملية تعبئة", lr ? "+" + fmt(lr.refillLiters) + " لتر" : "—", lr ? esc(C.stamp(lr)) + who : "لا توجد تعبئات", "is-fill") +
-            card("إجمالي الكميات المضافة", fmt(rt.litres) + " لتر", rt.count + " عملية · " + esc(per), "is-fill") +
+            card("إجمالي الكمية المعبأة", fmt(rt.litres) + " لتر", rt.count + " عملية · " + esc(per), "is-fill") +
             card("إجمالي الهدر", fmt(rt.waste) + " لتر", (rt.wastePct !== null ? rt.wastePct + "% من المعبأ · " : "") + esc(per), "is-waste") +
-            card("صافي التعبئة", fmt(rt.net) + " لتر", esc(per), "is-net") + '</div>';
+            card("صافي الكمية المضافة", fmt(rt.net) + " لتر", esc(per), "is-net") + '</div>';
     }
     var _focusSearch = false;
     function restoreSearchFocus() {
@@ -123,8 +123,9 @@
                 html += '<div class="ox-wrap"><table class="ox-table ox-refills"><thead><tr><th>التاريخ والوقت</th><th>العملية</th><th>الهدر</th><th>ملاحظات</th><th></th></tr></thead><tbody>';
                 refs.forEach(function (r) {
                     var who = r.by && String(r.by).indexOf("@") < 0 ? String(r.by) : "";
-                    var tm = window.OxygenCalc.timeOf(r.ts), w = Number(r.wasteLiters) > 0 ? Number(r.wasteLiters) : 0;
-                    html += "<tr><td>" + esc(fd(r.date)) + (tm ? " <small>" + tm + "</small>" : "") + (who ? '<small class="ox-by">' + esc(who) + "</small>" : "") + '</td><td><b class="ox-up">تعبئة +' + fmt(r.refillLiters) + '</b> لتر<small class="ox-by">الصافي: ' + fmt(Number(r.refillLiters) - w) + ' لتر</small></td><td>الهدر: ' +
+                    var tm = window.OxygenCalc.timeOf(r.ts), w = Number(r.wasteLiters) > 0 ? Number(r.wasteLiters) : 0, det = window.OxygenCalc.refillDetail(r);
+                    html += "<tr><td>" + esc(fd(r.date)) + (tm ? " <small>" + tm + "</small>" : "") + (who ? '<small class="ox-by">' + esc(who) + "</small>" : "") + '</td><td><b class="ox-up">تعبئة +' + fmt(r.refillLiters) + '</b> لتر<small class="ox-by">الصافي: ' + fmt(Number(r.refillLiters) - w) + ' لتر · ' + esc(det.label) + '</small>' +
+                        (det.readings ? '<small class="ox-by">قبل التنفيس ' + fmt(det.readings.before) + ' · بعد التنفيس ' + fmt(det.readings.after) + ' · بعد الملء ' + fmt(det.readings.full) + '</small>' : "") + '</td><td class="ox-wastec">الهدر: ' +
                         fmt(w) + " لتر</td><td>" + esc(r.notes || "") +
                         '</td><td><button type="button" class="ox-btn is-del" onclick="oxygenDelete(\'' + esc(r.id) + '\')">حذف</button></td></tr>';
                 });
@@ -192,8 +193,8 @@
         var r = window.OxygenCalc.summarize(readingsOnly(), state.from, state.to);
         var rt = window.OxygenCalc.refillTotals(state.rows, state.from, state.to);
         var line = function (k, v) { return '<div class="ox-line"><span>' + k + '</span><b>' + v + '</b></div>'; };
-        var rtLines = rt.count ? line("عدد عمليات التعبئة", rt.count + " عملية") + line("إجمالي الكميات المضافة", fmt(rt.litres) + " لتر") +
-            line("إجمالي الهدر", fmt(rt.waste) + " لتر" + (rt.wastePct !== null ? " (" + rt.wastePct + "% من المعبأ)" : "")) + line("صافي الكميات المضافة", fmt(rt.net) + " لتر") :
+        var rtLines = rt.count ? line("عدد عمليات التعبئة", rt.count + " عملية") + line("إجمالي الكمية المعبأة", fmt(rt.litres) + " لتر") +
+            line("إجمالي الهدر", fmt(rt.waste) + " لتر" + (rt.wastePct !== null ? " (" + rt.wastePct + "% من المعبأ)" : "")) + line("صافي الكمية المضافة", fmt(rt.net) + " لتر") :
             line("عمليات التعبئة", "لا توجد ضمن هذه الفترة");
         if (!(r.days > 0 || r.consumption > 0)) return rt.count ? '<div class="ox-res">' + rtLines + '<small class="ox-muted">لا توجد قراءات كافية لحساب الصرف ضمن هذه الفترة.</small></div>' : '<div class="ox-res">' + rtLines + '<small class="ox-muted">لا توجد قراءات كافية لحساب الصرف ضمن هذه الفترة.</small></div>';
         return '<div class="ox-res">' +
@@ -252,29 +253,62 @@
 
     window.oxygenAddRefill = function () {
         if (!guard(function () { window.oxygenAddRefill(); }, "add")) return;
+        var C = window.OxygenCalc, method = "direct";
         var m = document.createElement("div");
         m.className = "ox-modal";
+        var num = function (id, ph) { return '<input type="number" inputmode="decimal" step="any" min="0" max="100000" id="' + id + '" placeholder="' + ph + '">'; };
         m.innerHTML = '<div class="ox-box"><h3>إضافة كمية أوكسجين (تعبئة)</h3>' +
-            '<label>تاريخ الإضافة</label><input type="date" id="oxRDate" value="' + todayISO() + '">' +
-            '<label>الكمية المضافة (لتر)</label><input type="number" inputmode="numeric" min="1" max="100000" id="oxRLit" placeholder="مثال: 5000">' +
-            '<label>الهدر أثناء التعبئة (لتر، اختياري)</label><input type="number" inputmode="numeric" min="0" max="100000" id="oxRWaste" placeholder="0">' +
+            '<div class="ox-seg"><button type="button" class="is-on" data-m="direct">إدخال الكمية مباشرة</button><button type="button" data-m="readings">الحساب من ثلاث قراءات</button></div>' +
+            '<label>تاريخ التعبئة</label><input type="date" id="oxRDate" value="' + todayISO() + '">' +
+            '<div id="oxPDirect"><label>كمية التعبئة (لتر)</label>' + num("oxRLit", "مثال: 5000") +
+            '<label>كمية الهدر (لتر، اختياري)</label>' + num("oxRWaste", "0") + '</div>' +
+            '<div id="oxPRead" style="display:none"><label>القراءة قبل التنفيس (لتر)</label>' + num("oxRBefore", "مثال: 2700") +
+            '<label>القراءة بعد التنفيس (لتر)</label>' + num("oxRAfter", "مثال: 2500") +
+            '<label>القراءة بعد الملء (لتر)</label>' + num("oxRFull", "مثال: 8600") + '</div>' +
             '<label>ملاحظات (اختياري)</label><input type="text" id="oxRNotes">' +
+            '<div class="ox-calc" id="oxRCalc"></div>' +
             '<div class="ox-err" id="oxRErr"></div>' +
             '<div class="ox-row"><button class="ox-save" id="oxRSave">حفظ</button><button class="ox-cancel" id="oxRCancel">إلغاء</button></div></div>';
         document.body.appendChild(m);
-        m.querySelector("#oxRLit").focus();
+        var $ = function (id) { return m.querySelector("#" + id); };
         function close() { m.remove(); }
-        m.querySelector("#oxRCancel").onclick = close;
+        function current() {
+            return C.computeRefill(method, method === "readings" ?
+                { date: $("oxRDate").value, before: $("oxRBefore").value, after: $("oxRAfter").value, full: $("oxRFull").value } :
+                { date: $("oxRDate").value, amount: $("oxRLit").value, waste: $("oxRWaste").value });
+        }
+        // النتائج تظهر مباشرة أثناء الإدخال بدون زر حساب
+        function refresh() {
+            var c = current(), box = $("oxRCalc"), err = $("oxRErr");
+            err.textContent = "";
+            if (c.error && !c.incomplete && c.total === null) { box.innerHTML = ""; err.textContent = c.error; return; }
+            if (c.total === null || (c.error && c.incomplete)) { box.innerHTML = '<small class="ox-muted">' + (method === "readings" ? "أدخل القراءات الثلاث لتظهر النتائج." : "أدخل كمية التعبئة لتظهر النتيجة.") + '</small>'; return; }
+            box.innerHTML = '<div class="ox-cr"><span>إجمالي الكمية المعبأة</span><b>' + fmt(c.total) + ' لتر</b></div>' +
+                '<div class="ox-cr is-waste"><span>إجمالي الهدر</span><b>' + fmt(c.waste) + ' لتر</b></div>' +
+                '<div class="ox-cr is-net"><span>صافي الكمية المضافة</span><b>' + fmt(c.net) + ' لتر</b></div>';
+            if (c.error) err.textContent = c.error;
+        }
+        m.querySelectorAll(".ox-seg button").forEach(function (b) {
+            b.onclick = function () {
+                method = b.getAttribute("data-m");
+                m.querySelectorAll(".ox-seg button").forEach(function (x) { x.classList.toggle("is-on", x === b); });
+                $("oxPDirect").style.display = method === "direct" ? "" : "none";
+                $("oxPRead").style.display = method === "readings" ? "" : "none";
+                refresh();
+            };
+        });
+        m.querySelectorAll("input").forEach(function (i) { i.addEventListener("input", refresh); });
+        refresh();
+        $("oxRLit").focus();
+        $("oxRCancel").onclick = close;
         m.addEventListener("click", function (e) { if (e.target === m) close(); });
-        m.querySelector("#oxRSave").onclick = async function () {
-            var err = m.querySelector("#oxRErr"), btn = m.querySelector("#oxRSave");
-            var date = m.querySelector("#oxRDate").value;
-            var a = Math.round(Number(m.querySelector("#oxRLit").value));
-            var wRaw = m.querySelector("#oxRWaste").value, w = wRaw === "" ? 0 : Math.round(Number(wRaw));
-            var verr = window.OxygenCalc.validateRefill(date, m.querySelector("#oxRLit").value, wRaw);
-            if (verr) { err.textContent = verr; return; }
-            var e = { type: "refill", refillLiters: a, wasteLiters: w, date: date, createdBy: userName(), ts: Date.now() };
-            var notes = m.querySelector("#oxRNotes").value.trim();
+        $("oxRSave").onclick = async function () {
+            var err = $("oxRErr"), btn = $("oxRSave");
+            var c = current();
+            if (!c.ok) { err.textContent = c.error; return; }
+            var date = $("oxRDate").value;
+            var e = Object.assign({ type: "refill", date: date, createdBy: userName(), ts: Date.now() }, c.fields);
+            var notes = $("oxRNotes").value.trim();
             if (notes) e.notes = notes;
             var api = await fsApi(); if (!api) return;
             if (btn.disabled) return;
@@ -282,8 +316,9 @@
             try {
                 e.createdAt = api.fs.serverTimestamp();
                 var ref = await api.fs.addDoc(api.fs.collection(api.db, COL), e);
-                state.rows.push({ id: ref.id, type: "refill", refillLiters: a, wasteLiters: w, date: date, notes: e.notes, by: e.createdBy, ts: e.ts });
-                try { if (window.ActivityLog) window.ActivityLog.log("oxygen", "add", "تعبئة أوكسجين +" + fmt(a) + " لتر" + (w ? " (هدر " + fmt(w) + ")" : "") + " بتاريخ " + fd(date)); } catch (x) {}
+                var row = Object.assign({ id: ref.id, date: date, notes: e.notes, by: e.createdBy, ts: e.ts, type: "refill" }, c.fields);
+                state.rows.push(row);
+                try { if (window.ActivityLog) window.ActivityLog.log("oxygen", "add", "تعبئة أوكسجين (" + (c.method === "readings" ? "بالقراءات" : "مباشرة") + ") إجمالي " + fmt(c.total) + " لتر، هدر " + fmt(c.waste) + "، صافي " + fmt(c.net) + " بتاريخ " + fd(date)); } catch (x) {}
                 close(); render(); msg("تم الحفظ");
             } catch (ex) { console.error(ex); btn.disabled = false; err.textContent = "تعذر الحفظ (تحقق من تسجيل الدخول وقواعد Firestore)."; }
         };

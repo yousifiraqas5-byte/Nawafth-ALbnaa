@@ -101,8 +101,8 @@ t("report consumption equals app", rep.summary.consumption === sm.consumption &&
 t("report refill equals totals", rep.summary.refill.litres === 5000 && rep.summary.refill.net === 4800 && rep.summary.refill.waste === 200);
 t("report readings count", rep.summary.readings === 9);
 const refSec = rep.model.sections[2];
-t("report refill row has name/notes/time", refSec.rows.length === 1 && refSec.rows[0][4] === "حسن" && refSec.rows[0][5] === "تعبئة شهرية" && /\d\d:\d\d/.test(refSec.rows[0][0]));
-t("report totals row", refSec.totals && refSec.totals[1] === "5,000" && refSec.totals[3] === "4,800");
+t("report refill row has name/notes/time", refSec.rows.length === 1 && refSec.rows[0][6] === "حسن" && refSec.rows[0][7] === "تعبئة شهرية" && /\d\d:\d\d/.test(refSec.rows[0][0]));
+t("report totals row", refSec.totals && refSec.totals[3] === "5,000" && refSec.totals[5] === "4,800" && refSec.totals[4] === "200");
 t("report has all sections", rep.model.sections.length === 4 && rep.model.title.indexOf("الأوكسجين") > 0);
 t("report subtitle has period + created", /من 10\/10\/2026 إلى 19\/11\/2026/.test(rep.model.subtitle) && /21\/12\/2026 11:00/.test(rep.model.subtitle));
 const repNone = O.buildReport(rows, "2027-01-01", "2027-01-31", "x");
@@ -130,5 +130,43 @@ t("dates are DD/MM/YYYY", O.fdate("2026-12-05") === "05/12/2026" && !/\d{4}-\d{2
 t("report printDate set", rep.model.printDate === "21/12/2026" && K.buildHtml(rep.model, "").indexOf("21/12/2026") > 0);
 const ovEmpty = O.overview([], "", "");
 t("overview empty safe", ovEmpty.lastReading === null && ovEmpty.lastRefill === null && ovEmpty.refill.count === 0 && ovEmpty.consumption === null);
+
+// ---- الطريقة الثانية: ثلاث قراءات
+const rd3 = (b, a, f) => O.computeRefill("readings", { date: "2026-12-01", before: b, after: a, full: f });
+const c1 = rd3("2700", "2500", "8600");
+t("3-readings: waste 200, total 6100, net 5900", c1.ok && c1.waste === 200 && c1.total === 6100 && c1.net === 5900);
+t("3-readings saves fields", c1.fields.method === "readings" && c1.fields.readBeforeVent === 2700 && c1.fields.readAfterVent === 2500 && c1.fields.readAfterFill === 8600 && c1.fields.refillLiters === 6100 && c1.fields.wasteLiters === 200 && c1.fields.netLiters === 5900);
+t("3-readings no vent loss (before==after)", rd3("2500", "2500", "7500").ok && rd3("2500", "2500", "7500").waste === 0);
+t("3-readings decimals", rd3("2700.5", "2500.25", "8600.75").total === 6100.5 && rd3("2700.5", "2500.25", "8600.75").waste === 200.25 && rd3("2700.5", "2500.25", "8600.75").net === 5900.25);
+t("3-readings reject before < after", /قبل التنفيس/.test(rd3("2400", "2500", "8600").error) && !rd3("2400", "2500", "8600").ok);
+t("3-readings reject full < after", /بعد الملء/.test(rd3("2700", "2500", "2400").error) && !rd3("2700", "2500", "2400").ok);
+t("3-readings reject negatives", !rd3("-1", "-2", "5").ok && /سالب/.test(rd3("-1", "-2", "5").error));
+t("3-readings reject missing -> incomplete", rd3("2700", "", "8600").incomplete === true && !rd3("2700", "", "8600").ok);
+t("3-readings reject zero fill (full==after)", !rd3("2700", "2500", "2500").ok);
+t("3-readings reject negative net (full < before)", !rd3("3000", "2500", "2800").ok && /غير صحيحة/.test(rd3("3000", "2500", "2800").error));
+t("3-readings no date rejected", !O.computeRefill("readings", { date: "", before: 2700, after: 2500, full: 8600 }).ok);
+// ---- الطريقة الأولى
+const d1 = O.computeRefill("direct", { date: "2026-12-01", amount: "6400", waste: "350" });
+t("direct net = 6050", d1.ok && d1.net === 6050 && d1.fields.method === "direct" && d1.fields.netLiters === 6050);
+t("direct decimals", O.computeRefill("direct", { date: "2026-12-01", amount: "100.5", waste: "0.25" }).net === 100.25);
+t("direct waste default 0", O.computeRefill("direct", { date: "2026-12-01", amount: "10", waste: "" }).net === 10);
+// ---- التجميع بين الطريقتين + عدم احتساب مرتين + قديم بلا method
+const mix = [
+  { id: "1", type: "refill", date: "2026-12-01", ...c1.fields },
+  { id: "2", type: "refill", date: "2026-12-02", refillLiters: 5000, wasteLiters: 100 },
+  { id: "3", type: "refill", date: "2026-12-03", ...d1.fields }
+];
+const tm2 = O.refillTotals(mix, "", "");
+t("mixed totals", tm2.count === 3 && tm2.litres === 17500 && tm2.waste === 650 && tm2.net === 16850);
+t("mixed totals by period", O.refillTotals(mix, "2026-12-02", "2026-12-03").count === 2 && O.refillTotals(mix, "2026-12-02", "2026-12-03").net === 10950);
+t("float sums are clean", O.refillTotals([{ type: "refill", date: "2026-12-01", refillLiters: 0.1, wasteLiters: 0 }, { type: "refill", date: "2026-12-01", refillLiters: 0.2, wasteLiters: 0 }], "", "").litres === 0.3);
+t("detail old = direct", O.refillDetail(mix[1]).method === "direct" && O.refillDetail(mix[1]).net === 4900);
+t("detail readings", O.refillDetail(mix[0]).readings.after === 2500 && O.refillDetail(mix[0]).label === "بالقراءات الثلاث");
+t("consumption unaffected by mixed refills", O.summarize(rows.concat(mix), "2026-10-10", "2026-11-19").consumption === 8800);
+const repM = O.buildReport(mix, "", "", "21/12/2026 11:00");
+const sec = repM.model.sections[2];
+t("report shows method + 3 readings", sec.rows[0][1] === "بالقراءات الثلاث" && /قبل التنفيس 2,700 · بعد التنفيس 2,500 · بعد الملء 8,600/.test(sec.rows[0][2]) && sec.rows[1][1] === "إدخال مباشر");
+t("report totals net/waste/gross", sec.totals[3] === "17,500" && sec.totals[4] === "650" && sec.totals[5] === "16,850");
+t("report summary gross/net", repM.model.sections[0].rows.some(r => /الكمية المعبأة/.test(r[0]) && r[1] === "17,500 لتر") && repM.model.sections[0].rows.some(r => /صافي/.test(r[0]) && r[1] === "16,850 لتر"));
 
 process.exit(bad ? 1 : 0);
