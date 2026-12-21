@@ -162,6 +162,8 @@
                 if (prev) {
                     var d = r.liters - prev.liters;
                     diff = '<span class="' + (d >= 0 ? "ox-up" : "ox-down") + '">' + (d > 0 ? "+" : "") + fmt(d) + '</span>';
+                    // قراءة «بعد تنفيس الضغط» بعد «قبل تنفيس الضغط»: النزول بينهما هدر أثناء التعبئة
+                    if (d < 0 && /بعد\s*تنفيس/.test(r.notes || "") && /قبل\s*تنفيس/.test(prev.notes || "")) diff += '<small class="ox-by">هدر أثناء التعبئة</small>';
                 }
                 var who = r.by && String(r.by).indexOf("@") < 0 ? String(r.by) : "";   // اسم المسجِّل (لا يُعرض البريد الإلكتروني)
                 var rtm = window.OxygenCalc.timeOf(r.ts);
