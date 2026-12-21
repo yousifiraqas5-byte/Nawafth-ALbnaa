@@ -158,45 +158,67 @@
         var d = new Date(Number(ts)); return z2(d.getHours()) + ":" + z2(d.getMinutes());
     }
     function fnum(n) { return Number(n).toLocaleString("en-US", { maximumFractionDigits: 0 }); }
-    function fdate(s) { return s ? String(s).split("-").reverse().join("-") : "—"; }
+    function fdate(s) { return s ? String(s).split("-").reverse().join("/") : "—"; }
     function inRange(d, from, to) { return !((from && d < from) || (to && d > to)); }
     function shownName(by) { return by && String(by).indexOf("@") < 0 ? String(by) : "—"; }
-    // نموذج تقرير PDF (يُعرض عبر ReportKit). الأرقام من نفس دوال التطبيق فتتطابق مع الشاشة.
-    function buildReport(rows, from, to, nowText) {
+    function newest(list) {
+        var best = null;
+        list.forEach(function (r) { if (!best || r.date > best.date || (r.date === best.date && (r.ts || 0) >= (best.ts || 0))) best = r; });
+        return best;
+    }
+    // الأرقام المعروضة في البطاقات وفي التقرير تخرج كلها من هنا (فتتطابق دائماً)
+    function overview(rows, from, to) {
         var all = rows || [];
-        var readings = all.filter(function (r) { return !isRefill(r); });
-        var refs = all.filter(function (r) { return isRefill(r) && r.date && inRange(r.date, from, to) && Number(r.refillLiters) > 0; })
-            .sort(function (a, b) { return a.date !== b.date ? (a.date < b.date ? -1 : 1) : (a.ts || 0) - (b.ts || 0); });
-        var rt = refillTotals(all, from, to), sm = summarize(readings, from, to);
-        var rd = readings.filter(function (r) { return r && isFinite(r.liters) && r.date && inRange(r.date, from, to); })
-            .sort(function (a, b) { return a.date !== b.date ? (a.date < b.date ? -1 : 1) : (a.ts || 0) - (b.ts || 0); });
-        var periodText = (from || to) ? ("من " + (from ? fdate(from) : "البداية") + " إلى " + (to ? fdate(to) : "اليوم")) : "كل الفترة";
-        var hasCons = sm.days > 0 || sm.consumption > 0;
+        var readings = all.filter(function (r) { return r && !isRefill(r) && isFinite(r.liters) && r.liters !== null && r.date; });
+        var refills = all.filter(function (r) { return isRefill(r) && r.date && Number(r.refillLiters) > 0; });
+        var sm = summarize(readings, from, to);
+        var rt = refillTotals(all, from, to);
+        return { lastReading: newest(readings), lastRefill: newest(refills), refill: rt, consumption: (sm.days > 0 || sm.consumption > 0) ? sm.consumption : null, summary: sm, readingsInRange: readings.filter(function (r) { return inRange(r.date, from, to); }).length };
+    }
+    function stamp(r) { var tm = timeOf(r.ts); return fdate(r.date) + (tm ? " " + tm : ""); }
+    function periodLabel(from, to) { return (from || to) ? ("من " + (from ? fdate(from) : "البداية") + " إلى " + (to ? fdate(to) : "اليوم")) : "كل الفترة"; }
+    // نموذج تقرير PDF (يُعرض عبر ReportKit)
+    function buildReport(rows, from, to, nowText) {
+        var all = rows || [], ov = overview(all, from, to), rt = ov.refill;
+        var chron = function (a, b) { return a.date !== b.date ? (a.date < b.date ? -1 : 1) : (a.ts || 0) - (b.ts || 0); };
+        var rd = all.filter(function (r) { return r && !isRefill(r) && isFinite(r.liters) && r.liters !== null && r.date && inRange(r.date, from, to); }).sort(chron);
+        var refs = all.filter(function (r) { return isRefill(r) && r.date && inRange(r.date, from, to) && Number(r.refillLiters) > 0; }).sort(chron);
+        var periodText = periodLabel(from, to);
         var summaryRows = [
             ["القسم", "قسم الأوكسجين"],
             ["الفترة الزمنية", periodText],
+            ["آخر قراءة مسجلة", ov.lastReading ? fnum(ov.lastReading.liters) + " لتر — " + stamp(ov.lastReading) : "—"],
+            ["آخر عملية تعبئة", ov.lastRefill ? "+" + fnum(ov.lastRefill.refillLiters) + " لتر — " + stamp(ov.lastRefill) : "—"],
             ["عدد عمليات التعبئة", String(rt.count)],
             ["إجمالي الكميات المضافة", fnum(rt.litres) + " لتر"],
             ["إجمالي الهدر", fnum(rt.waste) + " لتر" + (rt.wastePct !== null ? " (" + rt.wastePct + "% من المعبأ)" : "")],
             ["صافي الكميات المضافة", fnum(rt.net) + " لتر"],
-            ["إجمالي الصرف (حسب معادلة النظام)", hasCons ? fnum(sm.consumption) + " لتر" : "لا توجد قراءات كافية"]
+            ["إجمالي الصرف (حسب معادلة النظام)", ov.consumption !== null ? fnum(ov.consumption) + " لتر" : "لا توجد قراءات كافية"]
         ];
+        var moves = rd.map(function (r) { return { t: r.date, ts: r.ts || 0, row: [stamp(r), "قراءة", fnum(r.liters) + " لتر", "—", shownName(r.by), r.notes || "—"] }; })
+            .concat(refs.map(function (r) {
+                var w = Number(r.wasteLiters) > 0 ? Number(r.wasteLiters) : 0;
+                return { t: r.date, ts: r.ts || 0, row: [stamp(r), "تعبئة", "+" + fnum(r.refillLiters) + " لتر", fnum(w) + " لتر", shownName(r.by), r.notes || "—"] };
+            })).sort(function (a, b) { return a.t !== b.t ? (a.t < b.t ? -1 : 1) : a.ts - b.ts; });
         var model = {
-            title: "تقرير قسم الأوكسجين", subtitle: periodText + " · أُنشئ: " + nowText,
+            title: "تقرير قسم الأوكسجين", subtitle: periodText + " · أُنشئ: " + nowText, printDate: nowText.split(" ")[0],
             css: "@page{size:A4;margin:14mm 0 16mm;@bottom-center{content:\"صفحة \" counter(page) \" من \" counter(pages);font-size:10px;color:#6b7280}}.pgs{height:0!important}",
             sections: [
                 { heading: "ملخص الفترة", columns: ["البند", "القيمة"], rows: summaryRows },
-                { heading: "القراءات المسجلة خلال الفترة", columns: ["التاريخ", "المستوى (لتر)", "ملاحظات", "المُدخِل"],
-                  rows: rd.map(function (r) { return [fdate(r.date), fnum(r.liters) + " لتر", r.notes || "—", shownName(r.by)]; }) },
+                { heading: "كشف الحركة الزمني (قراءات وتعبئات)", columns: ["التاريخ والوقت", "العملية", "المستوى / الكمية", "الهدر", "المُدخِل", "ملاحظات"],
+                  rows: moves.map(function (m) { return m.row; }),
+                  totals: moves.length ? ["الإجماليات", rt.count + " تعبئة", "+" + fnum(rt.litres) + " لتر", fnum(rt.waste) + " لتر", "الصافي: " + fnum(rt.net) + " لتر", "الصرف: " + (ov.consumption !== null ? fnum(ov.consumption) + " لتر" : "—")] : null },
                 { heading: "سجل عمليات التعبئة", columns: ["التاريخ والوقت", "الكمية المضافة (لتر)", "الهدر (لتر)", "الصافي (لتر)", "المُدخِل", "ملاحظات"],
                   rows: refs.map(function (r) {
-                      var w = Number(r.wasteLiters) > 0 ? Number(r.wasteLiters) : 0, tm = timeOf(r.ts);
-                      return [fdate(r.date) + (tm ? " " + tm : ""), fnum(r.refillLiters), fnum(w), fnum(Number(r.refillLiters) - w), shownName(r.by), r.notes || "—"];
+                      var w = Number(r.wasteLiters) > 0 ? Number(r.wasteLiters) : 0;
+                      return [stamp(r), fnum(r.refillLiters), fnum(w), fnum(Number(r.refillLiters) - w), shownName(r.by), r.notes || "—"];
                   }),
-                  totals: refs.length ? ["الإجمالي (" + rt.count + " عملية)", fnum(rt.litres), fnum(rt.waste), fnum(rt.net), "", ""] : null }
+                  totals: refs.length ? ["الإجمالي (" + rt.count + " عملية)", fnum(rt.litres), fnum(rt.waste), fnum(rt.net), "", ""] : null },
+                { heading: "القراءات المسجلة خلال الفترة", columns: ["التاريخ والوقت", "المستوى (لتر)", "ملاحظات", "المُدخِل"],
+                  rows: rd.map(function (r) { return [stamp(r), fnum(r.liters) + " لتر", r.notes || "—", shownName(r.by)]; }) }
             ]
         };
-        return { model: model, summary: { refill: rt, consumption: hasCons ? sm.consumption : null, readings: rd.length, refills: refs.length } };
+        return { model: model, summary: { refill: rt, consumption: ov.consumption, readings: rd.length, refills: refs.length, moves: moves.length } };
     }
-    return { summarize: summarize, sortRows: sortRows, stats: stats, isRefill: isRefill, refillTotals: refillTotals, validateRefill: validateRefill, timeOf: timeOf, buildReport: buildReport };
+    return { summarize: summarize, sortRows: sortRows, stats: stats, isRefill: isRefill, refillTotals: refillTotals, validateRefill: validateRefill, timeOf: timeOf, buildReport: buildReport, overview: overview, fdate: fdate, stamp: stamp, periodLabel: periodLabel };
 });

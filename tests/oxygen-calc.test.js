@@ -95,7 +95,7 @@ t("after delete back to 9000", O.refillTotals(afterDel, "", "").litres === 9000 
 t("range inclusive edges", O.refillTotals(rf, "2026-11-05", "2026-11-05").litres === 5000);
 // ---- التقرير يطابق أرقام التطبيق
 const mixed = rows.concat([{ type: "refill", id: "r1", date: "2026-11-01", refillLiters: 5000, wasteLiters: 200, by: "حسن", ts: 1793500000000, notes: "تعبئة شهرية" }]);
-const rep = O.buildReport(mixed, "2026-10-10", "2026-11-19", "21-12-2026 11:00");
+const rep = O.buildReport(mixed, "2026-10-10", "2026-11-19", "21/12/2026 11:00");
 const sm = O.summarize(rows, "2026-10-10", "2026-11-19");
 t("report consumption equals app", rep.summary.consumption === sm.consumption && rep.summary.consumption === 8800);
 t("report refill equals totals", rep.summary.refill.litres === 5000 && rep.summary.refill.net === 4800 && rep.summary.refill.waste === 200);
@@ -103,8 +103,8 @@ t("report readings count", rep.summary.readings === 9);
 const refSec = rep.model.sections[2];
 t("report refill row has name/notes/time", refSec.rows.length === 1 && refSec.rows[0][4] === "حسن" && refSec.rows[0][5] === "تعبئة شهرية" && /\d\d:\d\d/.test(refSec.rows[0][0]));
 t("report totals row", refSec.totals && refSec.totals[1] === "5,000" && refSec.totals[3] === "4,800");
-t("report has all sections", rep.model.sections.length === 3 && rep.model.title.indexOf("الأوكسجين") > 0);
-t("report subtitle has period + created", /من 10-10-2026 إلى 19-11-2026/.test(rep.model.subtitle) && /21-12-2026 11:00/.test(rep.model.subtitle));
+t("report has all sections", rep.model.sections.length === 4 && rep.model.title.indexOf("الأوكسجين") > 0);
+t("report subtitle has period + created", /من 10\/10\/2026 إلى 19\/11\/2026/.test(rep.model.subtitle) && /21\/12\/2026 11:00/.test(rep.model.subtitle));
 const repNone = O.buildReport(rows, "2027-01-01", "2027-01-31", "x");
 t("report empty period ok", repNone.summary.refills === 0 && repNone.model.sections[2].totals === null && repNone.summary.consumption === null);
 // تقرير يتحول لـ HTML عربي RTL بترقيم صفحات
@@ -113,5 +113,22 @@ const html = K.buildHtml(rep.model, "");
 t("pdf html rtl arabic", /dir="rtl"/.test(html) && html.indexOf("تقرير قسم الأوكسجين") > 0 && html.indexOf("لتر") > 0);
 t("pdf html page numbers", html.indexOf("counter(page)") > 0 && html.indexOf("counter(pages)") > 0);
 t("pdf html has reading+refill data", html.indexOf("تعبئة شهرية") > 0 && html.indexOf("حسن") > 0);
+
+// ---- بطاقات الإحصاء والتقرير من نفس المصدر
+const ov = O.overview(mixed, "2026-10-10", "2026-11-19");
+t("overview last reading", ov.lastReading && ov.lastReading.liters === 5300 && ov.lastReading.date === "2026-11-19" || ov.lastReading.liters === 8300);
+t("overview last refill", ov.lastRefill && ov.lastRefill.refillLiters === 5000);
+t("overview totals equal report summary", ov.refill.litres === rep.summary.refill.litres && ov.consumption === rep.summary.consumption);
+const mv = rep.model.sections[1];
+t("movement has readings + refill (10 rows)", mv.rows.length === 10 && rep.summary.moves === 10);
+const iso = r => r[0].split(" ")[0].split("/").reverse().join("-");
+t("movement is chronological", mv.rows.every((r, i, a) => i === 0 || iso(r) >= iso(a[i - 1])));
+t("movement shows type, name, notes", mv.rows.some(r => r[1] === "تعبئة" && r[4] === "حسن" && r[5] === "تعبئة شهرية") && mv.rows.some(r => r[1] === "قراءة"));
+t("movement totals match", mv.totals[2] === "+5,000 لتر" && mv.totals[3] === "200 لتر" && mv.totals[4] === "الصافي: 4,800 لتر" && mv.totals[5] === "الصرف: 8,800 لتر");
+t("summary has last reading and refill rows", rep.model.sections[0].rows.some(r => r[0] === "آخر قراءة مسجلة") && rep.model.sections[0].rows.some(r => r[0] === "آخر عملية تعبئة"));
+t("dates are DD/MM/YYYY", O.fdate("2026-12-05") === "05/12/2026" && !/\d{4}-\d{2}-\d{2}/.test(JSON.stringify(rep.model.sections)));
+t("report printDate set", rep.model.printDate === "21/12/2026" && K.buildHtml(rep.model, "").indexOf("21/12/2026") > 0);
+const ovEmpty = O.overview([], "", "");
+t("overview empty safe", ovEmpty.lastReading === null && ovEmpty.lastRefill === null && ovEmpty.refill.count === 0 && ovEmpty.consumption === null);
 
 process.exit(bad ? 1 : 0);

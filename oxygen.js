@@ -12,7 +12,7 @@
         });
     }
     function fmt(n) { return Number(n).toLocaleString("en-US", { maximumFractionDigits: 0 }); }
-    function fd(s) { return s ? String(s).split("-").reverse().join("-") : "—"; }
+    function fd(s) { return s ? String(s).split("-").reverse().join("/") : "—"; }   // DD/MM/YYYY
     function todayISO() {
         var d = new Date();
         return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -66,6 +66,18 @@
         render();
     };
 
+    // بطاقات الإحصاء: تتبع الفترة المحددة (من/إلى) وتخرج من نفس دالة التقرير فتتطابق معه
+    function cardsHtml() {
+        var C = window.OxygenCalc, ov = C.overview(state.rows, state.from, state.to), rt = ov.refill;
+        var per = (state.from || state.to) ? C.periodLabel(state.from, state.to) : "كل الفترة";
+        var card = function (k, v, sub, cls) { return '<div class="ox-card' + (cls ? " " + cls : "") + '"><small>' + k + '</small><b>' + v + '</b><em>' + (sub || "") + '</em></div>'; };
+        var lr = ov.lastRefill, who = lr && lr.by && String(lr.by).indexOf("@") < 0 ? " · " + esc(lr.by) : "";
+        return '<div class="ox-cards">' +
+            card("آخر عملية تعبئة", lr ? "+" + fmt(lr.refillLiters) + " لتر" : "—", lr ? esc(C.stamp(lr)) + who : "لا توجد تعبئات", "is-fill") +
+            card("إجمالي الكميات المضافة", fmt(rt.litres) + " لتر", rt.count + " عملية · " + esc(per), "is-fill") +
+            card("إجمالي الهدر", fmt(rt.waste) + " لتر", (rt.wastePct !== null ? rt.wastePct + "% من المعبأ · " : "") + esc(per), "is-waste") +
+            card("صافي التعبئة", fmt(rt.net) + " لتر", esc(per), "is-net") + '</div>';
+    }
     var _focusSearch = false;
     function restoreSearchFocus() {
         if (!_focusSearch) return; _focusSearch = false;
@@ -86,7 +98,7 @@
         var rows = sorted(), cur = rows[0];
         var html = '<div class="ox-now"><small>آخر قراءة للأوكسجين السائل</small>' +
             '<div class="ox-big">' + (cur ? fmt(cur.liters) : "—") + '<span>لتر</span></div>' +
-            '<small>' + (cur ? "بتاريخ " + fd(cur.date) : "لا توجد قراءات بعد") + '</small></div>' +
+            '<small>' + (cur ? "بتاريخ " + fd(cur.date) + (window.OxygenCalc.timeOf(cur.ts) ? " " + window.OxygenCalc.timeOf(cur.ts) : "") + (cur.by && String(cur.by).indexOf("@") < 0 ? " · " + esc(cur.by) : "") : "لا توجد قراءات بعد") + '</small></div>' + cardsHtml() +
             '<div style="margin-bottom:6px"><button type="button" class="ox-btn" onclick="oxygenAdd()">＋ إضافة قراءة</button> <button type="button" class="ox-btn is-fill" onclick="oxygenAddRefill()">＋ إضافة كمية (تعبئة)</button> <button type="button" class="ox-btn is-secondary" onclick="oxygenReport()">📄 تصدير تقرير PDF</button> ' +
             (rows.length > 1 ? '<button type="button" class="ox-btn is-secondary" onclick="oxygenToggleStats()">📊 ' + (state.showStats ? "إخفاء الإحصائيات" : "الإحصائيات") + '</button>' : "") +
             (!rows.length && window.OXYGEN_SEED ? ' <button type="button" class="ox-btn is-secondary" onclick="oxygenImport()">استيراد القراءات السابقة (' + window.OXYGEN_SEED.length + ')</button>' : "") + '</div>';
@@ -98,7 +110,8 @@
         var q = String(state.q || "").trim().toLowerCase();
         var refs = state.rows.filter(isRefill).sort(function (a, b) { return a.date !== b.date ? (String(a.date) < String(b.date) ? 1 : -1) : (b.ts || 0) - (a.ts || 0); });
         var refsAll = refs.length;
-        if (q) refs = refs.filter(function (r) { return String(r.date).indexOf(q) >= 0 || fd(r.date).indexOf(q) >= 0 || String(r.by || "").toLowerCase().indexOf(q) >= 0; });
+        var qd = q.replace(/-/g, "/");
+        if (q) refs = refs.filter(function (r) { return String(r.date).indexOf(q) >= 0 || fd(r.date).indexOf(qd) >= 0 || String(r.by || "").toLowerCase().indexOf(q) >= 0; });
         var fl = state.logFilter;
         html += '<h3 class="ox-h">السجل</h3><div class="ox-filter"><select id="oxFilter" onchange="oxygenSetFilter(this.value)">' +
             ['all|جميع العمليات', 'readings|القراءات فقط', 'refills|عمليات التعبئة فقط'].map(function (o) { var p = o.split("|"); return '<option value="' + p[0] + '"' + (fl === p[0] ? " selected" : "") + ">" + p[1] + "</option>"; }).join("") +
@@ -131,7 +144,8 @@
                     diff = '<span class="' + (d >= 0 ? "ox-up" : "ox-down") + '">' + (d > 0 ? "+" : "") + fmt(d) + '</span>';
                 }
                 var who = r.by && String(r.by).indexOf("@") < 0 ? String(r.by) : "";   // اسم المسجِّل (لا يُعرض البريد الإلكتروني)
-                html += "<tr><td>" + esc(fd(r.date)) + (who ? '<small class="ox-by">' + esc(who) + "</small>" : "") + "</td><td><b>" + fmt(r.liters) + "</b></td><td>" + diff + 
+                var rtm = window.OxygenCalc.timeOf(r.ts);
+                html += "<tr><td>" + esc(fd(r.date)) + (rtm ? " <small>" + rtm + "</small>" : "") + (who ? '<small class="ox-by">' + esc(who) + "</small>" : "") + "</td><td><b>" + fmt(r.liters) + "</b></td><td>" + diff + 
                     "</td><td>" + esc(r.notes || "") + '</td><td><button type="button" class="ox-btn is-del" onclick="oxygenDelete(\'' + esc(r.id) + '\')">حذف</button></td></tr>';
             });
             html += "</tbody></table></div>";

@@ -30,7 +30,7 @@
             '.sign{display:flex;justify-content:space-between;margin-top:36px;font-size:12px}.sign div{width:42%;border-top:1px solid #9ca3af;padding-top:6px;text-align:center;color:#4b5563}' +
             'table.pg,table.pg>thead>tr>td,table.pg>tbody>tr>td,table.pg>tfoot>tr>td{border:0!important;padding:0!important;background:none!important;text-align:inherit}table.pg>tbody>tr{page-break-inside:auto}.pgs{height:14mm}' +
             (model.css || "") + '</style></head><body><table class="pg"><thead><tr><td><div class="pgs"></div></td></tr></thead><tbody><tr><td><div class="lh">' + (logoUrl ? '<img src="' + esc(logoUrl) + '" alt="">' : "") +
-            '<div class="co"><b>' + COMPANY + "</b><span>" + COMPANY_EN + '</span></div><div class="dt">تاريخ الطباعة<br>' + niceDate() + "</div></div>" +
+            '<div class="co"><b>' + COMPANY + "</b><span>" + COMPANY_EN + '</span></div><div class="dt">تاريخ الطباعة<br>' + (model.printDate || niceDate()) + "</div></div>" +
             "<h1>" + esc(model.title) + "</h1>" + (model.subtitle ? '<p class="sub">' + esc(model.subtitle) + "</p>" : "") + secs +
             '<div class="sign"><div>إعداد: ........................</div><div>توقيع المسؤول: ........................</div></div></td></tr></tbody><tfoot><tr><td><div class="pgs"></div></td></tr></tfoot></table></body></html>';
     }
