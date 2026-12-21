@@ -41,3 +41,8 @@
 .ox-table .ox-by{display:block;font-size:10px;font-weight:400;color:#6b7280;margin-top:2px;line-height:1.2}
 #oxygenPage .ox-btn.is-fill{background:#0f766e}
 #oxygenPage .ox-refills tbody tr{background:#f0fdf4}
+#oxygenPage .ox-filter{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+#oxygenPage .ox-filter select,#oxygenPage .ox-filter input{padding:9px;border:1px solid var(--o-border);border-radius:8px;font:inherit;background:#fff}
+#oxygenPage .ox-filter input{flex:1;min-width:180px}
+.ox-box.ox-rbox{max-width:760px}
+.ox-pframe{width:100%;height:55vh;border:1px solid #cbd5e1;border-radius:10px;margin-top:10px;background:#fff}

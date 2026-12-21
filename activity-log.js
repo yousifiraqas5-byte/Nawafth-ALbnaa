@@ -9,7 +9,7 @@
     var FS_URL = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
     var COL = "activity_log";
     var SECTION_NAMES = { storage: "المخازن", kitchen: "المطبخ", medical: "الأجهزة الطبية", reports: "التقارير اليومية", purchases: "المشتريات", tasks: "المهام", fuel: "خزانات الكاز", water: "معالجة المياه", mechanics: "الميكانيك", buildings: "أبنية المستشفى", ems: "أعمال EMS", medwaste: "النفايات الطبية" };
-    var ACTION_NAMES = { add: "إضافة", edit: "تعديل", delete: "حذف" };
+    var ACTION_NAMES = { add: "إضافة", edit: "تعديل", delete: "حذف", export: "تصدير" };
 
     function clip(s, n) { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; }
 
@@ -87,7 +87,7 @@
         o.innerHTML = '<div class="waterx-modal al-modal" role="dialog" aria-modal="true"><div class="waterx-head"><span>📜 سجل النشاط</span><button type="button" class="waterx-close" aria-label="إغلاق" onclick="ActivityLog.close()">✕</button></div>' +
             '<div class="waterx-body"><div class="al-filters"><select onchange="ActivityLog.setFilter(\'section\',this.value)"><option value="">كل الأقسام</option>' +
             Object.keys(SECTION_NAMES).map(function (k) { return '<option value="' + k + '">' + SECTION_NAMES[k] + "</option>"; }).join("") + '</select>' +
-            '<select onchange="ActivityLog.setFilter(\'action\',this.value)"><option value="">كل العمليات</option><option value="add">إضافة</option><option value="edit">تعديل</option><option value="delete">حذف</option></select>' +
+            '<select onchange="ActivityLog.setFilter(\'action\',this.value)"><option value="">كل العمليات</option><option value="add">إضافة</option><option value="edit">تعديل</option><option value="delete">حذف</option><option value="export">تصدير</option></select>' +
             '<input type="search" placeholder="بحث بالاسم أو النص…" oninput="ActivityLog.setFilter(\'q\',this.value)"></div>' +
             '<p class="waterx-hint" id="alCount">جارٍ التحميل…</p><ul class="al-list" id="alList"></ul></div></div>';
         D.body.appendChild(o);

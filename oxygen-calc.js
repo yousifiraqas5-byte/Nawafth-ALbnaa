@@ -131,7 +131,7 @@
     // صفوف «التعبئة» المدخلة يدوياً (type = "refill"): معلومة منفصلة لا تدخل في حساب الصرف أعلاه
     function isRefill(r) { return !!r && r.type === "refill"; }
     function refillTotals(rows, from, to) {
-        var t = { count: 0, litres: 0, waste: 0 };
+        var t = { count: 0, litres: 0, waste: 0, net: 0, wastePct: null };
         (rows || []).forEach(function (r) {
             if (!isRefill(r) || !r.date) return;
             if ((from && r.date < from) || (to && r.date > to)) return;
@@ -139,7 +139,64 @@
             if (!isFinite(a) || a <= 0) return;
             t.count++; t.litres += a; if (isFinite(w) && w > 0) t.waste += w;
         });
+        t.net = t.litres - t.waste;
+        t.wastePct = t.litres > 0 ? Math.round(t.waste / t.litres * 1000) / 10 : null;
         return t;
     }
-    return { summarize: summarize, sortRows: sortRows, stats: stats, isRefill: isRefill, refillTotals: refillTotals };
+    // تحقق من مدخلات التعبئة: يعيد نص الخطأ أو "" إن كانت صحيحة
+    function validateRefill(date, amount, waste) {
+        if (!date) return "اختر تاريخ الإضافة.";
+        var a = Number(amount), w = (waste === "" || waste === null || waste === undefined) ? 0 : Number(waste);
+        if (amount === "" || amount === null || amount === undefined || !isFinite(a) || a <= 0 || a > 100000) return "اكتب الكمية المضافة باللتر (رقم أكبر من صفر).";
+        if (!isFinite(w) || w < 0 || w > 100000) return "الهدر رقم صحيح (صفر أو أكثر) أو اتركه فارغاً.";
+        if (w > a) return "كمية الهدر لا يمكن أن تتجاوز كمية التعبئة.";
+        return "";
+    }
+    function z2(n) { return (n < 10 ? "0" : "") + n; }
+    function timeOf(ts) {
+        if (!(Number(ts) > 1e9)) return "";
+        var d = new Date(Number(ts)); return z2(d.getHours()) + ":" + z2(d.getMinutes());
+    }
+    function fnum(n) { return Number(n).toLocaleString("en-US", { maximumFractionDigits: 0 }); }
+    function fdate(s) { return s ? String(s).split("-").reverse().join("-") : "—"; }
+    function inRange(d, from, to) { return !((from && d < from) || (to && d > to)); }
+    function shownName(by) { return by && String(by).indexOf("@") < 0 ? String(by) : "—"; }
+    // نموذج تقرير PDF (يُعرض عبر ReportKit). الأرقام من نفس دوال التطبيق فتتطابق مع الشاشة.
+    function buildReport(rows, from, to, nowText) {
+        var all = rows || [];
+        var readings = all.filter(function (r) { return !isRefill(r); });
+        var refs = all.filter(function (r) { return isRefill(r) && r.date && inRange(r.date, from, to) && Number(r.refillLiters) > 0; })
+            .sort(function (a, b) { return a.date !== b.date ? (a.date < b.date ? -1 : 1) : (a.ts || 0) - (b.ts || 0); });
+        var rt = refillTotals(all, from, to), sm = summarize(readings, from, to);
+        var rd = readings.filter(function (r) { return r && isFinite(r.liters) && r.date && inRange(r.date, from, to); })
+            .sort(function (a, b) { return a.date !== b.date ? (a.date < b.date ? -1 : 1) : (a.ts || 0) - (b.ts || 0); });
+        var periodText = (from || to) ? ("من " + (from ? fdate(from) : "البداية") + " إلى " + (to ? fdate(to) : "اليوم")) : "كل الفترة";
+        var hasCons = sm.days > 0 || sm.consumption > 0;
+        var summaryRows = [
+            ["القسم", "قسم الأوكسجين"],
+            ["الفترة الزمنية", periodText],
+            ["عدد عمليات التعبئة", String(rt.count)],
+            ["إجمالي الكميات المضافة", fnum(rt.litres) + " لتر"],
+            ["إجمالي الهدر", fnum(rt.waste) + " لتر" + (rt.wastePct !== null ? " (" + rt.wastePct + "% من المعبأ)" : "")],
+            ["صافي الكميات المضافة", fnum(rt.net) + " لتر"],
+            ["إجمالي الصرف (حسب معادلة النظام)", hasCons ? fnum(sm.consumption) + " لتر" : "لا توجد قراءات كافية"]
+        ];
+        var model = {
+            title: "تقرير قسم الأوكسجين", subtitle: periodText + " · أُنشئ: " + nowText,
+            css: "@page{size:A4;margin:14mm 0 16mm;@bottom-center{content:\"صفحة \" counter(page) \" من \" counter(pages);font-size:10px;color:#6b7280}}.pgs{height:0!important}",
+            sections: [
+                { heading: "ملخص الفترة", columns: ["البند", "القيمة"], rows: summaryRows },
+                { heading: "القراءات المسجلة خلال الفترة", columns: ["التاريخ", "المستوى (لتر)", "ملاحظات", "المُدخِل"],
+                  rows: rd.map(function (r) { return [fdate(r.date), fnum(r.liters) + " لتر", r.notes || "—", shownName(r.by)]; }) },
+                { heading: "سجل عمليات التعبئة", columns: ["التاريخ والوقت", "الكمية المضافة (لتر)", "الهدر (لتر)", "الصافي (لتر)", "المُدخِل", "ملاحظات"],
+                  rows: refs.map(function (r) {
+                      var w = Number(r.wasteLiters) > 0 ? Number(r.wasteLiters) : 0, tm = timeOf(r.ts);
+                      return [fdate(r.date) + (tm ? " " + tm : ""), fnum(r.refillLiters), fnum(w), fnum(Number(r.refillLiters) - w), shownName(r.by), r.notes || "—"];
+                  }),
+                  totals: refs.length ? ["الإجمالي (" + rt.count + " عملية)", fnum(rt.litres), fnum(rt.waste), fnum(rt.net), "", ""] : null }
+            ]
+        };
+        return { model: model, summary: { refill: rt, consumption: hasCons ? sm.consumption : null, readings: rd.length, refills: refs.length } };
+    }
+    return { summarize: summarize, sortRows: sortRows, stats: stats, isRefill: isRefill, refillTotals: refillTotals, validateRefill: validateRefill, timeOf: timeOf, buildReport: buildReport };
 });
