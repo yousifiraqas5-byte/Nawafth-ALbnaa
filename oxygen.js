@@ -364,7 +364,8 @@
     window.oxygenImport = async function () {
         if (!guard(function () { window.oxygenImport(); }, "add")) return;
         var seed = window.OXYGEN_SEED || [];
-        if (state.rows.length || !seed.length) return;
+        if (!seed.length) return;
+        if (readingsOnly().length) { msg("الاستيراد متاح فقط والقراءات فارغة (التعبئات لا تُحتسب)", "error"); return; }   // التعبئات لا تمنع الاستيراد
         if (!confirm("استيراد " + seed.length + " قراءة سابقة من ملف الغازات؟")) return;
         var api = await fsApi(); if (!api) return;
         try {
