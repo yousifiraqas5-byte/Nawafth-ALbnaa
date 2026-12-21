@@ -171,7 +171,7 @@ const repM = O.buildReport(mix, "", "", "21/12/2026 11:00");
 const sec = repM.model.sections[3];
 t("report shows method + 3 readings", sec.rows[0][1] === "بالقراءات الثلاث" && /قبل التنفيس 2,700 · بعد التنفيس 2,500 · بعد الملء 8,600/.test(sec.rows[0][2]) && sec.rows[1][1] === "إدخال مباشر");
 t("report totals net/waste/gross", sec.totals[3] === "17,500" && sec.totals[4] === "450" && sec.totals[5] === "17,050");
-t("report summary gross/net", repM.model.sections[0].rows.some(r => /الكمية المعبأة/.test(r[0]) && r[1] === "17,500 لتر") && repM.model.sections[0].rows.some(r => /صافي/.test(r[0]) && r[1] === "17,050 لتر"));
+t("report summary gross/net", repM.model.sections[0].rows.some(r => /المحاسب عليها/.test(r[0]) && r[1] === "17,500 لتر") && repM.model.sections[0].rows.some(r => /المعبأة فعلياً/.test(r[0]) && r[1] === "17,050 لتر"));
 
 // ---- جدول التعبئة لكل شهر (على قراءات ملف الغازات الحقيقية)
 const fsx = require("fs"), sd = fsx.readFileSync(__dirname + "/../oxygen-seed.js", "utf8");
@@ -195,28 +195,28 @@ t("monthly: new recorded fill appears in Dec", mfr.months.find(m => m.ym === "20
 t("monthly: empty input", O.monthlyFills([], {}).months.length === 0);
 t("monthly: period filter", O.monthlyFills(SEED, { from: "2026-10-01", to: "2026-11-30" }).total.litres === 11100);
 t("monthly: detail text", /28\/10: 6,100/.test(O.monthDetail(byYm["2026-10"])) && /\*/.test(O.monthDetail(byYm["2026-01"])));
-t("monthly: report section matches", (() => { const sec = O.buildReport(SEED, "", "", "x").model.sections[2]; return sec.heading === "التعبئة لكل شهر" && sec.totals[2] === "46,400" && sec.totals[4] === "46,300" && sec.totals[1] === "9"; })());
+t("monthly: report section matches", (() => { const sec = O.buildReport(SEED, "", "", "x").model.sections[2]; return sec.heading === "التعبئة لكل شهر" && sec.totals[4] === "46,400" && sec.totals[2] === "46,300" && sec.totals[3] === "100" && sec.totals[1] === "9"; })());
 
 // ---- تنفيس الضغط بالجدول الشهري
 t("monthly vent: Jun 200, Jul 300, Aug 100, Oct 200, Nov 200", byYm["2026-06"].vent === 200 && byYm["2026-07"].vent === 300 && byYm["2026-08"].vent === 100 && byYm["2026-10"].vent === 200 && byYm["2026-11"].vent === 200);
 t("monthly vent: other months 0", byYm["2026-09"].vent === 0 && byYm["2026-01"].vent === 0);
 t("monthly vent total 1000", mfs.total.vent === 1000);
 t("monthly vent: recorded 3-readings refill adds its vent", O.monthlyFills([{ type: "refill", id: "q", date: "2026-12-05", refillLiters: 5000, wasteLiters: 0, ventLiters: 150, ts: 1797000000000 }], { upto: "2026-12" }).total.vent === 150);
-t("monthly vent in report", (() => { const sec = O.buildReport(SEED, "", "", "x").model.sections[2]; return sec.columns.length === 6 && sec.columns.indexOf("تنفيس الضغط (لتر)") === -1 && sec.totals[3] === "1,100"; })());
+t("monthly vent in report", (() => { const sec = O.buildReport(SEED, "", "", "x").model.sections[2]; return sec.columns.length === 6 && sec.columns.indexOf("تنفيس الضغط (لتر)") === -1 && sec.totals[3] === "100"; })());
 t("monthly vent respects period", O.monthlyFills(SEED, { from: "2026-11-01", to: "2026-11-30" }).total.vent === 200);
 
 // ---- قراءتا قبل/بعد التنفيس تظهران بالجدول
 t("monthly vent readings: Nov 3600 / 3400", byYm["2026-11"].ventBefore === "3,600" && byYm["2026-11"].ventAfter === "3,400");
 t("monthly vent readings: Jun 3950 / 3750, Oct 2700 / 2500", byYm["2026-06"].ventBefore === "3,950" && byYm["2026-06"].ventAfter === "3,750" && byYm["2026-10"].ventBefore === "2,700" && byYm["2026-10"].ventAfter === "2,500");
 t("monthly vent readings empty when none", byYm["2026-09"].ventBefore === "" && byYm["2026-09"].ventAfter === "");
-t("report row: waste = vent 200 + supplier 100 = 300, net 4900", (() => { const sec = O.buildReport(SEED, "", "", "x").model.sections[2]; const r = sec.rows.find(x => /تشرين الثاني/.test(x[0])); return r[3] === "300" && r[4] === "4,900" && r[2] === "5,000"; })());
+t("report row: actual 4900, claim 100, billed 5000", (() => { const sec = O.buildReport(SEED, "", "", "x").model.sections[2]; const r = sec.rows.find(x => /تشرين الثاني/.test(x[0])); return r[3] === "100" && r[2] === "4,900" && r[4] === "5,000"; })());
 t("recorded refill vent readings shown", (() => { const mm = O.monthlyFills([{ type: "refill", id: "q", date: "2026-12-05", refillLiters: 5000, wasteLiters: 0, ventLiters: 150, readBeforeVent: 2650, readAfterVent: 2500, ts: 1797000000000 }], { upto: "2026-12" }).months[0]; return mm.ventBefore === "2,650" && mm.ventAfter === "2,500"; })());
 
 // ---- الهدر = التنفيس + هدر المجهّز (بدون أعمدة منفصلة)
 t("monthly wasteAll Nov 300 / net 4900", byYm["2026-11"].wasteAll === 300 && byYm["2026-11"].net === 4900);
 t("monthly wasteAll Jun 200 (vent only), net 3700", byYm["2026-06"].wasteAll === 200 && byYm["2026-06"].net === 3700);
 t("monthly wasteAll total 1100, net total 46300", mfs.total.wasteAll === 1100 && mfs.total.net === 46300);
-t("refillTotals adds vent to wasteAll, net unchanged", (() => { const x = O.refillTotals([{ type: "refill", date: "2026-12-01", refillLiters: 5000, wasteLiters: 100, ventLiters: 200 }], "", ""); return x.waste === 100 && x.vent === 200 && x.wasteAll === 300 && x.net === 4900 && x.wastePct === 6; })());
-t("report summary waste includes vent", (() => { const r = O.buildReport([{ type: "refill", date: "2026-12-01", refillLiters: 5000, wasteLiters: 100, ventLiters: 200, ts: 1 }], "", "", "x"); return r.model.sections[0].rows.some(x => /إجمالي الهدر/.test(x[0]) && /300 لتر/.test(x[1])) && r.model.sections[0].rows.some(x => /صافي/.test(x[0]) && x[1] === "4,900 لتر"); })());
+t("refillTotals adds vent to wasteAll, net unchanged", (() => { const x = O.refillTotals([{ type: "refill", date: "2026-12-01", refillLiters: 5000, wasteLiters: 100, ventLiters: 200 }], "", ""); return x.waste === 100 && x.vent === 200 && x.wasteAll === 300 && x.net === 4900 && x.wastePct === 2; })());
+t("report summary: actual 4900 / claim 100 / billed 5000", (() => { const r = O.buildReport([{ type: "refill", date: "2026-12-01", refillLiters: 5000, wasteLiters: 100, ventLiters: 200, ts: 1 }], "", "", "x"); const R = r.model.sections[0].rows; return R.some(x => /المعبأة فعلياً/.test(x[0]) && x[1] === "4,900 لتر") && R.some(x => /المدّعى/.test(x[0]) && /^100 لتر/.test(x[1])) && R.some(x => /المحاسب عليها/.test(x[0]) && x[1] === "5,000 لتر"); })());
 
 process.exit(bad ? 1 : 0);
