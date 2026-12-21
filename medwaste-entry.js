@@ -30,6 +30,22 @@
     function can(action) { return typeof window.permCan === "function" ? window.permCan("medwaste", action) : true; }
     function toRow(r) { return { s: r[0] || "", p: r[1] || "", a: r[2] === "" ? "" : r[2], b: r[3] === "" ? "" : r[3], w: r[4] === "" ? "" : r[4] }; }
 
+    // اسم من أدخل كل شفت (ص/م): يبقى اسم المُدخِل الأصلي ما لم يتغيّر محتوى الشفت، فيُسجَّل اسم من عدّله
+    function shiftSig(rows, k) {
+        var cur = "", out = [];
+        rows.forEach(function (r) { if (r.s) cur = r.s; if (cur === k) out.push([r.p, r.a, r.b, r.w].join("|")); });
+        return out.join(";");
+    }
+    function authorsFor(iso, rows) {
+        var ex = window.MWCore.dayOf(iso), exRows = ex ? ex.rows.map(toRow) : [], exSb = (ex && ex.sb) || {}, me = userName(), sb = {};
+        ["ص", "م"].forEach(function (k) {
+            var now = shiftSig(rows, k); if (!now) return;
+            var old = exSb[k] || (ex && ex.by) || "";
+            sb[k] = (old && now === shiftSig(exRows, k)) ? old : me;
+        });
+        return sb;
+    }
+
     // تحميل أيام الشهر المضافة من الموقع (يرجع null عند الفشل — يبقى الجدول بالبيانات الثابتة)
     async function load(y, m) {
         try {
@@ -40,7 +56,7 @@
             snap.forEach(function (doc) {
                 var v = doc.data();
                 if (!v || !v.d || !v.rows) return;
-                out.push({ d: v.d, by: v.updatedBy || "", rows: v.rows.map(function (r) { return [r.s || "", r.p || "", r.a === undefined ? "" : r.a, r.b === undefined ? "" : r.b, r.w === undefined ? "" : r.w]; }) });
+                out.push({ d: v.d, by: v.updatedBy || "", sb: v.shiftBy || {}, rows: v.rows.map(function (r) { return [r.s || "", r.p || "", r.a === undefined ? "" : r.a, r.b === undefined ? "" : r.b, r.w === undefined ? "" : r.w]; }) });
             });
             out.sort(function (x, y2) { return x.d < y2.d ? -1 : 1; });
             return out;
@@ -174,8 +190,9 @@
             if (!a) { err.textContent = "حدث خطأ في الاتصال بقاعدة البيانات."; return; }
             var btn = m.querySelector("#mweSave"); btn.disabled = true;
             try {
-                await a.fs.setDoc(a.fs.doc(a.db, COL, iso), { d: iso, rows: rows, updatedBy: userName(), updatedAt: a.fs.serverTimestamp() });
-                window.MWCore.setDay({ d: iso, by: userName(), rows: rows.map(function (r) { return [r.s, r.p, r.a, r.b, r.w]; }) });
+                var sb = authorsFor(iso, rows);
+                await a.fs.setDoc(a.fs.doc(a.db, COL, iso), { d: iso, rows: rows, updatedBy: userName(), shiftBy: sb, updatedAt: a.fs.serverTimestamp() });
+                window.MWCore.setDay({ d: iso, by: userName(), sb: sb, rows: rows.map(function (r) { return [r.s, r.p, r.a, r.b, r.w]; }) });
                 try { if (window.ActivityLog) window.ActivityLog.log("medwaste", "add", "نفايات طبية بتاريخ " + iso.split("-").reverse().join("-")); } catch (x) {}
                 close(); window.MWCore.goto(iso); msg("تم حفظ نفايات اليوم");
             } catch (ex) { console.error(ex); btn.disabled = false; err.textContent = "تعذر الحفظ (تحقق من تسجيل الدخول وقواعد Firestore)."; }
@@ -220,8 +237,9 @@
                 await a.fs.deleteDoc(a.fs.doc(a.db, COL, iso));            // يوم من الموقع فقط: حذف الوثيقة
                 window.MWCore.removeDay(iso);
             } else {
-                await a.fs.setDoc(a.fs.doc(a.db, COL, iso), { d: iso, rows: rows, updatedBy: userName(), updatedAt: a.fs.serverTimestamp() });
-                window.MWCore.setDay({ d: iso, by: userName(), rows: rows.map(function (r) { return [r.s, r.p, r.a, r.b, r.w]; }) });
+                var sb2 = authorsFor(iso, rows);
+                await a.fs.setDoc(a.fs.doc(a.db, COL, iso), { d: iso, rows: rows, updatedBy: userName(), shiftBy: sb2, updatedAt: a.fs.serverTimestamp() });
+                window.MWCore.setDay({ d: iso, by: userName(), sb: sb2, rows: rows.map(function (r) { return [r.s, r.p, r.a, r.b, r.w]; }) });
             }
             return true;
         } catch (ex) { console.error(ex); msg("تعذر الحفظ/الحذف (تحقق من الصلاحية وقواعد Firestore)", "error"); return false; }
@@ -340,5 +358,5 @@
         });
     };
 
-    window.MWEntry = { load: load };
+    window.MWEntry = { load: load, _authorsFor: authorsFor };
 })();

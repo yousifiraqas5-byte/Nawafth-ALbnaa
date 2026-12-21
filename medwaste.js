@@ -67,6 +67,12 @@
         return ' <button type="button" class="mw-dots" aria-label="خيارات" onclick="mwMenu(event,\'' + iso + '\',\'' + (shift || "") + '\')">⋮</button>';
     }
 
+    // اسم من أدخل الشفت (يظهر داخل خانة ص / م)؛ للأيام القديمة بلا اسم شفت يُستعمل آخر من حدّث اليوم
+    function who(day, shift) {
+        var nm = (day.sb && day.sb[shift]) || day.by;
+        return nm && String(nm).indexOf("@") < 0 ? '<small class="mw-by">' + esc(nm) + "</small>" : "";
+    }
+
     function tableHtml(days) {
         var withDots = dotsOn();
         var out = "<tr>" + HEAD.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") + "</tr>";
@@ -75,8 +81,8 @@
             var p = day.d.split("-"), dt = new Date(+p[0], +p[1] - 1, +p[2]);
             var t = { a: 0, b: 0, w: 0 };
             day.rows.forEach(function (r, i) {
-                out += "<tr><td>" + (i === 0 ? (+p[2]) + "/" + (+p[1]) + "/" + p[0] + (withDots ? dots(day.d, "") : "") + (day.by && String(day.by).indexOf("@") < 0 ? '<small class="mw-by">' + esc(day.by) + "</small>" : "") : "") + "</td><td>" + (i === 0 ? DAYS[dt.getDay()] : "") + "</td><td>" +
-                    esc(r[0]) + (withDots && r[0] ? dots(day.d, r[0]) : "") + "</td><td>" + esc(r[1]) + "</td><td>" + esc(r[2]) + "</td><td>" + esc(r[3]) + "</td><td>" + esc(r[4]) + "</td></tr>";
+                out += "<tr><td>" + (i === 0 ? (+p[2]) + "/" + (+p[1]) + "/" + p[0] + (withDots ? dots(day.d, "") : "") : "") + "</td><td>" + (i === 0 ? DAYS[dt.getDay()] : "") + "</td><td>" +
+                    esc(r[0]) + (withDots && r[0] ? dots(day.d, r[0]) : "") + (r[0] ? who(day, r[0]) : "") + "</td><td>" + esc(r[1]) + "</td><td>" + esc(r[2]) + "</td><td>" + esc(r[3]) + "</td><td>" + esc(r[4]) + "</td></tr>";
                 t.a += Number(r[2]) || 0; t.b += Number(r[3]) || 0; t.w += Number(r[4]) || 0;
             });
             out += '<tr class="mw-total"><td></td><td></td><td></td><td>المجموع</td><td>' + t.a + "</td><td>" + t.b + "</td><td>" + num(t.w) + "</td></tr>";
