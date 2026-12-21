@@ -71,10 +71,26 @@
     }
     var SPECIAL = /(قبل|بعد)\s*تنفيس|بعد\s*التعبئة|هدر/;
     // نقاط الحساب: «لهنا حسبت» إن وُجدت بالشهر، وإلا أول قراءة عادية من اليوم 10 فما بعد (بلا ملاحظة تنفيس/تعبئة/هدر)
-    function checkpoints(all) {
+    function checkpoints(all, early) {
         var explicit = [];
         all.forEach(function (r, idx) { if (/لهنا\s*حسبت/.test(r.notes || "")) explicit.push(idx); });
-        if (explicit.length >= 2) return explicit; // كما في ملفك: الحساب بين نقاط «لهنا حسبت» فقط
+        if (explicit.length >= 2) {
+            // الأشهر قبل أول «لهنا حسبت» (عند الطلب فقط): أقرب قراءة عادية ليوم 10 (بحدود 7–13) من كل شهر، وتُعلَّم «تقريبي»
+            if (early) {
+                var firstDate = all[explicit[0]].date, best = {};
+                all.forEach(function (r, idx) {
+                    if (idx >= explicit[0] || r.date >= firstDate || SPECIAL.test(r.notes || "")) return;
+                    var dd = Math.abs(Number(r.date.slice(8, 10)) - 10);
+                    if (dd > 3) return;
+                    var key = r.date.slice(0, 7);
+                    if (key >= firstDate.slice(0, 7)) return;   // شهر أول «لهنا حسبت» نقطته هي نفسها
+                    if (!best[key] || dd < best[key].dd) best[key] = { dd: dd, idx: idx };
+                });
+                var pre = Object.keys(best).sort().map(function (k) { return best[k].idx; });
+                return pre.concat(explicit);
+            }
+            return explicit; // كما في ملفك: الحساب بين نقاط «لهنا حسبت» فقط
+        }
         var byMonth = {};
         all.forEach(function (r, idx) {
             if (SPECIAL.test(r.notes || "")) return;
@@ -100,14 +116,15 @@
         return p;
     }
     // إحصائيات كل السجل بطريقة الفترات بين نقاط الحساب (≈10 من كل شهر)
-    function stats(rows) {
+    function stats(rows, opts) {
         var all = seqSort((rows || []).filter(function (r) { return r && isFinite(r.liters) && r.date; }));
         var out = { periods: [], total: null, maxPeriod: null, minPeriod: null, avgRefill: null, refillGapDays: null, last: null, daysLeft: null, recentPerDay: null };
         var plain = all.filter(function (r) { return !/هدر/.test(r.notes || ""); });
         out.last = plain[plain.length - 1] || null;
-        var cps = checkpoints(all);
+        var cps = checkpoints(all, opts && opts.early);
         for (var i = 1; i < cps.length; i++) {
             var p = period(all, cps[i - 1], cps[i]);
+            p.approx = !(/لهنا\s*حسبت/.test(all[cps[i - 1]].notes || "") && /لهنا\s*حسبت/.test(all[cps[i]].notes || ""));
             if (p.days > 0) out.periods.push(p);
         }
         if (!out.periods.length) return out;
@@ -266,14 +283,44 @@
     // الصرف = مجموع النزول بين القراءات (يشمل التنفيس والهدر)، والتعبئة لا تُحسب صرفاً
     function monthlyUse(rows, opts) {
         opts = opts || {};
-        var st = stats(rows), out = { months: [], total: { consumption: 0, days: 0, perDay: null } };
+        var st = stats(rows, { early: true }), out = { months: [], total: { consumption: 0, days: 0, perDay: null }, hasApprox: false };
         st.periods.forEach(function (p) {
             if ((opts.from && p.to < opts.from) || (opts.to && p.to > opts.to)) return;
             var ym = p.from.slice(0, 7);
-            out.months.push({ ym: ym, label: monthLabel(ym), month: Number(ym.slice(5, 7)), from: p.from, to: p.to, days: p.days, consumption: p.consumption, perDay: p.perDay, venting: p.venting, refillLitres: p.refillLitres, refills: p.refills });
+            out.months.push({ ym: ym, label: monthLabel(ym), month: Number(ym.slice(5, 7)), from: p.from, to: p.to, days: p.days, consumption: p.consumption, perDay: p.perDay, venting: p.venting, refillLitres: p.refillLitres, refills: p.refills, approx: !!p.approx });
+            if (p.approx) out.hasApprox = true;
             out.total.consumption += p.consumption; out.total.days += p.days;
         });
         out.total.perDay = out.total.days > 0 ? Math.round(out.total.consumption / out.total.days) : null;
+        return out;
+    }
+    // الفترة التلقائية: من آخر نقطة حساب («لهنا حسبت») إلى أقرب قراءة ليوم 10 من الشهر التالي (مثلاً 11 أو 12)
+    // إن وُجدت قراءة بحدود يوم 10 أو بعده تُغلق الفترة ويبدأ حساب الشهر الذي بعده من نهايتها؛ وإلا تكون الفترة «مفتوحة» حتى آخر قراءة
+    function autoPeriod(rows) {
+        var all = seqSort((rows || []).filter(function (r) { return r && !isRefill(r) && isFinite(r.liters) && r.liters !== null && r.date; }));
+        var cps = checkpoints(all);
+        if (!cps.length) return null;
+        var start = all[cps[cps.length - 1]].date;
+        var plain = all.filter(function (r) { return !SPECIAL.test(r.notes || ""); });
+        var out = { start: start, end: null, target: null, open: true, endReading: null, completed: 0 };
+        for (var guard = 0; guard < 36; guard++) {
+            var y = Number(start.slice(0, 4)), m = Number(start.slice(5, 7)) + 1;
+            if (m > 12) { m = 1; y++; }
+            var target = y + "-" + pad(m) + "-10";
+            var after = plain.filter(function (r) { return r.date > start; });
+            var reached = after.some(function (r) { return dn(r.date) >= dn(target) - 2; });
+            out.target = target;
+            if (!reached) {
+                var lastR = after[after.length - 1];
+                out.start = start; out.end = lastR ? lastR.date : null; out.endReading = lastR || null; out.open = true;
+                return out;
+            }
+            var best = null;
+            after.forEach(function (r) { var d = Math.abs(dn(r.date) - dn(target)); if (!best || d < best.d || (d === best.d && r.date > best.r.date)) best = { d: d, r: r }; });
+            out.start = start; out.end = best.r.date; out.endReading = best.r; out.open = false; out.completed++;
+            start = best.r.date;
+            if (!plain.some(function (r) { return r.date > start; })) return out;
+        }
         return out;
     }
     function newest(list) {
@@ -333,9 +380,9 @@
                 (function () {
                     var mu = monthlyUse(all, { from: from, to: to });
                     return { heading: "الاستهلاك الشهري (من 10 إلى 10)", columns: ["الشهر", "من ← إلى", "الأيام", "الكمية المستهلكة (لتر)", "لتر / يوم"],
-                        rows: mu.months.map(function (m) { return [m.label, fdate(m.from) + " ← " + fdate(m.to), String(m.days), fnum(m.consumption), m.perDay !== null ? fnum(m.perDay) : "—"]; }),
+                        rows: mu.months.map(function (m) { return [m.label + (m.approx ? " *" : ""), fdate(m.from) + " ← " + fdate(m.to), String(m.days), fnum(m.consumption), m.perDay !== null ? fnum(m.perDay) : "—"]; }),
                         totals: mu.months.length ? ["الإجمالي", "", String(mu.total.days), fnum(mu.total.consumption), mu.total.perDay !== null ? fnum(mu.total.perDay) : "—"] : null,
-                        note: "كل شهر يُحسب من يوم 10 إلى يوم 10 الذي بعده (بين قراءتي «لهنا حسبت»)، ويُسمّى باسم الشهر الذي يبدأ فيه. الكمية المستهلكة = مجموع النزول بين القراءات (يشمل التنفيس والهدر)، وتُستثنى قفزات التعبئة." };
+                        note: (mu.hasApprox ? "* تقريبي: قبل أول «لهنا حسبت» بالملف، فاعتمدت أقرب قراءة ليوم 10 (من 7 إلى 13). " : "") + "كل شهر يُحسب من يوم 10 إلى يوم 10 الذي بعده (بين قراءتي «لهنا حسبت»)، ويُسمّى باسم الشهر الذي يبدأ فيه. الكمية المستهلكة = مجموع النزول بين القراءات (يشمل التنفيس والهدر)، وتُستثنى قفزات التعبئة." };
                 })(),
                 { heading: "سجل عمليات التعبئة (الطريقة والقراءات والحسابات)", columns: ["التاريخ والوقت", "الطريقة", "القراءات (لتر)", "الإجمالي المعبأ", "الهدر", "الصافي", "المُدخِل", "ملاحظات"],
                   rows: refs.map(function (r) {
@@ -350,5 +397,5 @@
         };
         return { model: model, summary: { refill: rt, consumption: ov.consumption, readings: rd.length, refills: refs.length, moves: moves.length } };
     }
-    return { summarize: summarize, sortRows: sortRows, stats: stats, isRefill: isRefill, refillTotals: refillTotals, validateRefill: validateRefill, computeRefill: computeRefill, refillDetail: refillDetail, timeOf: timeOf, buildReport: buildReport, monthlyFills: monthlyFills, monthlyUse: monthlyUse, monthDetail: monthDetail, overview: overview, fdate: fdate, stamp: stamp, periodLabel: periodLabel };
+    return { summarize: summarize, sortRows: sortRows, stats: stats, isRefill: isRefill, refillTotals: refillTotals, validateRefill: validateRefill, computeRefill: computeRefill, refillDetail: refillDetail, timeOf: timeOf, buildReport: buildReport, monthlyFills: monthlyFills, monthlyUse: monthlyUse, autoPeriod: autoPeriod, monthDetail: monthDetail, overview: overview, fdate: fdate, stamp: stamp, periodLabel: periodLabel };
 });

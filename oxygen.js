@@ -85,10 +85,10 @@
         if (!mu.months.length) return "";
         var h = '<details class="ox-monthly" open><summary>📆 الاستهلاك الشهري (من 10 إلى 10)</summary><div class="ox-wrap"><table class="ox-table ox-mtable ox-utable"><thead><tr><th>الشهر</th><th>الفترة (من ← إلى)</th><th>الأيام</th><th>الكمية المستهلكة</th><th>لتر / يوم</th></tr></thead><tbody>';
         mu.months.forEach(function (m) {
-            h += "<tr><td>" + esc(m.label) + "</td><td>" + esc(fd(m.from)) + " ← " + esc(fd(m.to)) + "</td><td>" + m.days + "</td><td><b>" + fmt(m.consumption) + "</b> لتر</td><td>" + (m.perDay !== null ? fmt(m.perDay) : "—") + "</td></tr>";
+            h += "<tr><td>" + esc(m.label) + (m.approx ? " *" : "") + "</td><td>" + esc(fd(m.from)) + " ← " + esc(fd(m.to)) + "</td><td>" + m.days + "</td><td><b>" + fmt(m.consumption) + "</b> لتر</td><td>" + (m.perDay !== null ? fmt(m.perDay) : "—") + "</td></tr>";
         });
         h += '<tr class="ox-mtot"><td>الإجمالي</td><td></td><td>' + mu.total.days + "</td><td>" + fmt(mu.total.consumption) + " لتر</td><td>" + (mu.total.perDay !== null ? fmt(mu.total.perDay) : "—") + "</td></tr></tbody></table></div>";
-        return h + '<p class="ox-muted" style="font-size:12px">كل شهر من يوم 10 إلى يوم 10 الذي بعده (بين قراءتي «لهنا حسبت»)، ويُسمّى باسم الشهر الذي يبدأ فيه. الكمية المستهلكة = مجموع النزول بين القراءات (يشمل التنفيس والهدر)، وتُستثنى قفزات التعبئة.</p></details>';
+        return h + '<p class="ox-muted" style="font-size:12px">' + (mu.hasApprox ? "* تقريبي: قبل أول «لهنا حسبت» بالملف، فاعتمدت أقرب قراءة ليوم 10 (من 7 إلى 13).<br>" : "") + 'كل شهر من يوم 10 إلى يوم 10 الذي بعده (بين قراءتي «لهنا حسبت»)، ويُسمّى باسم الشهر الذي يبدأ فيه. الكمية المستهلكة = مجموع النزول بين القراءات (يشمل التنفيس والهدر)، وتُستثنى قفزات التعبئة.</p></details>';
     }
     function monthlyHtml() {
         var C = window.OxygenCalc, d = new Date(), upto = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
@@ -136,10 +136,11 @@
         if (state.showStats) html += statsHtml(rows);
         if (state.showFills) html += monthlyHtml();
         if (state.showUse) html += monthlyUseHtml();
-        html += '<h3 class="ox-h">حساب الصرف بين تاريخين</h3>' +
+        html += autoRangeHtml();
+        html += '<details class="ox-monthly"' + ((state.from || state.to) ? " open" : "") + '><summary style="font-size:13px;font-weight:600">حساب فترة يدوية بين تاريخين (اختياري)</summary>' +
             '<div class="ox-range"><label>من <input type="date" id="oxFrom" value="' + esc(state.from) + '"></label>' +
             '<label>إلى <input type="date" id="oxTo" value="' + esc(state.to) + '"></label>' +
-            '<button type="button" class="ox-btn" onclick="oxygenRange()">احسب</button></div>' + rangeResult();
+            '<button type="button" class="ox-btn" onclick="oxygenRange()">احسب</button></div>' + rangeResult(state.from, state.to) + '</details>';
         var q = String(state.q || "").trim().toLowerCase();
         var refs = state.rows.filter(isRefill).sort(function (a, b) { return a.date !== b.date ? (String(a.date) < String(b.date) ? 1 : -1) : (b.ts || 0) - (a.ts || 0); });
         var refsAll = refs.length;
@@ -222,11 +223,20 @@
         return h + '</tbody></table></div><p class="ox-muted" style="font-size:12px">طريقة الحساب مثل ملف الغازات: كل فترة بين قراءتين مكتوب عليهما «لهنا حسبت» (حوالي 10 من كل شهر)، والترتيب حسب تسلسل القراءات في الملف. الصرف = مجموع النزول بين القراءات ويشمل التنفيس والهدر، ولا تُحسب قفزة التعبئة.</p>';
     }
 
-    function rangeResult() {
-        if (!state.from && !state.to) return "";
-        if (state.from && state.to && state.from > state.to) return '<p class="ox-muted">تاريخ البداية بعد تاريخ النهاية.</p>';
-        var r = window.OxygenCalc.summarize(readingsOnly(), state.from, state.to);
-        var rt = window.OxygenCalc.refillTotals(state.rows, state.from, state.to);
+    // الصرف التلقائي: من آخر يوم حسبنا فيه إلى أقرب قراءة ليوم 10 (مثلاً 11 أو 12)، بدون كتابة تواريخ
+    function autoRangeHtml() {
+        var ap = window.OxygenCalc.autoPeriod(readingsOnly());
+        var h = '<h3 class="ox-h">الصرف من آخر حساب (تلقائي)</h3>';
+        if (!ap) return h + '<p class="ox-muted">ما كو نقطة حساب سابقة («لهنا حسبت») حتى يبدأ الحساب منها.</p>';
+        if (!ap.end) return h + '<p class="ox-muted">آخر يوم حسبنا فيه: <b>' + esc(fd(ap.start)) + '</b>. ما كو قراءة بعده بعد؛ أضف قراءة وراح يُحسب الصرف تلقائياً حتى أقرب قراءة ليوم 10.</p>';
+        return h + '<p class="ox-muted" style="margin:0 0 6px">من <b>' + esc(fd(ap.start)) + '</b> إلى <b>' + esc(fd(ap.end)) + '</b> — ' +
+            (ap.open ? "لم نصل ليوم 10 (" + esc(fd(ap.target)) + ") بعد، فالحساب لحد آخر قراءة (مؤقت يتحدث مع كل قراءة جديدة)." : "أقرب قراءة ليوم 10 (" + esc(fd(ap.target)) + ").") + '</p>' + rangeResult(ap.start, ap.end);
+    }
+    function rangeResult(from, to) {
+        if (!from && !to) return "";
+        if (from && to && from > to) return '<p class="ox-muted">تاريخ البداية بعد تاريخ النهاية.</p>';
+        var r = window.OxygenCalc.summarize(readingsOnly(), from, to);
+        var rt = window.OxygenCalc.refillTotals(state.rows, from, to);
         var line = function (k, v) { return '<div class="ox-line"><span>' + k + '</span><b>' + v + '</b></div>'; };
         var rtLines = rt.count ? line("عدد عمليات التعبئة", rt.count + " عملية") + line("الكمية المعبأة فعلياً", fmt(rt.net) + " لتر") +
             line("هدر صاحب الخزان (المدّعى)", fmt(rt.waste) + " لتر" + (rt.wastePct !== null ? " (" + rt.wastePct + "% من المحاسب عليه)" : "")) + line("الكمية المحاسب عليها", fmt(rt.litres) + " لتر") :

@@ -221,11 +221,13 @@ t("report summary: actual 4900 / claim 100 / billed 5000", (() => { const r = O.
 
 // ---- الاستهلاك الشهري (من 10 إلى 10) على بيانات ملف الغازات الحقيقية
 const mu = O.monthlyUse(SEED);
-t("monthlyUse: 5 months Jul..Nov", mu.months.length === 5 && mu.months[0].ym === "2026-07" && mu.months[4].ym === "2026-11");
-t("monthlyUse: Sep 5000, Oct 6800, Nov 7150", mu.months[2].consumption === 5000 && mu.months[3].consumption === 6800 && mu.months[4].consumption === 7150);
-t("monthlyUse: Jul 4500, Aug 5300", mu.months[0].consumption === 4500 && mu.months[1].consumption === 5300);
-t("monthlyUse: total 28750 over 154 days", mu.total.consumption === 28750 && mu.total.days === 154);
-t("monthlyUse: honours range (to 2026-09-30)", O.monthlyUse(SEED, { to: "2026-09-30" }).months.length === 2);
-t("report has monthly use section", (() => { const r = O.buildReport(SEED, "", "", "x"); const s = r.model.sections.find(x => /الاستهلاك الشهري/.test(x.heading)); return !!s && s.rows.length === 5 && s.totals[3] === "28,750"; })());
+const muBy = {}; mu.months.forEach(m => { muBy[m.ym] = m; });
+t("monthlyUse: 8 months Apr..Nov", mu.months.length === 8 && mu.months[0].ym === "2026-04" && mu.months[7].ym === "2026-11");
+t("monthlyUse: Sep 5000, Oct 6800, Nov 7150", muBy["2026-09"].consumption === 5000 && muBy["2026-10"].consumption === 6800 && muBy["2026-11"].consumption === 7150);
+t("monthlyUse: Jul 4500, Aug 5300 (explicit)", muBy["2026-07"].consumption === 4500 && muBy["2026-08"].consumption === 5300 && !muBy["2026-07"].approx);
+t("monthlyUse: early months approx Apr 3750, May 4450, Jun 4500", muBy["2026-04"].consumption === 3750 && muBy["2026-05"].consumption === 4450 && muBy["2026-06"].consumption === 4500 && muBy["2026-04"].approx && mu.hasApprox);
+t("monthlyUse: total 41450 over 244 days", mu.total.consumption === 41450 && mu.total.days === 244);
+t("monthlyUse: honours range (to 2026-09-30)", O.monthlyUse(SEED, { to: "2026-09-30" }).months.length === 5);
+t("report has monthly use section", (() => { const r = O.buildReport(SEED, "", "", "x"); const s = r.model.sections.find(x => /الاستهلاك الشهري/.test(x.heading)); return !!s && s.rows.length === 8 && s.totals[3] === "41,450"; })());
 
 process.exit(bad ? 1 : 0);
