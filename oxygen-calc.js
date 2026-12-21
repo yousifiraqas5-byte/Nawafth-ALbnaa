@@ -219,7 +219,7 @@
             var nt = r.notes || "";
             // تنفيس الضغط = القراءة قبل التنفيس − القراءة بعد التنفيس (من ملاحظات القراءات)
             if (/قبل\s*(ال)?تنفيس/.test(nt)) ventB = Number(r.liters);
-            else if (/بعد\s*(ال)?تنفيس/.test(nt) && ventB !== null) { if (ventB >= Number(r.liters)) vents.push({ date: r.date, litres: ventB - Number(r.liters) }); ventB = null; }
+            else if (/بعد\s*(ال)?تنفيس/.test(nt) && ventB !== null) { if (ventB >= Number(r.liters)) vents.push({ date: r.date, litres: ventB - Number(r.liters), before: ventB, after: Number(r.liters) }); ventB = null; }
             if (/هدر/.test(r.notes || "")) { pend += Number(r.liters); return; }
             if (!prev) { if (opts.initial !== false) fills.push({ date: r.date, litres: Number(r.liters), waste: 0, src: "initial" }); }
             else if (Number(r.liters) > Number(prev.liters)) {
@@ -232,7 +232,7 @@
         var rec = all.filter(function (r) { return isRefill(r) && r.date && Number(r.refillLiters) > 0; }).map(function (r) {
             return { date: r.date, litres: Number(r.refillLiters), waste: Number(r.wasteLiters) > 0 ? Number(r.wasteLiters) : 0, src: "recorded" };
         });
-        all.forEach(function (r) { if (isRefill(r) && r.date && Number(r.ventLiters) > 0) vents.push({ date: r.date, litres: Number(r.ventLiters) }); });
+        all.forEach(function (r) { if (isRefill(r) && r.date && Number(r.ventLiters) > 0) vents.push({ date: r.date, litres: Number(r.ventLiters), before: isFinite(Number(r.readBeforeVent)) ? Number(r.readBeforeVent) : null, after: isFinite(Number(r.readAfterVent)) ? Number(r.readAfterVent) : null }); });
         var dedup = fills.filter(function (f) {
             return !rec.some(function (x) { return f.src === "readings" && Math.abs(dn(x.date) - dn(f.date)) <= 1; });
         });
@@ -246,9 +246,11 @@
         if (opts.to && opts.to.slice(0, 7) < last) last = opts.to.slice(0, 7);
         for (var ym = first; ym <= last; ym = nextYm(ym)) {
             var items = list.filter(function (f) { return f.date.slice(0, 7) === ym && inRange(f.date, opts.from, opts.to); });
-            var m = { ym: ym, label: monthLabel(ym), count: items.length, litres: 0, waste: 0, net: 0, vent: 0, items: items };
+            var m = { ym: ym, label: monthLabel(ym), count: items.length, litres: 0, waste: 0, net: 0, vent: 0, ventBefore: "", ventAfter: "", items: items };
+            var vb = [], va = [];
             items.forEach(function (f) { m.litres += f.litres; m.waste += f.waste; });
-            vents.forEach(function (v) { if (v.date.slice(0, 7) === ym && inRange(v.date, opts.from, opts.to)) m.vent += v.litres; });
+            vents.forEach(function (v) { if (v.date.slice(0, 7) === ym && inRange(v.date, opts.from, opts.to)) { m.vent += v.litres; if (v.before !== null) vb.push(fnum(v.before)); if (v.after !== null) va.push(fnum(v.after)); } });
+            m.ventBefore = vb.join(" / "); m.ventAfter = va.join(" / ");
             m.litres = r2(m.litres); m.waste = r2(m.waste); m.net = r2(m.litres - m.waste); m.vent = r2(m.vent);
             out.months.push(m);
             out.total.count += m.count; out.total.litres += m.litres; out.total.waste += m.waste; out.total.vent += m.vent;
@@ -308,9 +310,9 @@
                   totals: moves.length ? ["الإجماليات", rt.count + " تعبئة", "+" + fnum(rt.litres) + " لتر", fnum(rt.waste) + " لتر", "الصافي: " + fnum(rt.net) + " لتر", "الصرف: " + (ov.consumption !== null ? fnum(ov.consumption) + " لتر" : "—")] : null },
                 (function () {
                     var mf = monthlyFills(all, { from: from, to: to });
-                    return { heading: "التعبئة لكل شهر", columns: ["الشهر", "عدد التعبئات", "الكمية المعبأة (لتر)", "الهدر (لتر)", "تنفيس الضغط (لتر)", "الصافي (لتر)", "التفاصيل"],
-                        rows: mf.months.map(function (m) { return [m.label, String(m.count), fnum(m.litres), fnum(m.waste), fnum(m.vent), fnum(m.net), monthDetail(m) || "لا توجد تعبئة"]; }),
-                        totals: mf.months.length ? ["الإجمالي", String(mf.total.count), fnum(mf.total.litres), fnum(mf.total.waste), fnum(mf.total.vent), fnum(mf.total.net), ""] : null,
+                    return { heading: "التعبئة لكل شهر", columns: ["الشهر", "عدد التعبئات", "الكمية المعبأة (لتر)", "الهدر (لتر)", "قبل التنفيس", "بعد التنفيس", "تنفيس الضغط (لتر)", "الصافي (لتر)", "التفاصيل"],
+                        rows: mf.months.map(function (m) { return [m.label, String(m.count), fnum(m.litres), fnum(m.waste), m.ventBefore || "—", m.ventAfter || "—", fnum(m.vent), fnum(m.net), monthDetail(m) || "لا توجد تعبئة"]; }),
+                        totals: mf.months.length ? ["الإجمالي", String(mf.total.count), fnum(mf.total.litres), fnum(mf.total.waste), "", "", fnum(mf.total.vent), fnum(mf.total.net), ""] : null,
                         note: mf.hasInitial ? "* التعبئة الأولية: أول قراءة بالسجل، بافتراض أن الخزان كان فارغاً قبلها." : "" };
                 })(),
                 { heading: "سجل عمليات التعبئة (الطريقة والقراءات والحسابات)", columns: ["التاريخ والوقت", "الطريقة", "القراءات (لتر)", "الإجمالي المعبأ", "الهدر", "الصافي", "المُدخِل", "ملاحظات"],

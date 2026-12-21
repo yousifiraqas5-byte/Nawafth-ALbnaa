@@ -83,12 +83,12 @@
         var C = window.OxygenCalc, d = new Date(), upto = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
         var mf = C.monthlyFills(state.rows, { upto: upto });
         if (!mf.months.length) return "";
-        var h = '<details class="ox-monthly" open><summary>📅 التعبئة لكل شهر</summary><div class="ox-wrap"><table class="ox-table ox-mtable"><thead><tr><th>الشهر</th><th>عدد التعبئات</th><th>الكمية المعبأة</th><th>الهدر</th><th>تنفيس الضغط</th><th>الصافي</th><th>التفاصيل</th></tr></thead><tbody>';
+        var h = '<details class="ox-monthly" open><summary>📅 التعبئة لكل شهر</summary><div class="ox-wrap"><table class="ox-table ox-mtable"><thead><tr><th>الشهر</th><th>عدد التعبئات</th><th>الكمية المعبأة</th><th>الهدر</th><th>قبل التنفيس</th><th>بعد التنفيس</th><th>تنفيس الضغط</th><th>الصافي</th><th>التفاصيل</th></tr></thead><tbody>';
         mf.months.forEach(function (m) {
             h += '<tr' + (m.count ? "" : ' class="is-empty"') + "><td>" + esc(m.label) + "</td><td>" + m.count + "</td><td>" + (m.count ? "<b>" + fmt(m.litres) + "</b> لتر" : "—") + "</td><td>" +
-                (m.waste ? fmt(m.waste) + " لتر" : "—") + "</td><td>" + (m.vent ? fmt(m.vent) + " لتر" : "—") + "</td><td>" + (m.count ? fmt(m.net) + " لتر" : "—") + "</td><td>" + (m.count ? esc(C.monthDetail(m)) : "لا توجد تعبئة") + "</td></tr>";
+                (m.waste ? fmt(m.waste) + " لتر" : "—") + "</td><td>" + (m.ventBefore ? esc(m.ventBefore) : "—") + "</td><td>" + (m.ventAfter ? esc(m.ventAfter) : "—") + "</td><td>" + (m.vent ? fmt(m.vent) + " لتر" : "—") + "</td><td>" + (m.count ? fmt(m.net) + " لتر" : "—") + "</td><td>" + (m.count ? esc(C.monthDetail(m)) : "لا توجد تعبئة") + "</td></tr>";
         });
-        h += '<tr class="ox-mtot"><td>الإجمالي (قراءات + مسجلة)</td><td>' + mf.total.count + "</td><td>" + fmt(mf.total.litres) + " لتر</td><td>" + fmt(mf.total.waste) + " لتر</td><td>" + fmt(mf.total.vent) + " لتر</td><td>" + fmt(mf.total.net) + " لتر</td><td></td></tr></tbody></table></div>";
+        h += '<tr class="ox-mtot"><td>الإجمالي (قراءات + مسجلة)</td><td>' + mf.total.count + "</td><td>" + fmt(mf.total.litres) + " لتر</td><td>" + fmt(mf.total.waste) + " لتر</td><td></td><td></td><td>" + fmt(mf.total.vent) + " لتر</td><td>" + fmt(mf.total.net) + " لتر</td><td></td></tr></tbody></table></div>";
         var notes = [];
         if (mf.hasInitial) notes.push("* تعبئة أولية: أول قراءة بالسجل، بافتراض أن الخزان كان فارغاً قبلها.");
         if (mf.smallSkipped) notes.push("استُبعد " + mf.smallSkipped + " صعود صغير (أقل من 1,000 لتر) لأنه غالباً تصحيح قراءة مو تعبئة.");

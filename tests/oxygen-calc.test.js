@@ -195,14 +195,21 @@ t("monthly: new recorded fill appears in Dec", mfr.months.find(m => m.ym === "20
 t("monthly: empty input", O.monthlyFills([], {}).months.length === 0);
 t("monthly: period filter", O.monthlyFills(SEED, { from: "2026-10-01", to: "2026-11-30" }).total.litres === 11100);
 t("monthly: detail text", /28\/10: 6,100/.test(O.monthDetail(byYm["2026-10"])) && /\*/.test(O.monthDetail(byYm["2026-01"])));
-t("monthly: report section matches", (() => { const sec = O.buildReport(SEED, "", "", "x").model.sections[2]; return sec.heading === "التعبئة لكل شهر" && sec.totals[2] === "46,400" && sec.totals[5] === "46,300" && sec.totals[1] === "9"; })());
+t("monthly: report section matches", (() => { const sec = O.buildReport(SEED, "", "", "x").model.sections[2]; return sec.heading === "التعبئة لكل شهر" && sec.totals[2] === "46,400" && sec.totals[7] === "46,300" && sec.totals[1] === "9"; })());
 
 // ---- تنفيس الضغط بالجدول الشهري
 t("monthly vent: Jun 200, Jul 300, Aug 100, Oct 200, Nov 200", byYm["2026-06"].vent === 200 && byYm["2026-07"].vent === 300 && byYm["2026-08"].vent === 100 && byYm["2026-10"].vent === 200 && byYm["2026-11"].vent === 200);
 t("monthly vent: other months 0", byYm["2026-09"].vent === 0 && byYm["2026-01"].vent === 0);
 t("monthly vent total 1000", mfs.total.vent === 1000);
 t("monthly vent: recorded 3-readings refill adds its vent", O.monthlyFills([{ type: "refill", id: "q", date: "2026-12-05", refillLiters: 5000, wasteLiters: 0, ventLiters: 150, ts: 1797000000000 }], { upto: "2026-12" }).total.vent === 150);
-t("monthly vent in report", (() => { const sec = O.buildReport(SEED, "", "", "x").model.sections[2]; return sec.columns.indexOf("تنفيس الضغط (لتر)") === 4 && sec.totals[4] === "1,000"; })());
+t("monthly vent in report", (() => { const sec = O.buildReport(SEED, "", "", "x").model.sections[2]; return sec.columns.indexOf("تنفيس الضغط (لتر)") === 6 && sec.totals[6] === "1,000"; })());
 t("monthly vent respects period", O.monthlyFills(SEED, { from: "2026-11-01", to: "2026-11-30" }).total.vent === 200);
+
+// ---- قراءتا قبل/بعد التنفيس تظهران بالجدول
+t("monthly vent readings: Nov 3600 / 3400", byYm["2026-11"].ventBefore === "3,600" && byYm["2026-11"].ventAfter === "3,400");
+t("monthly vent readings: Jun 3950 / 3750, Oct 2700 / 2500", byYm["2026-06"].ventBefore === "3,950" && byYm["2026-06"].ventAfter === "3,750" && byYm["2026-10"].ventBefore === "2,700" && byYm["2026-10"].ventAfter === "2,500");
+t("monthly vent readings empty when none", byYm["2026-09"].ventBefore === "" && byYm["2026-09"].ventAfter === "");
+t("report row shows before/after vent", (() => { const sec = O.buildReport(SEED, "", "", "x").model.sections[2]; const r = sec.rows.find(x => /تشرين الثاني/.test(x[0])); return r[4] === "3,600" && r[5] === "3,400" && r[6] === "200" && r[7] === "4,900"; })());
+t("recorded refill vent readings shown", (() => { const mm = O.monthlyFills([{ type: "refill", id: "q", date: "2026-12-05", refillLiters: 5000, wasteLiters: 0, ventLiters: 150, readBeforeVent: 2650, readAfterVent: 2500, ts: 1797000000000 }], { upto: "2026-12" }).months[0]; return mm.ventBefore === "2,650" && mm.ventAfter === "2,500"; })());
 
 process.exit(bad ? 1 : 0);
