@@ -47,7 +47,7 @@
             state.rows = [];
             snap.forEach(function (d) {
                 var v = d.data() || {};
-                state.rows.push({ id: d.id, liters: v.liters, date: v.date, notes: v.notes, by: v.createdBy, type: v.type, refillLiters: v.refillLiters, wasteLiters: v.wasteLiters, method: v.method, netLiters: v.netLiters, readBeforeVent: v.readBeforeVent, readAfterVent: v.readAfterVent, readAfterFill: v.readAfterFill,
+                state.rows.push({ id: d.id, liters: v.liters, date: v.date, notes: v.notes, by: v.createdBy, type: v.type, refillLiters: v.refillLiters, wasteLiters: v.wasteLiters, method: v.method, netLiters: v.netLiters, readBeforeVent: v.readBeforeVent, readAfterVent: v.readAfterVent, readAfterFill: v.readAfterFill, ventLiters: v.ventLiters,
                     ts: v.ts != null ? v.ts : (v.createdAt && v.createdAt.toMillis ? v.createdAt.toMillis() : 0) });
             });
             state.loaded = true;
@@ -83,15 +83,16 @@
         var C = window.OxygenCalc, d = new Date(), upto = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
         var mf = C.monthlyFills(state.rows, { upto: upto });
         if (!mf.months.length) return "";
-        var h = '<details class="ox-monthly" open><summary>📅 التعبئة لكل شهر</summary><div class="ox-wrap"><table class="ox-table ox-mtable"><thead><tr><th>الشهر</th><th>عدد التعبئات</th><th>الكمية المعبأة</th><th>الهدر</th><th>الصافي</th><th>التفاصيل</th></tr></thead><tbody>';
+        var h = '<details class="ox-monthly" open><summary>📅 التعبئة لكل شهر</summary><div class="ox-wrap"><table class="ox-table ox-mtable"><thead><tr><th>الشهر</th><th>عدد التعبئات</th><th>الكمية المعبأة</th><th>الهدر</th><th>تنفيس الضغط</th><th>الصافي</th><th>التفاصيل</th></tr></thead><tbody>';
         mf.months.forEach(function (m) {
             h += '<tr' + (m.count ? "" : ' class="is-empty"') + "><td>" + esc(m.label) + "</td><td>" + m.count + "</td><td>" + (m.count ? "<b>" + fmt(m.litres) + "</b> لتر" : "—") + "</td><td>" +
-                (m.waste ? fmt(m.waste) + " لتر" : "—") + "</td><td>" + (m.count ? fmt(m.net) + " لتر" : "—") + "</td><td>" + (m.count ? esc(C.monthDetail(m)) : "لا توجد تعبئة") + "</td></tr>";
+                (m.waste ? fmt(m.waste) + " لتر" : "—") + "</td><td>" + (m.vent ? fmt(m.vent) + " لتر" : "—") + "</td><td>" + (m.count ? fmt(m.net) + " لتر" : "—") + "</td><td>" + (m.count ? esc(C.monthDetail(m)) : "لا توجد تعبئة") + "</td></tr>";
         });
-        h += '<tr class="ox-mtot"><td>الإجمالي (قراءات + مسجلة)</td><td>' + mf.total.count + "</td><td>" + fmt(mf.total.litres) + " لتر</td><td>" + fmt(mf.total.waste) + " لتر</td><td>" + fmt(mf.total.net) + " لتر</td><td></td></tr></tbody></table></div>";
+        h += '<tr class="ox-mtot"><td>الإجمالي (قراءات + مسجلة)</td><td>' + mf.total.count + "</td><td>" + fmt(mf.total.litres) + " لتر</td><td>" + fmt(mf.total.waste) + " لتر</td><td>" + fmt(mf.total.vent) + " لتر</td><td>" + fmt(mf.total.net) + " لتر</td><td></td></tr></tbody></table></div>";
         var notes = [];
         if (mf.hasInitial) notes.push("* تعبئة أولية: أول قراءة بالسجل، بافتراض أن الخزان كان فارغاً قبلها.");
         if (mf.smallSkipped) notes.push("استُبعد " + mf.smallSkipped + " صعود صغير (أقل من 1,000 لتر) لأنه غالباً تصحيح قراءة مو تعبئة.");
+        notes.push("تنفيس الضغط = القراءة قبل التنفيس − بعد التنفيس (معلومة، لا يُخصم من الصافي).");
         notes.push("هذا الجدول شامل: يجمع التعبئات المستنتجة من صعود القراءات والمسجلة بزر «إضافة كمية (تعبئة)» (بلا تكرار). أما البطاقات والتقرير فتخص التعبئات المسجلة بالزر فقط.");
         return h + '<p class="ox-muted" style="font-size:12px">' + notes.map(esc).join("<br>") + "</p></details>";
     }
@@ -143,7 +144,7 @@
                     var who = r.by && String(r.by).indexOf("@") < 0 ? String(r.by) : "";
                     var tm = window.OxygenCalc.timeOf(r.ts), w = Number(r.wasteLiters) > 0 ? Number(r.wasteLiters) : 0, det = window.OxygenCalc.refillDetail(r);
                     html += "<tr><td>" + esc(fd(r.date)) + (tm ? " <small>" + tm + "</small>" : "") + (who ? '<small class="ox-by">' + esc(who) + "</small>" : "") + '</td><td><b class="ox-up">تعبئة +' + fmt(r.refillLiters) + '</b> لتر<small class="ox-by">الصافي: ' + fmt(Number(r.refillLiters) - w) + ' لتر · ' + esc(det.label) + '</small>' +
-                        (det.readings ? '<small class="ox-by">قبل التنفيس ' + fmt(det.readings.before) + ' · بعد التنفيس ' + fmt(det.readings.after) + ' · بعد الملء ' + fmt(det.readings.full) + '</small>' : "") + '</td><td class="ox-wastec">الهدر: ' +
+                        (det.readings ? '<small class="ox-by">قبل التنفيس ' + fmt(det.readings.before) + ' · بعد التنفيس ' + fmt(det.readings.after) + ' · بعد الملء ' + fmt(det.readings.full) + (Number(r.ventLiters) > 0 ? ' · تنفيس ' + fmt(r.ventLiters) : "") + '</small>' : "") + '</td><td class="ox-wastec">الهدر: ' +
                         fmt(w) + " لتر</td><td>" + esc(r.notes || "") +
                         '</td><td><button type="button" class="ox-btn is-del" onclick="oxygenDelete(\'' + esc(r.id) + '\')">حذف</button></td></tr>';
                 });
@@ -282,7 +283,8 @@
             '<label>كمية الهدر (لتر، اختياري)</label>' + num("oxRWaste", "0") + '</div>' +
             '<div id="oxPRead" style="display:none"><label>القراءة قبل التنفيس (لتر)</label>' + num("oxRBefore", "مثال: 2700") +
             '<label>القراءة بعد التنفيس (لتر)</label>' + num("oxRAfter", "مثال: 2500") +
-            '<label>القراءة بعد الملء (لتر)</label>' + num("oxRFull", "مثال: 8600") + '</div>' +
+            '<label>القراءة بعد الملء (لتر)</label>' + num("oxRFull", "مثال: 8600") +
+            '<label>هدر يدّعيه صاحب الخزان / إضافي على الحساب (لتر، اختياري)</label>' + num("oxRClaim", "0") + '</div>' +
             '<label>ملاحظات (اختياري)</label><input type="text" id="oxRNotes">' +
             '<div class="ox-calc" id="oxRCalc"></div>' +
             '<div class="ox-err" id="oxRErr"></div>' +
@@ -292,7 +294,7 @@
         function close() { m.remove(); }
         function current() {
             return C.computeRefill(method, method === "readings" ?
-                { date: $("oxRDate").value, before: $("oxRBefore").value, after: $("oxRAfter").value, full: $("oxRFull").value } :
+                { date: $("oxRDate").value, before: $("oxRBefore").value, after: $("oxRAfter").value, full: $("oxRFull").value, claim: $("oxRClaim").value } :
                 { date: $("oxRDate").value, amount: $("oxRLit").value, waste: $("oxRWaste").value });
         }
         // النتائج تظهر مباشرة أثناء الإدخال بدون زر حساب
@@ -303,7 +305,8 @@
             if (c.total === null || (c.error && c.incomplete)) { box.innerHTML = '<small class="ox-muted">' + (method === "readings" ? "أدخل القراءات الثلاث لتظهر النتائج." : "أدخل كمية التعبئة لتظهر النتيجة.") + '</small>'; return; }
             box.innerHTML = '<div class="ox-cr"><span>إجمالي الكمية المعبأة</span><b>' + fmt(c.total) + ' لتر</b></div>' +
                 '<div class="ox-cr is-waste"><span>إجمالي الهدر</span><b>' + fmt(c.waste) + ' لتر</b></div>' +
-                '<div class="ox-cr is-net"><span>صافي الكمية المضافة</span><b>' + fmt(c.net) + ' لتر</b></div>';
+                '<div class="ox-cr is-net"><span>صافي الكمية المضافة</span><b>' + fmt(c.net) + ' لتر</b></div>' +
+                (method === "readings" && c.vent !== null ? '<div class="ox-cr is-vent"><span>تنفيس الضغط (معلومة، لا يُخصم)</span><b>' + fmt(c.vent) + ' لتر</b></div>' : "");
             if (c.error) err.textContent = c.error;
         }
         m.querySelectorAll(".ox-seg button").forEach(function (b) {

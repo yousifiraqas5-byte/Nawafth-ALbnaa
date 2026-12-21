@@ -134,16 +134,20 @@ t("overview empty safe", ovEmpty.lastReading === null && ovEmpty.lastRefill === 
 // ---- الطريقة الثانية: ثلاث قراءات
 const rd3 = (b, a, f) => O.computeRefill("readings", { date: "2026-12-01", before: b, after: a, full: f });
 const c1 = rd3("2700", "2500", "8600");
-t("3-readings: waste 200, total 6100, net 5900", c1.ok && c1.waste === 200 && c1.total === 6100 && c1.net === 5900);
-t("3-readings saves fields", c1.fields.method === "readings" && c1.fields.readBeforeVent === 2700 && c1.fields.readAfterVent === 2500 && c1.fields.readAfterFill === 8600 && c1.fields.refillLiters === 6100 && c1.fields.wasteLiters === 200 && c1.fields.netLiters === 5900);
-t("3-readings no vent loss (before==after)", rd3("2500", "2500", "7500").ok && rd3("2500", "2500", "7500").waste === 0);
-t("3-readings decimals", rd3("2700.5", "2500.25", "8600.75").total === 6100.5 && rd3("2700.5", "2500.25", "8600.75").waste === 200.25 && rd3("2700.5", "2500.25", "8600.75").net === 5900.25);
+t("3-readings: vent 200 info only, net 6100, total 6100, waste 0", c1.ok && c1.vent === 200 && c1.waste === 0 && c1.total === 6100 && c1.net === 6100);
+t("3-readings saves fields", c1.fields.method === "readings" && c1.fields.readBeforeVent === 2700 && c1.fields.readAfterVent === 2500 && c1.fields.readAfterFill === 8600 && c1.fields.refillLiters === 6100 && c1.fields.wasteLiters === 0 && c1.fields.netLiters === 6100 && c1.fields.ventLiters === 200);
+t("3-readings no vent loss (before==after)", rd3("2500", "2500", "7500").ok && rd3("2500", "2500", "7500").vent === 0 && rd3("2500", "2500", "7500").net === 5000);
+t("3-readings decimals", rd3("2700.5", "2500.25", "8600.75").total === 6100.5 && rd3("2700.5", "2500.25", "8600.75").vent === 200.25 && rd3("2700.5", "2500.25", "8600.75").net === 6100.5);
 t("3-readings reject before < after", /قبل التنفيس/.test(rd3("2400", "2500", "8600").error) && !rd3("2400", "2500", "8600").ok);
 t("3-readings reject full < after", /بعد الملء/.test(rd3("2700", "2500", "2400").error) && !rd3("2700", "2500", "2400").ok);
 t("3-readings reject negatives", !rd3("-1", "-2", "5").ok && /سالب/.test(rd3("-1", "-2", "5").error));
 t("3-readings reject missing -> incomplete", rd3("2700", "", "8600").incomplete === true && !rd3("2700", "", "8600").ok);
 t("3-readings reject zero fill (full==after)", !rd3("2700", "2500", "2500").ok);
-t("3-readings reject negative net (full < before)", !rd3("3000", "2500", "2800").ok && /غير صحيحة/.test(rd3("3000", "2500", "2800").error));
+t("3-readings full between after and before is fine (vent not deducted)", rd3("3000", "2500", "2800").ok && rd3("3000", "2500", "2800").net === 300);
+// تشرين الثاني: 3600/3400/8300 + 100 يدّعيها صاحب الخزان على الحساب
+const nov = O.computeRefill("readings", { date: "2026-11-19", before: 3600, after: 3400, full: 8300, claim: 100 });
+t("Nov example: net 4900, waste 100, billed 5000, vent 200", nov.ok && nov.net === 4900 && nov.waste === 100 && nov.total === 5000 && nov.vent === 200);
+t("claim negative rejected", !O.computeRefill("readings", { date: "2026-11-19", before: 3600, after: 3400, full: 8300, claim: -5 }).ok);
 t("3-readings no date rejected", !O.computeRefill("readings", { date: "", before: 2700, after: 2500, full: 8600 }).ok);
 // ---- الطريقة الأولى
 const d1 = O.computeRefill("direct", { date: "2026-12-01", amount: "6400", waste: "350" });
@@ -157,7 +161,7 @@ const mix = [
   { id: "3", type: "refill", date: "2026-12-03", ...d1.fields }
 ];
 const tm2 = O.refillTotals(mix, "", "");
-t("mixed totals", tm2.count === 3 && tm2.litres === 17500 && tm2.waste === 650 && tm2.net === 16850);
+t("mixed totals", tm2.count === 3 && tm2.litres === 17500 && tm2.waste === 450 && tm2.net === 17050);
 t("mixed totals by period", O.refillTotals(mix, "2026-12-02", "2026-12-03").count === 2 && O.refillTotals(mix, "2026-12-02", "2026-12-03").net === 10950);
 t("float sums are clean", O.refillTotals([{ type: "refill", date: "2026-12-01", refillLiters: 0.1, wasteLiters: 0 }, { type: "refill", date: "2026-12-01", refillLiters: 0.2, wasteLiters: 0 }], "", "").litres === 0.3);
 t("detail old = direct", O.refillDetail(mix[1]).method === "direct" && O.refillDetail(mix[1]).net === 4900);
@@ -166,8 +170,8 @@ t("consumption unaffected by mixed refills", O.summarize(rows.concat(mix), "2026
 const repM = O.buildReport(mix, "", "", "21/12/2026 11:00");
 const sec = repM.model.sections[3];
 t("report shows method + 3 readings", sec.rows[0][1] === "بالقراءات الثلاث" && /قبل التنفيس 2,700 · بعد التنفيس 2,500 · بعد الملء 8,600/.test(sec.rows[0][2]) && sec.rows[1][1] === "إدخال مباشر");
-t("report totals net/waste/gross", sec.totals[3] === "17,500" && sec.totals[4] === "650" && sec.totals[5] === "16,850");
-t("report summary gross/net", repM.model.sections[0].rows.some(r => /الكمية المعبأة/.test(r[0]) && r[1] === "17,500 لتر") && repM.model.sections[0].rows.some(r => /صافي/.test(r[0]) && r[1] === "16,850 لتر"));
+t("report totals net/waste/gross", sec.totals[3] === "17,500" && sec.totals[4] === "450" && sec.totals[5] === "17,050");
+t("report summary gross/net", repM.model.sections[0].rows.some(r => /الكمية المعبأة/.test(r[0]) && r[1] === "17,500 لتر") && repM.model.sections[0].rows.some(r => /صافي/.test(r[0]) && r[1] === "17,050 لتر"));
 
 // ---- جدول التعبئة لكل شهر (على قراءات ملف الغازات الحقيقية)
 const fsx = require("fs"), sd = fsx.readFileSync(__dirname + "/../oxygen-seed.js", "utf8");
@@ -191,6 +195,14 @@ t("monthly: new recorded fill appears in Dec", mfr.months.find(m => m.ym === "20
 t("monthly: empty input", O.monthlyFills([], {}).months.length === 0);
 t("monthly: period filter", O.monthlyFills(SEED, { from: "2026-10-01", to: "2026-11-30" }).total.litres === 11100);
 t("monthly: detail text", /28\/10: 6,100/.test(O.monthDetail(byYm["2026-10"])) && /\*/.test(O.monthDetail(byYm["2026-01"])));
-t("monthly: report section matches", (() => { const sec = O.buildReport(SEED, "", "", "x").model.sections[2]; return sec.heading === "التعبئة لكل شهر" && sec.totals[2] === "46,400" && sec.totals[4] === "46,300" && sec.totals[1] === "9"; })());
+t("monthly: report section matches", (() => { const sec = O.buildReport(SEED, "", "", "x").model.sections[2]; return sec.heading === "التعبئة لكل شهر" && sec.totals[2] === "46,400" && sec.totals[5] === "46,300" && sec.totals[1] === "9"; })());
+
+// ---- تنفيس الضغط بالجدول الشهري
+t("monthly vent: Jun 200, Jul 300, Aug 100, Oct 200, Nov 200", byYm["2026-06"].vent === 200 && byYm["2026-07"].vent === 300 && byYm["2026-08"].vent === 100 && byYm["2026-10"].vent === 200 && byYm["2026-11"].vent === 200);
+t("monthly vent: other months 0", byYm["2026-09"].vent === 0 && byYm["2026-01"].vent === 0);
+t("monthly vent total 1000", mfs.total.vent === 1000);
+t("monthly vent: recorded 3-readings refill adds its vent", O.monthlyFills([{ type: "refill", id: "q", date: "2026-12-05", refillLiters: 5000, wasteLiters: 0, ventLiters: 150, ts: 1797000000000 }], { upto: "2026-12" }).total.vent === 150);
+t("monthly vent in report", (() => { const sec = O.buildReport(SEED, "", "", "x").model.sections[2]; return sec.columns.indexOf("تنفيس الضغط (لتر)") === 4 && sec.totals[4] === "1,000"; })());
+t("monthly vent respects period", O.monthlyFills(SEED, { from: "2026-11-01", to: "2026-11-30" }).total.vent === 200);
 
 process.exit(bad ? 1 : 0);
