@@ -4,7 +4,7 @@
     "use strict";
     var FS_URL = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
     var COL = "oxygen_readings";
-    var state = { logFilter: "all", q: "", showStats: false, from: "", to: "", rows: [], loaded: false, loading: false, error: false, errorText: "" };
+    var state = { logFilter: "all", q: "", showStats: false, showUse: false, showFills: false, from: "", to: "", rows: [], loaded: false, loading: false, error: false, errorText: "" };
 
     function esc(t) {
         return String(t === null || t === undefined ? "" : t).replace(/[&<>"']/g, function (c) {
@@ -130,10 +130,12 @@
             '<small>' + (cur ? "بتاريخ " + fd(cur.date) + (window.OxygenCalc.timeOf(cur.ts) ? " " + window.OxygenCalc.timeOf(cur.ts) : "") + (cur.by && String(cur.by).indexOf("@") < 0 ? " · " + esc(cur.by) : "") : "لا توجد قراءات بعد") + '</small></div>' + cardsHtml() +
             '<div style="margin-bottom:6px"><button type="button" class="ox-btn" onclick="oxygenAdd()">＋ إضافة قراءة</button> <button type="button" class="ox-btn is-fill" onclick="oxygenAddRefill()">＋ إضافة كمية (تعبئة)</button> <button type="button" class="ox-btn is-secondary" onclick="oxygenReport()">📄 تصدير تقرير PDF</button> ' +
             (rows.length > 1 ? '<button type="button" class="ox-btn is-secondary" onclick="oxygenToggleStats()">📊 ' + (state.showStats ? "إخفاء الإحصائيات" : "الإحصائيات") + '</button>' : "") +
+            (rows.length > 1 ? ' <button type="button" class="ox-btn is-secondary" onclick="oxygenToggleFills()">📅 ' + (state.showFills ? "إخفاء التعبئة لكل شهر" : "التعبئة لكل شهر") + '</button>' : "") +
+            (rows.length > 1 ? ' <button type="button" class="ox-btn is-secondary" onclick="oxygenToggleUse()">📆 ' + (state.showUse ? "إخفاء الاستهلاك الشهري" : "الاستهلاك الشهري") + '</button>' : "") +
             (!rows.length && window.OXYGEN_SEED ? ' <button type="button" class="ox-btn is-secondary" onclick="oxygenImport()">استيراد القراءات السابقة (' + window.OXYGEN_SEED.length + ')</button>' : "") + '</div>';
         if (state.showStats) html += statsHtml(rows);
-        html += monthlyHtml();
-        html += monthlyUseHtml();
+        if (state.showFills) html += monthlyHtml();
+        if (state.showUse) html += monthlyUseHtml();
         html += '<h3 class="ox-h">حساب الصرف بين تاريخين</h3>' +
             '<div class="ox-range"><label>من <input type="date" id="oxFrom" value="' + esc(state.from) + '"></label>' +
             '<label>إلى <input type="date" id="oxTo" value="' + esc(state.to) + '"></label>' +
@@ -240,6 +242,8 @@
             '<small class="ox-muted">الفترة: ' + fd(r.effFrom) + " إلى " + fd(r.effTo) +
             (r.estimated ? " — الفترة بين قراءتين تتجاوز التاريخين المختارين فوُزّع صرفها بالنسبة على الأيام (تقديري)." : "") + "</small></div>";
     }
+    window.oxygenToggleFills = function () { state.showFills = !state.showFills; render(); };
+    window.oxygenToggleUse = function () { state.showUse = !state.showUse; render(); };
     window.oxygenToggleStats = function () { state.showStats = !state.showStats; render(); };
 
     window.oxygenRange = function () {
