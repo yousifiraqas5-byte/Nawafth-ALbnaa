@@ -222,12 +222,21 @@ t("report summary: actual 4900 / claim 100 / billed 5000", (() => { const r = O.
 // ---- الاستهلاك الشهري (من 10 إلى 10) على بيانات ملف الغازات الحقيقية
 const mu = O.monthlyUse(SEED);
 const muBy = {}; mu.months.forEach(m => { muBy[m.ym] = m; });
-t("monthlyUse: 8 months Apr..Nov", mu.months.length === 8 && mu.months[0].ym === "2026-04" && mu.months[7].ym === "2026-11");
+t("monthlyUse: 9 rows Apr..Dec (Dec live)", mu.months.length === 9 && mu.months[0].ym === "2026-04" && mu.months[7].ym === "2026-11" && mu.months[8].ym === "2026-12" && mu.months[8].live && mu.months[8].consumption === null);
 t("monthlyUse: Sep 5000, Oct 6800, Nov 7150", muBy["2026-09"].consumption === 5000 && muBy["2026-10"].consumption === 6800 && muBy["2026-11"].consumption === 7150);
 t("monthlyUse: Jul 4500, Aug 5300 (explicit)", muBy["2026-07"].consumption === 4500 && muBy["2026-08"].consumption === 5300 && !muBy["2026-07"].approx);
 t("monthlyUse: early months approx Apr 3750, May 4450, Jun 4500", muBy["2026-04"].consumption === 3750 && muBy["2026-05"].consumption === 4450 && muBy["2026-06"].consumption === 4500 && muBy["2026-04"].approx && mu.hasApprox);
 t("monthlyUse: total 41450 over 244 days", mu.total.consumption === 41450 && mu.total.days === 244);
 t("monthlyUse: honours range (to 2026-09-30)", O.monthlyUse(SEED, { to: "2026-09-30" }).months.length === 5);
-t("report has monthly use section", (() => { const r = O.buildReport(SEED, "", "", "x"); const s = r.model.sections.find(x => /الاستهلاك الشهري/.test(x.heading)); return !!s && s.rows.length === 8 && s.totals[3] === "41,450"; })());
+t("report has monthly use section", (() => { const r = O.buildReport(SEED, "", "", "x"); const s = r.model.sections.find(x => /الاستهلاك الشهري/.test(x.heading)); return !!s && s.rows.length === 9 && s.totals[3] === "41,450"; })());
+
+// ---- الشهر الجاري (مفتوح): يظهر من آخر حساب ويتحدث إلى أن تصل قراءة يوم 10
+const liveRows = SEED.concat([{ id: "z1", liters: 2500, date: "2026-12-25", ts: 1.8e12 }]);
+const lm = O.monthlyUse(liveRows).months.pop();
+t("live month: Dec 12→25 consumption 650, open", lm.ym === "2026-12" && lm.live && lm.from === "2026-12-12" && lm.to === "2026-12-25" && lm.consumption === 650 && lm.days === 13);
+const liveClosed = SEED.concat([{ id: "z1", liters: 2500, date: "2026-12-25", ts: 1.8e12 }, { id: "z2", liters: 8000, date: "2027-01-05", notes: "بعد التعبئة", ts: 1.8e12 + 1 }, { id: "z3", liters: 6000, date: "2027-01-11", ts: 1.8e12 + 2 }]);
+const lc = O.monthlyUse(liveClosed).months.filter(m => m.ym >= "2026-12");
+t("live month closes at reading nearest day 10 (11/01) then next month opens", lc.length === 2 && !lc[0].live && lc[0].to === "2027-01-11" && lc[0].consumption === 2650 && lc[1].ym === "2027-01" && lc[1].live);
+t("monthlyUse live:false hides open month", O.monthlyUse(SEED, { live: false }).months.length === 8);
 
 process.exit(bad ? 1 : 0);

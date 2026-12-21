@@ -291,6 +291,20 @@
             if (p.approx) out.hasApprox = true;
             out.total.consumption += p.consumption; out.total.days += p.days;
         });
+        // الشهر الجاري: من آخر حساب حتى أقرب قراءة ليوم 10 (مفتوح ويتحدث مع كل قراءة جديدة إلى أن تصل قراءة يوم 10)
+        var ap = opts.live === false ? null : autoPeriod(rows);
+        if (ap) {
+            var rd = (rows || []).filter(function (r) { return r && !isRefill(r) && isFinite(r.liters) && r.liters !== null && r.date; });
+            ap.list.forEach(function (it) {
+                if ((opts.to && it.start > opts.to) || (opts.from && it.end && it.end < opts.from)) return;
+                var ym = it.start.slice(0, 7), sm = it.end ? summarize(rd, it.start, it.end) : null;
+                var cons = sm ? sm.consumption : null, days = sm ? sm.days : 0;
+                out.months.push({ ym: ym, label: monthLabel(ym), month: Number(ym.slice(5, 7)), from: it.start, to: it.end, days: days, consumption: cons,
+                    perDay: sm && days > 0 ? Math.round(cons / days) : null, venting: sm ? sm.venting : 0, refillLitres: sm ? sm.refillLitres : 0, refills: sm ? sm.refills : 0, approx: false, live: it.open, target: it.target });
+                if (it.open) out.hasLive = true;
+                if (cons !== null) { out.total.consumption += cons; out.total.days += days; }
+            });
+        }
         out.total.perDay = out.total.days > 0 ? Math.round(out.total.consumption / out.total.days) : null;
         return out;
     }
@@ -302,7 +316,7 @@
         if (!cps.length) return null;
         var start = all[cps[cps.length - 1]].date;
         var plain = all.filter(function (r) { return !SPECIAL.test(r.notes || ""); });
-        var out = { start: start, end: null, target: null, open: true, endReading: null, completed: 0 };
+        var out = { start: start, end: null, target: null, open: true, endReading: null, completed: 0, list: [] };
         for (var guard = 0; guard < 36; guard++) {
             var y = Number(start.slice(0, 4)), m = Number(start.slice(5, 7)) + 1;
             if (m > 12) { m = 1; y++; }
@@ -312,14 +326,17 @@
             out.target = target;
             if (!reached) {
                 var lastR = after[after.length - 1];
+                // فترة جديدة بلا أي قراءة بعد: تبقى نتيجة الفترة المغلقة الأخيرة هي المعروضة، وتُضاف الجديدة (فارغة) للقائمة فقط
+                if (!(lastR || !out.completed)) { out.list.push({ start: start, end: null, target: target, open: true }); return out; }
                 out.start = start; out.end = lastR ? lastR.date : null; out.endReading = lastR || null; out.open = true;
+                out.list.push({ start: start, end: out.end, target: target, open: true });
                 return out;
             }
             var best = null;
             after.forEach(function (r) { var d = Math.abs(dn(r.date) - dn(target)); if (!best || d < best.d || (d === best.d && r.date > best.r.date)) best = { d: d, r: r }; });
             out.start = start; out.end = best.r.date; out.endReading = best.r; out.open = false; out.completed++;
+            out.list.push({ start: start, end: best.r.date, target: target, open: false });
             start = best.r.date;
-            if (!plain.some(function (r) { return r.date > start; })) return out;
         }
         return out;
     }
@@ -380,9 +397,9 @@
                 (function () {
                     var mu = monthlyUse(all, { from: from, to: to });
                     return { heading: "الاستهلاك الشهري (من 10 إلى 10)", columns: ["الشهر", "من ← إلى", "الأيام", "الكمية المستهلكة (لتر)", "لتر / يوم"],
-                        rows: mu.months.map(function (m) { return [m.label + (m.approx ? " *" : ""), fdate(m.from) + " ← " + fdate(m.to), String(m.days), fnum(m.consumption), m.perDay !== null ? fnum(m.perDay) : "—"]; }),
+                        rows: mu.months.map(function (m) { return [m.label + (m.approx ? " *" : "") + (m.live ? " (جارٍ)" : ""), fdate(m.from) + " ← " + (m.to ? fdate(m.to) : "—"), String(m.days), m.consumption !== null ? fnum(m.consumption) : "—", m.perDay !== null ? fnum(m.perDay) : "—"]; }),
                         totals: mu.months.length ? ["الإجمالي", "", String(mu.total.days), fnum(mu.total.consumption), mu.total.perDay !== null ? fnum(mu.total.perDay) : "—"] : null,
-                        note: (mu.hasApprox ? "* تقريبي: قبل أول «لهنا حسبت» بالملف، فاعتمدت أقرب قراءة ليوم 10 (من 7 إلى 13). " : "") + "كل شهر يُحسب من يوم 10 إلى يوم 10 الذي بعده (بين قراءتي «لهنا حسبت»)، ويُسمّى باسم الشهر الذي يبدأ فيه. الكمية المستهلكة = مجموع النزول بين القراءات (يشمل التنفيس والهدر)، وتُستثنى قفزات التعبئة." };
+                        note: (mu.hasLive ? "(جارٍ) = الشهر الحالي، محسوب حتى آخر قراءة ويتحدث مع كل قراءة جديدة إلى أن تصل قراءة يوم 10. " : "") + (mu.hasApprox ? "* تقريبي: قبل أول «لهنا حسبت» بالملف، فاعتمدت أقرب قراءة ليوم 10 (من 7 إلى 13). " : "") + "كل شهر يُحسب من يوم 10 إلى يوم 10 الذي بعده (بين قراءتي «لهنا حسبت»)، ويُسمّى باسم الشهر الذي يبدأ فيه. الكمية المستهلكة = مجموع النزول بين القراءات (يشمل التنفيس والهدر)، وتُستثنى قفزات التعبئة." };
                 })(),
                 { heading: "سجل عمليات التعبئة (الطريقة والقراءات والحسابات)", columns: ["التاريخ والوقت", "الطريقة", "القراءات (لتر)", "الإجمالي المعبأ", "الهدر", "الصافي", "المُدخِل", "ملاحظات"],
                   rows: refs.map(function (r) {

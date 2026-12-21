@@ -85,10 +85,10 @@
         if (!mu.months.length) return "";
         var h = '<details class="ox-monthly" open><summary>📆 الاستهلاك الشهري (من 10 إلى 10)</summary><div class="ox-wrap"><table class="ox-table ox-mtable ox-utable"><thead><tr><th>الشهر</th><th>الفترة (من ← إلى)</th><th>الأيام</th><th>الكمية المستهلكة</th><th>لتر / يوم</th></tr></thead><tbody>';
         mu.months.forEach(function (m) {
-            h += "<tr><td>" + esc(m.label) + (m.approx ? " *" : "") + "</td><td>" + esc(fd(m.from)) + " ← " + esc(fd(m.to)) + "</td><td>" + m.days + "</td><td><b>" + fmt(m.consumption) + "</b> لتر</td><td>" + (m.perDay !== null ? fmt(m.perDay) : "—") + "</td></tr>";
+            h += "<tr" + (m.live ? ' class="is-live"' : "") + "><td>" + esc(m.label) + (m.approx ? " *" : "") + (m.live ? ' <small class="ox-by">جارٍ — يتحدث لحد يوم 10 (' + esc(fd(m.target)) + ")</small>" : "") + "</td><td>" + esc(fd(m.from)) + " ← " + (m.to ? esc(fd(m.to)) : "—") + "</td><td>" + m.days + "</td><td>" + (m.consumption !== null ? "<b>" + fmt(m.consumption) + "</b> لتر" : '<span class="ox-muted">ما كو قراءة بعد</span>') + "</td><td>" + (m.perDay !== null ? fmt(m.perDay) : "—") + "</td></tr>";
         });
         h += '<tr class="ox-mtot"><td>الإجمالي</td><td></td><td>' + mu.total.days + "</td><td>" + fmt(mu.total.consumption) + " لتر</td><td>" + (mu.total.perDay !== null ? fmt(mu.total.perDay) : "—") + "</td></tr></tbody></table></div>";
-        return h + '<p class="ox-muted" style="font-size:12px">' + (mu.hasApprox ? "* تقريبي: قبل أول «لهنا حسبت» بالملف، فاعتمدت أقرب قراءة ليوم 10 (من 7 إلى 13).<br>" : "") + 'كل شهر من يوم 10 إلى يوم 10 الذي بعده (بين قراءتي «لهنا حسبت»)، ويُسمّى باسم الشهر الذي يبدأ فيه. الكمية المستهلكة = مجموع النزول بين القراءات (يشمل التنفيس والهدر)، وتُستثنى قفزات التعبئة.</p></details>';
+        return h + '<p class="ox-muted" style="font-size:12px">' + (mu.hasLive ? "الشهر الجاري يُحسب حتى آخر قراءة ويتحدث مع كل قراءة جديدة إلى أن تصل قراءة قريبة من يوم 10.<br>" : "") + (mu.hasApprox ? "* تقريبي: قبل أول «لهنا حسبت» بالملف، فاعتمدت أقرب قراءة ليوم 10 (من 7 إلى 13).<br>" : "") + 'كل شهر من يوم 10 إلى يوم 10 الذي بعده (بين قراءتي «لهنا حسبت»)، ويُسمّى باسم الشهر الذي يبدأ فيه. الكمية المستهلكة = مجموع النزول بين القراءات (يشمل التنفيس والهدر)، وتُستثنى قفزات التعبئة.</p></details>';
     }
     function monthlyHtml() {
         var C = window.OxygenCalc, d = new Date(), upto = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
