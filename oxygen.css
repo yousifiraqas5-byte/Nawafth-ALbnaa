@@ -62,3 +62,8 @@
 .ox-box .ox-cr.is-waste{background:#fff1e6;color:#c2410c}
 .ox-box .ox-cr.is-net{background:#e7f6ec;color:#166534;font-weight:800}
 #oxygenPage .ox-refills .ox-wastec{color:#c2410c}
+#oxygenPage .ox-monthly{margin:0 0 12px}
+#oxygenPage .ox-monthly summary{cursor:pointer;font-weight:800;color:var(--o-text);margin:4px 0 8px;font-size:16px}
+#oxygenPage .ox-mtable tr.is-empty td{color:#94a3b8}
+#oxygenPage .ox-mtable .ox-mtot td{background:#f0fdf4;font-weight:800}
+#oxygenPage .ox-mtable td:last-child{white-space:normal;min-width:180px;font-size:12px}

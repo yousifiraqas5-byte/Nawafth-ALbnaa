@@ -100,13 +100,13 @@ const sm = O.summarize(rows, "2026-10-10", "2026-11-19");
 t("report consumption equals app", rep.summary.consumption === sm.consumption && rep.summary.consumption === 8800);
 t("report refill equals totals", rep.summary.refill.litres === 5000 && rep.summary.refill.net === 4800 && rep.summary.refill.waste === 200);
 t("report readings count", rep.summary.readings === 9);
-const refSec = rep.model.sections[2];
+const refSec = rep.model.sections[3];
 t("report refill row has name/notes/time", refSec.rows.length === 1 && refSec.rows[0][6] === "حسن" && refSec.rows[0][7] === "تعبئة شهرية" && /\d\d:\d\d/.test(refSec.rows[0][0]));
 t("report totals row", refSec.totals && refSec.totals[3] === "5,000" && refSec.totals[5] === "4,800" && refSec.totals[4] === "200");
-t("report has all sections", rep.model.sections.length === 4 && rep.model.title.indexOf("الأوكسجين") > 0);
+t("report has all sections", rep.model.sections.length === 5 && rep.model.title.indexOf("الأوكسجين") > 0);
 t("report subtitle has period + created", /من 10\/10\/2026 إلى 19\/11\/2026/.test(rep.model.subtitle) && /21\/12\/2026 11:00/.test(rep.model.subtitle));
 const repNone = O.buildReport(rows, "2027-01-01", "2027-01-31", "x");
-t("report empty period ok", repNone.summary.refills === 0 && repNone.model.sections[2].totals === null && repNone.summary.consumption === null);
+t("report empty period ok", repNone.summary.refills === 0 && repNone.model.sections[3].totals === null && repNone.summary.consumption === null);
 // تقرير يتحول لـ HTML عربي RTL بترقيم صفحات
 const K = require("../report-kit.js");
 const html = K.buildHtml(rep.model, "");
@@ -164,9 +164,33 @@ t("detail old = direct", O.refillDetail(mix[1]).method === "direct" && O.refillD
 t("detail readings", O.refillDetail(mix[0]).readings.after === 2500 && O.refillDetail(mix[0]).label === "بالقراءات الثلاث");
 t("consumption unaffected by mixed refills", O.summarize(rows.concat(mix), "2026-10-10", "2026-11-19").consumption === 8800);
 const repM = O.buildReport(mix, "", "", "21/12/2026 11:00");
-const sec = repM.model.sections[2];
+const sec = repM.model.sections[3];
 t("report shows method + 3 readings", sec.rows[0][1] === "بالقراءات الثلاث" && /قبل التنفيس 2,700 · بعد التنفيس 2,500 · بعد الملء 8,600/.test(sec.rows[0][2]) && sec.rows[1][1] === "إدخال مباشر");
 t("report totals net/waste/gross", sec.totals[3] === "17,500" && sec.totals[4] === "650" && sec.totals[5] === "16,850");
 t("report summary gross/net", repM.model.sections[0].rows.some(r => /الكمية المعبأة/.test(r[0]) && r[1] === "17,500 لتر") && repM.model.sections[0].rows.some(r => /صافي/.test(r[0]) && r[1] === "16,850 لتر"));
+
+// ---- جدول التعبئة لكل شهر (على قراءات ملف الغازات الحقيقية)
+const fsx = require("fs"), sd = fsx.readFileSync(__dirname + "/../oxygen-seed.js", "utf8");
+const SEED = JSON.parse(sd.slice(sd.indexOf("["), sd.lastIndexOf("]") + 1)).map(r => ({ date: r.date, liters: r.liters, notes: r.notes, ts: r.n }));
+const mfs = O.monthlyFills(SEED, { upto: "2026-12" });
+const byYm = Object.fromEntries(mfs.months.map(m => [m.ym, m]));
+t("monthly: Jan = 7000 initial", byYm["2026-01"].litres === 7000 && byYm["2026-01"].items[0].src === "initial" && mfs.hasInitial);
+t("monthly: Feb/Mar none", byYm["2026-02"].count === 0 && byYm["2026-03"].count === 0);
+t("monthly: Apr..Nov amounts", [["04", 4250], ["05", 4750], ["06", 3700], ["07", 4800], ["08", 5000], ["09", 5800], ["10", 6100], ["11", 4900]].every(([m, v]) => byYm["2026-" + m].litres === v && byYm["2026-" + m].count === 1));
+t("monthly: Nov waste 100 and net 4800", byYm["2026-11"].waste === 100 && byYm["2026-11"].net === 4800);
+t("monthly: Dec none up to now", byYm["2026-12"].count === 0);
+t("monthly: totals 9 fills / 46300 / waste 100", mfs.total.count === 9 && mfs.total.litres === 46300 && mfs.total.waste === 100 && mfs.total.net === 46200);
+t("monthly: 2 small rises skipped", mfs.smallSkipped === 2);
+t("monthly: 12 months Jan..Dec", mfs.months.length === 12);
+t("monthly: without initial = 39300", O.monthlyFills(SEED, { upto: "2026-12", initial: false }).total.litres === 39300);
+// مسجلة + بلا تكرار
+const recRows = SEED.concat([{ type: "refill", id: "n", date: "2026-11-19", refillLiters: 4900, wasteLiters: 100, ts: 1797000000000 }, { type: "refill", id: "m", date: "2026-12-20", refillLiters: 6000, wasteLiters: 0, ts: 1797500000000 }]);
+const mfr = O.monthlyFills(recRows, { upto: "2026-12" });
+t("monthly: recorded same day as reading-fill is not double counted", mfr.months.find(m => m.ym === "2026-11").count === 1 && mfr.months.find(m => m.ym === "2026-11").litres === 4900);
+t("monthly: new recorded fill appears in Dec", mfr.months.find(m => m.ym === "2026-12").litres === 6000 && mfr.total.litres === 52300);
+t("monthly: empty input", O.monthlyFills([], {}).months.length === 0);
+t("monthly: period filter", O.monthlyFills(SEED, { from: "2026-10-01", to: "2026-11-30" }).total.litres === 11000);
+t("monthly: detail text", /28\/10: 6,100/.test(O.monthDetail(byYm["2026-10"])) && /\*/.test(O.monthDetail(byYm["2026-01"])));
+t("monthly: report section matches", (() => { const sec = O.buildReport(SEED, "", "", "x").model.sections[2]; return sec.heading === "التعبئة لكل شهر" && sec.totals[2] === "46,300" && sec.totals[1] === "9"; })());
 
 process.exit(bad ? 1 : 0);

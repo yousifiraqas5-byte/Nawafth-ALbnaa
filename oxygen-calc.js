@@ -199,6 +199,55 @@
     function fdate(s) { return s ? String(s).split("-").reverse().join("/") : "—"; }
     function inRange(d, from, to) { return !((from && d < from) || (to && d > to)); }
     function shownName(by) { return by && String(by).indexOf("@") < 0 ? String(by) : "—"; }
+    var MONTHS_AR = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];
+    function monthLabel(ym) { var p = String(ym).split("-"); return MONTHS_AR[Number(p[1]) - 1] + " " + p[0]; }
+    function nextYm(ym) { var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) + 1; if (m > 12) { m = 1; y++; } return y + "-" + z2(m); }
+    // جدول التعبئة لكل شهر. مصدران لا يتكرران:
+    //  - «من القراءات»: كل صعود في المستوى بين قراءتين (أكبر من minFill) = تعبئة، و«هدر اثناء التعبئة» قبلها يُسجَّل كهدر منفصل
+    //  - «مسجلة»: عمليات زر «إضافة كمية (تعبئة)»؛ وإذا وُجدت تعبئة مسجلة بنفس اليوم (±يوم) تُهمل تعبئة القراءات المقابلة لها
+    //  - أول قراءة بالسجل تُعدّ «تعبئة أولية» (opts.initial !== false) بافتراض أن الخزان كان فارغاً قبلها
+    function monthlyFills(rows, opts) {
+        opts = opts || {};
+        var minFill = opts.minFill == null ? 1000 : opts.minFill, all = rows || [];
+        var seq = seqSort(all.filter(function (r) { return r && !isRefill(r) && isFinite(r.liters) && r.liters !== null && r.date; }));
+        var fills = [], prev = null, pend = 0, small = 0;
+        seq.forEach(function (r) {
+            if (/هدر/.test(r.notes || "")) { pend += Number(r.liters); return; }
+            if (!prev) { if (opts.initial !== false) fills.push({ date: r.date, litres: Number(r.liters), waste: 0, src: "initial" }); }
+            else if (Number(r.liters) > Number(prev.liters)) {
+                var d = Number(r.liters) - Number(prev.liters);
+                if (d >= minFill) fills.push({ date: r.date, litres: d, waste: pend, src: "readings" }); else small++;
+                pend = 0;
+            }
+            prev = r;
+        });
+        var rec = all.filter(function (r) { return isRefill(r) && r.date && Number(r.refillLiters) > 0; }).map(function (r) {
+            return { date: r.date, litres: Number(r.refillLiters), waste: Number(r.wasteLiters) > 0 ? Number(r.wasteLiters) : 0, src: "recorded" };
+        });
+        var dedup = fills.filter(function (f) {
+            return !rec.some(function (x) { return f.src === "readings" && Math.abs(dn(x.date) - dn(f.date)) <= 1; });
+        });
+        var list = dedup.concat(rec).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+        var out = { months: [], total: { count: 0, litres: 0, waste: 0, net: 0 }, smallSkipped: small, hasInitial: list.some(function (f) { return f.src === "initial"; }) };
+        if (!list.length) return out;
+        var first = list[0].date.slice(0, 7), last = list[list.length - 1].date.slice(0, 7);
+        if (opts.upto && opts.upto > last) last = opts.upto;
+        if (opts.from && opts.from.slice(0, 7) > first) first = opts.from.slice(0, 7);
+        if (opts.to && opts.to.slice(0, 7) < last) last = opts.to.slice(0, 7);
+        for (var ym = first; ym <= last; ym = nextYm(ym)) {
+            var items = list.filter(function (f) { return f.date.slice(0, 7) === ym && inRange(f.date, opts.from, opts.to); });
+            var m = { ym: ym, label: monthLabel(ym), count: items.length, litres: 0, waste: 0, net: 0, items: items };
+            items.forEach(function (f) { m.litres += f.litres; m.waste += f.waste; });
+            m.litres = r2(m.litres); m.waste = r2(m.waste); m.net = r2(m.litres - m.waste);
+            out.months.push(m);
+            out.total.count += m.count; out.total.litres += m.litres; out.total.waste += m.waste;
+        }
+        out.total.litres = r2(out.total.litres); out.total.waste = r2(out.total.waste); out.total.net = r2(out.total.litres - out.total.waste);
+        return out;
+    }
+    function monthDetail(m) {
+        return m.items.map(function (f) { return fdate(f.date).slice(0, 5) + ": " + fnum(f.litres) + (f.waste ? " (هدر " + fnum(f.waste) + ")" : "") + (f.src === "initial" ? " *" : ""); }).join(" · ");
+    }
     function newest(list) {
         var best = null;
         list.forEach(function (r) { if (!best || r.date > best.date || (r.date === best.date && (r.ts || 0) >= (best.ts || 0))) best = r; });
@@ -246,6 +295,13 @@
                 { heading: "كشف الحركة الزمني (قراءات وتعبئات)", columns: ["التاريخ والوقت", "العملية", "المستوى / الكمية", "الهدر", "المُدخِل", "ملاحظات"],
                   rows: moves.map(function (m) { return m.row; }),
                   totals: moves.length ? ["الإجماليات", rt.count + " تعبئة", "+" + fnum(rt.litres) + " لتر", fnum(rt.waste) + " لتر", "الصافي: " + fnum(rt.net) + " لتر", "الصرف: " + (ov.consumption !== null ? fnum(ov.consumption) + " لتر" : "—")] : null },
+                (function () {
+                    var mf = monthlyFills(all, { from: from, to: to });
+                    return { heading: "التعبئة لكل شهر", columns: ["الشهر", "عدد التعبئات", "الكمية المعبأة (لتر)", "الهدر (لتر)", "الصافي (لتر)", "التفاصيل"],
+                        rows: mf.months.map(function (m) { return [m.label, String(m.count), fnum(m.litres), fnum(m.waste), fnum(m.net), monthDetail(m) || "لا توجد تعبئة"]; }),
+                        totals: mf.months.length ? ["الإجمالي", String(mf.total.count), fnum(mf.total.litres), fnum(mf.total.waste), fnum(mf.total.net), ""] : null,
+                        note: mf.hasInitial ? "* التعبئة الأولية: أول قراءة بالسجل، بافتراض أن الخزان كان فارغاً قبلها." : "" };
+                })(),
                 { heading: "سجل عمليات التعبئة (الطريقة والقراءات والحسابات)", columns: ["التاريخ والوقت", "الطريقة", "القراءات (لتر)", "الإجمالي المعبأ", "الهدر", "الصافي", "المُدخِل", "ملاحظات"],
                   rows: refs.map(function (r) {
                       var d = refillDetail(r);
@@ -259,5 +315,5 @@
         };
         return { model: model, summary: { refill: rt, consumption: ov.consumption, readings: rd.length, refills: refs.length, moves: moves.length } };
     }
-    return { summarize: summarize, sortRows: sortRows, stats: stats, isRefill: isRefill, refillTotals: refillTotals, validateRefill: validateRefill, computeRefill: computeRefill, refillDetail: refillDetail, timeOf: timeOf, buildReport: buildReport, overview: overview, fdate: fdate, stamp: stamp, periodLabel: periodLabel };
+    return { summarize: summarize, sortRows: sortRows, stats: stats, isRefill: isRefill, refillTotals: refillTotals, validateRefill: validateRefill, computeRefill: computeRefill, refillDetail: refillDetail, timeOf: timeOf, buildReport: buildReport, monthlyFills: monthlyFills, monthDetail: monthDetail, overview: overview, fdate: fdate, stamp: stamp, periodLabel: periodLabel };
 });

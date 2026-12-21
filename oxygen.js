@@ -69,7 +69,7 @@
     // بطاقات الإحصاء: تتبع الفترة المحددة (من/إلى) وتخرج من نفس دالة التقرير فتتطابق معه
     function cardsHtml() {
         var C = window.OxygenCalc, ov = C.overview(state.rows, state.from, state.to), rt = ov.refill;
-        var per = (state.from || state.to) ? C.periodLabel(state.from, state.to) : "كل الفترة";
+        var per = ((state.from || state.to) ? C.periodLabel(state.from, state.to) : "كل الفترة") + " · المسجلة بزر التعبئة";
         var card = function (k, v, sub, cls) { return '<div class="ox-card' + (cls ? " " + cls : "") + '"><small>' + k + '</small><b>' + v + '</b><em>' + (sub || "") + '</em></div>'; };
         var lr = ov.lastRefill, who = lr && lr.by && String(lr.by).indexOf("@") < 0 ? " · " + esc(lr.by) : "";
         return '<div class="ox-cards">' +
@@ -77,6 +77,23 @@
             card("إجمالي الكمية المعبأة", fmt(rt.litres) + " لتر", rt.count + " عملية · " + esc(per), "is-fill") +
             card("إجمالي الهدر", fmt(rt.waste) + " لتر", (rt.wastePct !== null ? rt.wastePct + "% من المعبأ · " : "") + esc(per), "is-waste") +
             card("صافي الكمية المضافة", fmt(rt.net) + " لتر", esc(per), "is-net") + '</div>';
+    }
+    // جدول التعبئة لكل شهر (يتحدث تلقائياً من القراءات ومن التعبئات المسجلة)
+    function monthlyHtml() {
+        var C = window.OxygenCalc, d = new Date(), upto = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+        var mf = C.monthlyFills(state.rows, { upto: upto });
+        if (!mf.months.length) return "";
+        var h = '<details class="ox-monthly" open><summary>📅 التعبئة لكل شهر</summary><div class="ox-wrap"><table class="ox-table ox-mtable"><thead><tr><th>الشهر</th><th>عدد التعبئات</th><th>الكمية المعبأة</th><th>الهدر</th><th>الصافي</th><th>التفاصيل</th></tr></thead><tbody>';
+        mf.months.forEach(function (m) {
+            h += '<tr' + (m.count ? "" : ' class="is-empty"') + "><td>" + esc(m.label) + "</td><td>" + m.count + "</td><td>" + (m.count ? "<b>" + fmt(m.litres) + "</b> لتر" : "—") + "</td><td>" +
+                (m.waste ? fmt(m.waste) + " لتر" : "—") + "</td><td>" + (m.count ? fmt(m.net) + " لتر" : "—") + "</td><td>" + (m.count ? esc(C.monthDetail(m)) : "لا توجد تعبئة") + "</td></tr>";
+        });
+        h += '<tr class="ox-mtot"><td>الإجمالي (قراءات + مسجلة)</td><td>' + mf.total.count + "</td><td>" + fmt(mf.total.litres) + " لتر</td><td>" + fmt(mf.total.waste) + " لتر</td><td>" + fmt(mf.total.net) + " لتر</td><td></td></tr></tbody></table></div>";
+        var notes = [];
+        if (mf.hasInitial) notes.push("* تعبئة أولية: أول قراءة بالسجل، بافتراض أن الخزان كان فارغاً قبلها.");
+        if (mf.smallSkipped) notes.push("استُبعد " + mf.smallSkipped + " صعود صغير (أقل من 1,000 لتر) لأنه غالباً تصحيح قراءة مو تعبئة.");
+        notes.push("هذا الجدول شامل: يجمع التعبئات المستنتجة من صعود القراءات والمسجلة بزر «إضافة كمية (تعبئة)» (بلا تكرار). أما البطاقات والتقرير فتخص التعبئات المسجلة بالزر فقط.");
+        return h + '<p class="ox-muted" style="font-size:12px">' + notes.map(esc).join("<br>") + "</p></details>";
     }
     var _focusSearch = false;
     function restoreSearchFocus() {
@@ -103,6 +120,7 @@
             (rows.length > 1 ? '<button type="button" class="ox-btn is-secondary" onclick="oxygenToggleStats()">📊 ' + (state.showStats ? "إخفاء الإحصائيات" : "الإحصائيات") + '</button>' : "") +
             (!rows.length && window.OXYGEN_SEED ? ' <button type="button" class="ox-btn is-secondary" onclick="oxygenImport()">استيراد القراءات السابقة (' + window.OXYGEN_SEED.length + ')</button>' : "") + '</div>';
         if (state.showStats) html += statsHtml(rows);
+        html += monthlyHtml();
         html += '<h3 class="ox-h">حساب الصرف بين تاريخين</h3>' +
             '<div class="ox-range"><label>من <input type="date" id="oxFrom" value="' + esc(state.from) + '"></label>' +
             '<label>إلى <input type="date" id="oxTo" value="' + esc(state.to) + '"></label>' +
