@@ -79,6 +79,17 @@
             card("الكمية المحاسب عليها", fmt(rt.litres) + " لتر", esc(per), "is-fill") + '</div>';
     }
     // جدول التعبئة لكل شهر (يتحدث تلقائياً من القراءات ومن التعبئات المسجلة)
+    // جدول الاستهلاك الشهري (من 10 إلى 10)
+    function monthlyUseHtml() {
+        var C = window.OxygenCalc, mu = C.monthlyUse(state.rows);
+        if (!mu.months.length) return "";
+        var h = '<details class="ox-monthly" open><summary>📆 الاستهلاك الشهري (من 10 إلى 10)</summary><div class="ox-wrap"><table class="ox-table ox-mtable ox-utable"><thead><tr><th>الشهر</th><th>الفترة (من ← إلى)</th><th>الأيام</th><th>الكمية المستهلكة</th><th>لتر / يوم</th></tr></thead><tbody>';
+        mu.months.forEach(function (m) {
+            h += "<tr><td>" + esc(m.label) + "</td><td>" + esc(fd(m.from)) + " ← " + esc(fd(m.to)) + "</td><td>" + m.days + "</td><td><b>" + fmt(m.consumption) + "</b> لتر</td><td>" + (m.perDay !== null ? fmt(m.perDay) : "—") + "</td></tr>";
+        });
+        h += '<tr class="ox-mtot"><td>الإجمالي</td><td></td><td>' + mu.total.days + "</td><td>" + fmt(mu.total.consumption) + " لتر</td><td>" + (mu.total.perDay !== null ? fmt(mu.total.perDay) : "—") + "</td></tr></tbody></table></div>";
+        return h + '<p class="ox-muted" style="font-size:12px">كل شهر من يوم 10 إلى يوم 10 الذي بعده (بين قراءتي «لهنا حسبت»)، ويُسمّى باسم الشهر الذي يبدأ فيه. الكمية المستهلكة = مجموع النزول بين القراءات (يشمل التنفيس والهدر)، وتُستثنى قفزات التعبئة.</p></details>';
+    }
     function monthlyHtml() {
         var C = window.OxygenCalc, d = new Date(), upto = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
         var mf = C.monthlyFills(state.rows, { upto: upto });
@@ -122,6 +133,7 @@
             (!rows.length && window.OXYGEN_SEED ? ' <button type="button" class="ox-btn is-secondary" onclick="oxygenImport()">استيراد القراءات السابقة (' + window.OXYGEN_SEED.length + ')</button>' : "") + '</div>';
         if (state.showStats) html += statsHtml(rows);
         html += monthlyHtml();
+        html += monthlyUseHtml();
         html += '<h3 class="ox-h">حساب الصرف بين تاريخين</h3>' +
             '<div class="ox-range"><label>من <input type="date" id="oxFrom" value="' + esc(state.from) + '"></label>' +
             '<label>إلى <input type="date" id="oxTo" value="' + esc(state.to) + '"></label>' +

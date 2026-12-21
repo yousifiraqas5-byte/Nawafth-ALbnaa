@@ -67,4 +67,5 @@
 #oxygenPage .ox-mtable tr.is-empty td{color:#94a3b8}
 #oxygenPage .ox-mtable .ox-mtot td{background:#f0fdf4;font-weight:800}
 #oxygenPage .ox-mtable td:last-child{white-space:normal;min-width:180px;font-size:12px}
+#oxygenPage .ox-utable td:last-child{min-width:0;font-size:inherit}
 .ox-box .ox-cr.is-vent{background:#eef2ff;color:#4338ca;font-size:12px}

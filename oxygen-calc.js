@@ -262,6 +262,20 @@
     function monthDetail(m) {
         return m.items.map(function (f) { return fdate(f.date).slice(0, 5) + ": " + fnum(f.litres) + (f.waste ? " (هدر " + fnum(f.waste) + ")" : "") + (f.src === "initial" ? " *" : ""); }).join(" · ");
     }
+    // الاستهلاك الشهري من 10 إلى 10: كل فترة بين نقطتي حساب («لهنا حسبت» ≈ يوم 10) تُسمّى باسم الشهر الذي تبدأ فيه
+    // الصرف = مجموع النزول بين القراءات (يشمل التنفيس والهدر)، والتعبئة لا تُحسب صرفاً
+    function monthlyUse(rows, opts) {
+        opts = opts || {};
+        var st = stats(rows), out = { months: [], total: { consumption: 0, days: 0, perDay: null } };
+        st.periods.forEach(function (p) {
+            if ((opts.from && p.to < opts.from) || (opts.to && p.to > opts.to)) return;
+            var ym = p.from.slice(0, 7);
+            out.months.push({ ym: ym, label: monthLabel(ym), month: Number(ym.slice(5, 7)), from: p.from, to: p.to, days: p.days, consumption: p.consumption, perDay: p.perDay, venting: p.venting, refillLitres: p.refillLitres, refills: p.refills });
+            out.total.consumption += p.consumption; out.total.days += p.days;
+        });
+        out.total.perDay = out.total.days > 0 ? Math.round(out.total.consumption / out.total.days) : null;
+        return out;
+    }
     function newest(list) {
         var best = null;
         list.forEach(function (r) { if (!best || r.date > best.date || (r.date === best.date && (r.ts || 0) >= (best.ts || 0))) best = r; });
@@ -316,6 +330,13 @@
                         totals: mf.months.length ? ["الإجمالي", String(mf.total.count), fnum(mf.total.net), fnum(mf.total.waste), fnum(mf.total.litres), ""] : null,
                         note: (mf.hasInitial ? "* التعبئة الأولية: أول قراءة بالسجل، بافتراض أن الخزان كان فارغاً قبلها. " : "") + "الكمية المحاسب عليها = الكمية المعبأة فعلياً + هدر صاحب الخزان المدّعى. تنفيس الضغط لا يدخل بالحساب." };
                 })(),
+                (function () {
+                    var mu = monthlyUse(all, { from: from, to: to });
+                    return { heading: "الاستهلاك الشهري (من 10 إلى 10)", columns: ["الشهر", "من ← إلى", "الأيام", "الكمية المستهلكة (لتر)", "لتر / يوم"],
+                        rows: mu.months.map(function (m) { return [m.label, fdate(m.from) + " ← " + fdate(m.to), String(m.days), fnum(m.consumption), m.perDay !== null ? fnum(m.perDay) : "—"]; }),
+                        totals: mu.months.length ? ["الإجمالي", "", String(mu.total.days), fnum(mu.total.consumption), mu.total.perDay !== null ? fnum(mu.total.perDay) : "—"] : null,
+                        note: "كل شهر يُحسب من يوم 10 إلى يوم 10 الذي بعده (بين قراءتي «لهنا حسبت»)، ويُسمّى باسم الشهر الذي يبدأ فيه. الكمية المستهلكة = مجموع النزول بين القراءات (يشمل التنفيس والهدر)، وتُستثنى قفزات التعبئة." };
+                })(),
                 { heading: "سجل عمليات التعبئة (الطريقة والقراءات والحسابات)", columns: ["التاريخ والوقت", "الطريقة", "القراءات (لتر)", "الإجمالي المعبأ", "الهدر", "الصافي", "المُدخِل", "ملاحظات"],
                   rows: refs.map(function (r) {
                       var d = refillDetail(r);
@@ -329,5 +350,5 @@
         };
         return { model: model, summary: { refill: rt, consumption: ov.consumption, readings: rd.length, refills: refs.length, moves: moves.length } };
     }
-    return { summarize: summarize, sortRows: sortRows, stats: stats, isRefill: isRefill, refillTotals: refillTotals, validateRefill: validateRefill, computeRefill: computeRefill, refillDetail: refillDetail, timeOf: timeOf, buildReport: buildReport, monthlyFills: monthlyFills, monthDetail: monthDetail, overview: overview, fdate: fdate, stamp: stamp, periodLabel: periodLabel };
+    return { summarize: summarize, sortRows: sortRows, stats: stats, isRefill: isRefill, refillTotals: refillTotals, validateRefill: validateRefill, computeRefill: computeRefill, refillDetail: refillDetail, timeOf: timeOf, buildReport: buildReport, monthlyFills: monthlyFills, monthlyUse: monthlyUse, monthDetail: monthDetail, overview: overview, fdate: fdate, stamp: stamp, periodLabel: periodLabel };
 });

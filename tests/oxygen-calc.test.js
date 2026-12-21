@@ -100,13 +100,13 @@ const sm = O.summarize(rows, "2026-10-10", "2026-11-19");
 t("report consumption equals app", rep.summary.consumption === sm.consumption && rep.summary.consumption === 8800);
 t("report refill equals totals", rep.summary.refill.litres === 5000 && rep.summary.refill.net === 4800 && rep.summary.refill.waste === 200);
 t("report readings count", rep.summary.readings === 9);
-const refSec = rep.model.sections[3];
+const refSec = rep.model.sections[4];
 t("report refill row has name/notes/time", refSec.rows.length === 1 && refSec.rows[0][6] === "حسن" && refSec.rows[0][7] === "تعبئة شهرية" && /\d\d:\d\d/.test(refSec.rows[0][0]));
 t("report totals row", refSec.totals && refSec.totals[3] === "5,000" && refSec.totals[5] === "4,800" && refSec.totals[4] === "200");
-t("report has all sections", rep.model.sections.length === 5 && rep.model.title.indexOf("الأوكسجين") > 0);
+t("report has all sections", rep.model.sections.length === 6 && rep.model.title.indexOf("الأوكسجين") > 0);
 t("report subtitle has period + created", /من 10\/10\/2026 إلى 19\/11\/2026/.test(rep.model.subtitle) && /21\/12\/2026 11:00/.test(rep.model.subtitle));
 const repNone = O.buildReport(rows, "2027-01-01", "2027-01-31", "x");
-t("report empty period ok", repNone.summary.refills === 0 && repNone.model.sections[3].totals === null && repNone.summary.consumption === null);
+t("report empty period ok", repNone.summary.refills === 0 && repNone.model.sections[4].totals === null && repNone.summary.consumption === null);
 // تقرير يتحول لـ HTML عربي RTL بترقيم صفحات
 const K = require("../report-kit.js");
 const html = K.buildHtml(rep.model, "");
@@ -168,7 +168,7 @@ t("detail old = direct", O.refillDetail(mix[1]).method === "direct" && O.refillD
 t("detail readings", O.refillDetail(mix[0]).readings.after === 2500 && O.refillDetail(mix[0]).label === "بالقراءات الثلاث");
 t("consumption unaffected by mixed refills", O.summarize(rows.concat(mix), "2026-10-10", "2026-11-19").consumption === 8800);
 const repM = O.buildReport(mix, "", "", "21/12/2026 11:00");
-const sec = repM.model.sections[3];
+const sec = repM.model.sections[4];
 t("report shows method + 3 readings", sec.rows[0][1] === "بالقراءات الثلاث" && /قبل التنفيس 2,700 · بعد التنفيس 2,500 · بعد الملء 8,600/.test(sec.rows[0][2]) && sec.rows[1][1] === "إدخال مباشر");
 t("report totals net/waste/gross", sec.totals[3] === "17,500" && sec.totals[4] === "450" && sec.totals[5] === "17,050");
 t("report summary gross/net", repM.model.sections[0].rows.some(r => /المحاسب عليها/.test(r[0]) && r[1] === "17,500 لتر") && repM.model.sections[0].rows.some(r => /المعبأة فعلياً/.test(r[0]) && r[1] === "17,050 لتر"));
@@ -218,5 +218,14 @@ t("monthly wasteAll Jun 200 (vent only), net 3700", byYm["2026-06"].wasteAll ===
 t("monthly wasteAll total 1100, net total 46300", mfs.total.wasteAll === 1100 && mfs.total.net === 46300);
 t("refillTotals adds vent to wasteAll, net unchanged", (() => { const x = O.refillTotals([{ type: "refill", date: "2026-12-01", refillLiters: 5000, wasteLiters: 100, ventLiters: 200 }], "", ""); return x.waste === 100 && x.vent === 200 && x.wasteAll === 300 && x.net === 4900 && x.wastePct === 2; })());
 t("report summary: actual 4900 / claim 100 / billed 5000", (() => { const r = O.buildReport([{ type: "refill", date: "2026-12-01", refillLiters: 5000, wasteLiters: 100, ventLiters: 200, ts: 1 }], "", "", "x"); const R = r.model.sections[0].rows; return R.some(x => /المعبأة فعلياً/.test(x[0]) && x[1] === "4,900 لتر") && R.some(x => /المدّعى/.test(x[0]) && /^100 لتر/.test(x[1])) && R.some(x => /المحاسب عليها/.test(x[0]) && x[1] === "5,000 لتر"); })());
+
+// ---- الاستهلاك الشهري (من 10 إلى 10) على بيانات ملف الغازات الحقيقية
+const mu = O.monthlyUse(SEED);
+t("monthlyUse: 5 months Jul..Nov", mu.months.length === 5 && mu.months[0].ym === "2026-07" && mu.months[4].ym === "2026-11");
+t("monthlyUse: Sep 5000, Oct 6800, Nov 7150", mu.months[2].consumption === 5000 && mu.months[3].consumption === 6800 && mu.months[4].consumption === 7150);
+t("monthlyUse: Jul 4500, Aug 5300", mu.months[0].consumption === 4500 && mu.months[1].consumption === 5300);
+t("monthlyUse: total 28750 over 154 days", mu.total.consumption === 28750 && mu.total.days === 154);
+t("monthlyUse: honours range (to 2026-09-30)", O.monthlyUse(SEED, { to: "2026-09-30" }).months.length === 2);
+t("report has monthly use section", (() => { const r = O.buildReport(SEED, "", "", "x"); const s = r.model.sections.find(x => /الاستهلاك الشهري/.test(x.heading)); return !!s && s.rows.length === 5 && s.totals[3] === "28,750"; })());
 
 process.exit(bad ? 1 : 0);
