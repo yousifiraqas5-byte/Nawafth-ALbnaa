@@ -128,5 +128,18 @@
         if (out.recentPerDay > 0 && out.last) out.daysLeft = Math.round(Number(out.last.liters) / out.recentPerDay);
         return out;
     }
-    return { summarize: summarize, sortRows: sortRows, stats: stats };
+    // صفوف «التعبئة» المدخلة يدوياً (type = "refill"): معلومة منفصلة لا تدخل في حساب الصرف أعلاه
+    function isRefill(r) { return !!r && r.type === "refill"; }
+    function refillTotals(rows, from, to) {
+        var t = { count: 0, litres: 0, waste: 0 };
+        (rows || []).forEach(function (r) {
+            if (!isRefill(r) || !r.date) return;
+            if ((from && r.date < from) || (to && r.date > to)) return;
+            var a = Number(r.refillLiters), w = Number(r.wasteLiters);
+            if (!isFinite(a) || a <= 0) return;
+            t.count++; t.litres += a; if (isFinite(w) && w > 0) t.waste += w;
+        });
+        return t;
+    }
+    return { summarize: summarize, sortRows: sortRows, stats: stats, isRefill: isRefill, refillTotals: refillTotals };
 });

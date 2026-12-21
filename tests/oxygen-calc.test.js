@@ -56,4 +56,18 @@ const rows4 = rows3.concat([{ date: "2025-05-12", liters: 5400, ts: 0.5 }, { dat
 const st4 = O.stats(rows4);
 t("stats: scrambled dates keep periods", st4.periods.length === 4 && st4.periods[2].consumption === 6800 && st4.periods[3].consumption === 7150);
 t("stats: explicit checkpoints only", st4.periods[0].from === "2026-08-10");
+// التعبئات المدخلة يدوياً: معلومة منفصلة ولا تغيّر حساب الصرف
+const rf = [
+  { type: "refill", date: "2026-11-05", refillLiters: 5000, wasteLiters: 100 },
+  { type: "refill", date: "2026-12-01", refillLiters: 4000 },
+  { type: "refill", date: "2026-12-02", refillLiters: 0 },
+  { type: "refill", date: "2026-12-03", refillLiters: "abc" }
+];
+const rt = O.refillTotals(rf, "", "");
+t("refill totals 9000 / waste 100 / 2", rt.litres === 9000 && rt.waste === 100 && rt.count === 2);
+const rt2 = O.refillTotals(rf, "2026-12-01", "2026-12-31");
+t("refill range", rt2.litres === 4000 && rt2.waste === 0 && rt2.count === 1);
+t("refill rows do not change summarize", O.summarize(rows.concat(rf), "2026-10-10", "2026-11-19").consumption === 8800);
+t("refill rows ignored by stats", JSON.stringify(O.stats(rows.concat(rf)).total) === JSON.stringify(O.stats(rows).total));
+
 process.exit(bad ? 1 : 0);
