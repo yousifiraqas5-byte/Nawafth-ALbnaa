@@ -40,7 +40,7 @@ button.tu-stat:hover { box-shadow: 0 2px 8px rgba(0,0,0,.08); transform: transla
 .tu-card.tu-p-low { border-inline-start-color: #7fbf9f; }
 .tu-card.is-overdue { background: #fff7f6; border-color: #f0cfcb; }
 .tu-card.is-done { opacity: .78; }
-.tu-card.is-done .tu-title { text-decoration: line-through; color: var(--tu-m); }
+.tu-card.is-done .tu-title { color: var(--tu-m); }
 .tu-card.is-pinned { box-shadow: 0 0 0 1px #cfe7da inset; }
 .tu-check { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #b7c4bc; background: #fff; color: #fff; font-size: 14px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
 .tu-check:hover { border-color: var(--tu-g); }
