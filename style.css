@@ -3392,3 +3392,8 @@ textarea:focus-visible {
 }
 
 
+
+/* اختيار سريع للمواد في نموذج الإضافة/السحب */
+.material-quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.material-quick-btn { border: 1px solid #14724e; background: #ecfdf5; color: #14724e; border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 700; cursor: pointer; }
+.material-quick-btn:hover { background: #d1fae5; }

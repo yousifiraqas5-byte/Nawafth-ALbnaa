@@ -1467,8 +1467,40 @@ function openMaterialForm(actionType) {
     const dateInput = document.getElementById("materialDate");
     if (dateInput) dateInput.value = today;
 
+    renderMaterialQuick();
+
     const itemInput = document.getElementById("materialItem");
     if (itemInput) itemInput.focus();
+}
+
+// أزرار اختيار سريع: مواد هذا المخزن الموجودة (مثل بورسلين أبيض / جوزي) تملأ الاسم والوحدة بضغطة
+function renderMaterialQuick() {
+    const group = document.getElementById("materialQuickGroup");
+    const box = document.getElementById("materialQuick");
+    if (!group || !box) return;
+    const seen = {}, list = [];
+    (materialsCache || []).filter(m => m.location === currentLocation).forEach(m => {
+        const item = (m.item || "").trim(), unit = (m.unit || "").trim();
+        if (!item) return;
+        const key = item + "|" + unit;
+        if (!seen[key]) { seen[key] = true; list.push({ item: item, unit: unit }); }
+    });
+    if (!list.length) { group.style.display = "none"; box.innerHTML = ""; return; }
+    group.style.display = "";
+    box.innerHTML = "";
+    list.forEach(x => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "material-quick-btn";
+        btn.textContent = x.item + (x.unit ? " (" + x.unit + ")" : "");
+        btn.addEventListener("click", function () {
+            const i = document.getElementById("materialItem"), u = document.getElementById("materialUnit"), q = document.getElementById("materialQuantity");
+            if (i) i.value = x.item;
+            if (u) u.value = x.unit;
+            if (q) q.focus();
+        });
+        box.appendChild(btn);
+    });
 }
 
 function closeMaterialForm() {
