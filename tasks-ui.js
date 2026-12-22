@@ -452,7 +452,8 @@
         var t = byId(id); if (!t) return; if (denied(t)) return;
         var titles = { done: "تأكيد إنجاز المهمة", note: "إضافة ملاحظة", donenote: "إنجاز مع ملاحظة", partial: "إنجاز جزئي", inquiry: "استفسار إلى " + C.INQUIRY_TARGET.name };
         var body = '<p class="tu-quote">' + esc(t.text.length > 120 ? t.text.slice(0, 120) + "…" : t.text) + "</p>";
-        if (kind === "done") body += '<p class="tu-p">سيتم تغيير حالة المهمة إلى «مكتملة» وتسجيل التاريخ والوقت واسمك تلقائياً.</p>';
+        if (kind === "done") body += '<p class="tu-p">سيتم تغيير حالة المهمة إلى «مكتملة» وتسجيل التاريخ والوقت واسمك تلقائياً.</p>' +
+            '<label class="tu-l">ملاحظة (اختياري)</label><textarea id="tuANote" rows="3" maxlength="' + C.NOTE_MAX + '" placeholder="يمكنك كتابة ملاحظة مع الإنجاز، أو تركها فارغة"></textarea>';
         else if (kind === "partial") {
             body += '<label class="tu-l">ما الذي تم إنجازه؟ (إلزامي)</label><textarea id="tuANote" rows="3" maxlength="' + C.NOTE_MAX + '" placeholder="مثال: تم تركيب الأنابيب وفحص الضغط"></textarea>' +
                 '<label class="tu-l">ما المتبقي؟ (إلزامي)</label><textarea id="tuARem" rows="3" maxlength="' + C.NOTE_MAX + '" placeholder="مثال: بقي العزل والتشغيل التجريبي"></textarea>' +
@@ -478,7 +479,7 @@
             if (kind !== "done" && !note) { msg(kind === "donenote" ? "الملاحظة إلزامية عند الإنجاز مع ملاحظة" : kind === "inquiry" ? "اكتب نص الاستفسار أولاً" : "اكتب الملاحظة أولاً", "error"); if (ta) ta.focus(); return; }
             var sel = o.querySelector("#tuAWf");
             this.disabled = true;
-            var ok = await applyAction(id, kind, note, sel ? sel.value : null, rem);
+            var ok = await applyAction(id, kind === "done" && note ? "donenote" : kind, note, sel ? sel.value : null, rem);
             if (ok) detailsDialog(id); else this.disabled = false;
         });
     }
