@@ -214,7 +214,10 @@
         { id: "wa-20261226-12", receiver: "احمد الفورمن", dest: "", time: "13:23", note: "سلّمها بو امجد كهربائي", items: [{ name: "أكياس نفايات 70×90 أسود", qty: 25, unit: "عدد" }, { name: "أكياس نفايات 70×90 أصفر", qty: 20, unit: "عدد" }, { name: "أكياس نفايات 145×125 أسود", qty: 1, unit: "عدد" }] }
     // خطوة منفصلة: علامة f انحفظت قبل ما تنضاف هاي التعديلات
     ] }, { mark: "seed-20261226-g", drop: ["wa-20261226-6"], patch: { "wa-20261226-1": { time: "12:08" }, "wa-20261226-5": { time: "12:08" } }, list: [
-    ] }];
+    // حركتا البولبرن مسجلتان يدوياً بمعرّفات جديدة، فالبحث بالمادة والوقت لا بالمعرّف
+    ] }, { mark: "seed-20261226-h", list: [], find: function (r) {
+        return r.date === "2026-12-26" && /^13:1[78]$/.test(timeOf(r)) && r.items.length === 1 && norm(r.items[0].name) === norm("بولبرن عربة");
+    }, set: { time: "12:08" } }];
     async function addGroups(out, fs) {
         if (me() !== "مهندس يوسف" || !can("add")) return;
         for (var k = 0; k < GROUPS.length; k++) {
@@ -227,12 +230,12 @@
                     var d = Object.assign({ kind: "take", date: "2026-12-26", ref: "", note: "", createdBy: me() }, g, { createdAt: new Date(now + n) }); delete d.id;
                     b.set(fs.doc(db, COL, g.id), d); return Object.assign({ id: g.id }, d);
                 });
-                var old = out.filter(function (r) { return G.patch && G.patch[r.id]; });
-                old.forEach(function (r) { b.update(fs.doc(db, COL, r.id), G.patch[r.id]); });
+                var old = out.filter(function (r) { return G.find ? G.find(r) : G.patch && G.patch[r.id]; }), fix = function (r) { return G.set || G.patch[r.id]; };
+                old.forEach(function (r) { b.update(fs.doc(db, COL, r.id), fix(r)); });
                 (G.drop || []).forEach(function (id) { b.delete(fs.doc(db, COL, id)); });
                 b.set(mark, { done: true });
                 await b.commit();
-                old.forEach(function (r) { Object.assign(r, G.patch[r.id]); });
+                old.forEach(function (r) { Object.assign(r, fix(r)); });
                 (G.drop || []).forEach(function (id) { var n = out.findIndex(function (r) { return r.id === id; }); if (n >= 0) out.splice(n, 1); });
                 Array.prototype.push.apply(out, add);
             } catch (e) { console.warn("withdrawals group", e); msg("ما انضافت حركات الكروب. " + why(e), "error"); }
