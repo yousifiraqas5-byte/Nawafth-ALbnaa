@@ -17,7 +17,8 @@
     var BLANK_EVENING = ["الطوارئ", "العمليات", "الاستشارية"];
 
     var extra = {}; // أيام مضافة من الموقع (Firestore) حسب الشهر "YYYY-MM"
-    var state = { year: 0, month: 0, html: "", stats: "", showStats: false, generated: false };
+    var loaded = {}; // أشهر سبق تحميلها من Firestore للمقارنة وملخص السنة
+    var state = { year: 0, month: 0, html: "", stats: "", dash: "", showStats: false, generated: false };
 
     function esc(t) {
         return String(t === null || t === undefined ? "" : t).replace(/[&<>"']/g, function (c) {
@@ -81,7 +82,7 @@
             var p = day.d.split("-"), dt = new Date(+p[0], +p[1] - 1, +p[2]);
             var t = { a: 0, b: 0, w: 0 };
             day.rows.forEach(function (r, i) {
-                out += "<tr><td>" + (i === 0 ? (+p[2]) + "/" + (+p[1]) + "/" + p[0] + (withDots ? dots(day.d, "") : "") : "") + "</td><td>" + (i === 0 ? DAYS[dt.getDay()] : "") + "</td><td>" +
+                out += "<tr" + (i === 0 ? ' class="mw-first"' : "") + "><td>" + (i === 0 ? (+p[2]) + "/" + (+p[1]) + "/" + p[0] + (withDots ? dots(day.d, "") : "") : "") + "</td><td>" + (i === 0 ? DAYS[dt.getDay()] : "") + "</td><td>" +
                     esc(r[0]) + (withDots && r[0] ? dots(day.d, r[0]) : "") + (r[0] ? who(day, r[0]) : "") + "</td><td>" + esc(r[1]) + "</td><td>" + esc(r[2]) + "</td><td>" + esc(r[3]) + "</td><td>" + esc(r[4]) + "</td></tr>";
                 t.a += Number(r[2]) || 0; t.b += Number(r[3]) || 0; t.w += Number(r[4]) || 0;
             });
@@ -104,12 +105,16 @@
             return '<option value="' + i + '"' + (i === state.month ? " selected" : "") + ">" + n + "</option>";
         }).join("");
 
+        var step = function (d, label, path) {
+            return lim ? "" : '<button type="button" class="mwd-step" aria-label="' + label + '" title="' + label + '" onclick="mwStep(' + d + ')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg></button>';
+        };
         host.innerHTML =
-            '<div class="mw-bar">' +
-            '<label>الشهر <select id="mwMonth" onchange="mwPick()"' + (lim ? " disabled" : "") + '>' + monthOpts + "</select></label>" +
-            '<label>السنة <select id="mwYear" onchange="mwPick()"' + (lim ? " disabled" : "") + '>' + yearOpts + "</select></label>" +
-            '<button type="button" class="mw-btn" onclick="mwAdd()">➕ إضافة نفايات اليوم</button>' +
-            '<button type="button" class="mw-btn' + (state.showStats ? "" : " is-secondary") + '" onclick="mwStats()"' + (state.stats ? "" : " disabled") + ">📊 الإحصائيات</button>" +
+            '<header class="mwd-head"><div class="mwd-pick">' + step(-1, "الشهر السابق", "m9 5 7 7-7 7") +
+            '<select id="mwMonth" aria-label="الشهر" onchange="mwPick()"' + (lim ? " disabled" : "") + '>' + monthOpts + "</select>" +
+            '<select id="mwYear" aria-label="السنة" onchange="mwPick()"' + (lim ? " disabled" : "") + '>' + yearOpts + "</select>" +
+            step(1, "الشهر التالي", "m15 5-7 7 7 7") + "</div>" +
+            '<div class="mwd-acts"><button type="button" class="mw-btn" onclick="mwAdd()">إضافة نفايات اليوم</button>' +
+            '<button type="button" class="mw-btn is-secondary" aria-pressed="' + state.showStats + '" onclick="mwStats()"' + (state.stats ? "" : " disabled") + ">الإحصائيات</button>" +
             '<span class="mw-exp"><button type="button" class="mw-expbtn" id="mwExpBtn" aria-haspopup="menu" aria-expanded="false" onclick="mwExpToggle(event)"' + (state.generated || dotsOn() ? "" : " disabled") + ">" +
               '<span class="mw-expbtn-ic">⬇</span><span class="mw-expbtn-t">تصدير</span><span class="mw-expbtn-ch">▾</span></button>' +
             '<div class="mw-exp-menu" id="mwExpMenu" role="menu" hidden>' +
@@ -119,7 +124,8 @@
               '<button type="button" role="menuitem" class="mw-exp-i"' + (state.generated ? "" : " disabled") + ' onclick="mwExpPick(mwExcel)"><span class="mw-exp-ic is-xl">📊</span><span><b>Excel</b><small>جدول قابل للتعديل</small></span></button>' +
               (dotsOn() ? '<div class="mw-exp-sep"></div><button type="button" role="menuitem" class="mw-exp-i is-trash" onclick="mwExpPick(mwTrash)"><span class="mw-exp-ic is-trash">🗑️</span><span><b>سلة المحذوفات</b><small>استرجاع المحذوف خلال أسبوع</small></span></button>' : "") +
             '</div></span>' +
-            "</div>" +
+            "</div></header>" +
+            state.dash +
             (state.showStats ? state.stats || "" : "") +
             state.html;
     }
@@ -151,7 +157,31 @@
     window.mwStats = function () {
         state.showStats = !state.showStats;
         render();
+        if (!state.showStats) return;
+        var box = document.getElementById("mwStatsBox");
+        if (box) box.scrollIntoView({ behavior: "smooth", block: "start" });
+        // ملخص السنة يحتاج كل أشهرها، والأشهر الحديثة محفوظة بـ Firestore لا بالملف الثابت
+        for (var m = 0; m <= state.month; m++) loadOther(state.year, m);
     };
+    window.mwStep = function (d) {
+        var t = new Date(state.year, state.month + d, 1), now = new Date().getFullYear();
+        if (t.getFullYear() < now - 2 || t.getFullYear() > now + 1) return;
+        state.year = t.getFullYear(); state.month = t.getMonth();
+        build();
+    };
+
+    // تحميل شهر غير المعروض (مرة واحدة) ثم تحديث الأرقام. المستخدم المقيَّد بالشهر الحالي لا يحمّل غيره.
+    function loadOther(y, m) {
+        var t = new Date(y, m, 1), key = window.MWCore.key(t.getFullYear(), t.getMonth());
+        if (limited() || loaded[key] || !window.MWEntry || !window.MWEntry.load || key === window.MWCore.key(state.year, state.month)) return;
+        loaded[key] = true;
+        window.MWEntry.load(t.getFullYear(), t.getMonth()).then(function (days) {
+            if (!days) { delete loaded[key]; return; }
+            if (!days.length) return;
+            extra[key] = days;
+            build(true);
+        });
+    }
 
     window.mwPick = function () {
         state.month = Number(document.getElementById("mwMonth").value);
@@ -169,13 +199,12 @@
         clampMonth();
         var md = monthDays(state.year, state.month);
         var t = tableHtml(md.days);
-        var title = "أوزان النفايات الطبية — " + MONTHS[state.month] + " " + state.year;
-        var sum = md.hasData
-            ? '<div class="mw-sum">إجمالي الشهر: الأكياس <b>' + t.g.a + "</b> — الصناديق <b>" + t.g.b + "</b> — الوزن <b>" + num(t.g.w) + "</b> كغم</div>"
-            : '<p class="mw-muted">لا توجد أوزان مسجّلة لهذا الشهر — هذا جدول فارغ بنفس الشكل.</p>';
-        var stats = md.hasData && window.MWStats ? window.MWStats.html(state.year, state.month, allData()) : "";
-        state.stats = stats;
-        state.html = '<div class="mw-title">' + esc(title) + "</div>" + sum + '<div class="mw-wrap">' + t.html + "</div>";
+        var all = allData(), has = md.hasData && !!window.MWStats;
+        state.stats = has ? window.MWStats.html(state.year, state.month, all) : "";
+        state.dash = has ? window.MWStats.dash(state.year, state.month, all) : "";
+        state.html = '<section class="mwd-panel"><h3>جدول ' + esc(MONTHS[state.month] + " " + state.year) + "</h3>" +
+            (md.hasData ? "" : '<p class="mw-muted">لا توجد أوزان مسجّلة لهذا الشهر. هذا جدول فارغ بنفس الشكل.</p>') +
+            '<div class="mw-wrap">' + t.html + "</div></section>";
         state.generated = true;
         render();
         // تحميل الأيام المضافة من الموقع لهذا الشهر ثم إعادة الرسم
@@ -184,8 +213,10 @@
             window.MWEntry.load(y, m).then(function (days) {
                 if (!days || y !== state.year || m !== state.month) return;
                 extra[key] = days;
+                loaded[key] = true;
                 if (days.length) build(true);
             });
+            loadOther(y, m - 1); // للمقارنة مع الشهر السابق
         }
     }
 

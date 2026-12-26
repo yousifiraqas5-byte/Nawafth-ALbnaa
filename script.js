@@ -2469,7 +2469,7 @@ const NOTIF_PAGE_OPENERS = {
     reports: "openReports", report: "openReports", tasks: "openTasks", task: "openTasks",
     medical: "openMedicalDevices", fuel: "openFuelTanks", water: "openWater", oxygen: "openOxygen",
     mechanics: "openMechanics", buildings: "openHospitalBuildings", ems: "openEms", medwaste: "openMedWaste",
-    electricity: "openElectricity", material: "openStorage"
+    electricity: "openElectricity", withdrawals: "openWithdrawals", material: "openStorage"
 };
 
 function openNotifPage(page) {

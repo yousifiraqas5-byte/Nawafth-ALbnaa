@@ -23,7 +23,7 @@
     var SECTION_NAMES = {
         storage: "المخازن", kitchen: "المطبخ", medical: "الأجهزة الطبية", reports: "التقارير اليومية", purchases: "المشتريات", tasks: "المهام",
         fuel: "خزانات الكاز", water: "معالجة المياه", mechanics: "الميكانيك", buildings: "أبنية المستشفى", ems: "أعمال EMS",
-        medwaste: "النفايات الطبية", oxygen: "الأوكسجين", electricity: "الكهرباء"
+        medwaste: "النفايات الطبية", oxygen: "الأوكسجين", electricity: "الكهرباء", withdrawals: "سحب مواد"
     };
 
     // الأنواع الموجودة فعلياً بالنظام (script.js → notify، و activity-log.js). push: هل يدعمها الـ Worker حالياً
@@ -42,7 +42,7 @@
         { key: "general",   name: "إشعارات عامة", desc: "إشعارات النظام العامة", icon: "🔔", push: false }
     ];
     // إضافة مستخدم لشيء بقسم (تظهر فقط لمن حدّده المدير بـ «يصلني إشعار من»)
-    var ACTIVITY_SECTIONS = ["storage", "kitchen", "reports", "purchases", "tasks", "fuel", "water", "mechanics", "buildings", "ems", "medwaste", "oxygen", "electricity"];
+    var ACTIVITY_SECTIONS = ["storage", "kitchen", "reports", "purchases", "tasks", "fuel", "water", "mechanics", "buildings", "ems", "medwaste", "oxygen", "electricity", "withdrawals"];
 
     function typeKey(n) {
         if (!n) return "general";

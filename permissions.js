@@ -16,7 +16,7 @@
 
     // أزرار الصفحة الرئيسية -> القسم
     var OPENERS = {
-        openStorage: "storage", openKitchen: "kitchen", openFuelTanks: "fuel", openWater: "water", openOxygen: "oxygen", openElectricity: "electricity",
+        openStorage: "storage", openWithdrawals: "withdrawals", openKitchen: "kitchen", openFuelTanks: "fuel", openWater: "water", openOxygen: "oxygen", openElectricity: "electricity",
         openEms: "ems", openMedWaste: "medwaste", openMedicalDevices: "medical", openMechanics: "mechanics",
         openHospitalBuildings: "buildings", openReports: "reports", openPurchases: "purchases", openTasks: "tasks"
     };
@@ -215,7 +215,7 @@
         // بعد معرفة الصلاحيات نُظهر الأقسام (قبلها تكون مخفية حتى لا تظهر ثم تختفي)
         if (state.loaded) document.documentElement.classList.add("perms-ready");
 
-        var cards = document.querySelectorAll(".main-card[onclick]");
+        var cards = document.querySelectorAll(".main-card[onclick], .storage-card[onclick]");
         var anyVisible = false;
         Array.prototype.forEach.call(cards, function (card) {
             var m = (card.getAttribute("onclick") || "").match(/^\s*([A-Za-z0-9_]+)\s*\(/);

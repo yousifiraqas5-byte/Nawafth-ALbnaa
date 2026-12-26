@@ -35,6 +35,7 @@
     // viewOnly: أقسام تُعرض فقط (بياناتها لا تُكتب من الموقع)
     var SECTIONS = [
         { key: "storage",   name: "المخازن",                  group: "الأقسام الرئيسية" },
+        { key: "withdrawals", name: "سحب مواد (ضمن المخازن)", group: "الأقسام الرئيسية" },
         { key: "fuel",      name: "خزانات الكاز",              group: "الأقسام الرئيسية" },
         { key: "oxygen",    name: "الأوكسجين",                group: "الأقسام الرئيسية" },
         { key: "medwaste",  name: "النفايات الطبية",           group: "الأقسام الرئيسية" },

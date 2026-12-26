@@ -1,54 +1,104 @@
 /* قسم النفايات الطبية — كل القواعد محصورة بـ #medWastePage و .mw-* */
-#medWastePage { --m-green: #14724e; --m-text: #1f2937; --m-muted: #6b7280; --m-border: #e5e7eb; }
-#medWastePage #medWasteContent { padding: 0 18px 28px; box-sizing: border-box; max-width: 100%; }
-#medWastePage .mw-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 4px 0 14px; }
-#medWastePage .mw-bar label { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--m-muted); }
-#medWastePage .mw-bar select, #medWastePage .mw-bar input { padding: 9px 10px; border: 1px solid var(--m-border); border-radius: 10px; font: inherit; background: #fff; }
-#medWastePage .mw-btn { border: 0; border-radius: 10px; padding: 10px 16px; font: inherit; font-weight: 700; cursor: pointer; background: var(--m-green); color: #fff; }
-#medWastePage .mw-btn.is-secondary { background: #f1f5f9; color: #334155; }
-#medWastePage .mw-btn:disabled { opacity: .5; cursor: default; }
-#medWastePage .mw-muted { color: var(--m-muted); font-size: 13px; margin: 10px 0; }
-#medWastePage .mw-title { font-size: 16px; font-weight: 800; color: var(--m-text); margin: 18px 0 8px; }
-#medWastePage .mw-wrap { overflow-x: auto; border: 1px solid var(--m-border); border-radius: 12px; background: #fff; }
-#medWastePage .mw-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-#medWastePage .mw-table th { text-align: right; background: #f8fafc; color: var(--m-muted); font-size: 12px; padding: 9px 10px; white-space: nowrap; border-bottom: 1px solid var(--m-border); }
-#medWastePage .mw-table td { padding: 9px 10px; border-top: 1px solid #f1f5f9; height: 22px; }
-#medWastePage .mw-table tr.mw-off td { background: #f8fafc; color: var(--m-muted); }
-#medWastePage .mw-table th, #medWastePage .mw-table td { text-align: center; }
-#medWastePage .mw-table th { background: #bdd7ee; color: var(--m-text); }
-#medWastePage .mw-table tr.mw-total td { background: #ffff00; font-weight: 700; }
-#medWastePage .mw-sum { margin: 0 0 10px; font-size: 14px; color: var(--m-text); }
+#medWastePage { --m-green: #14724e; --m-deep: #0f3d29; --m-ink: #1c2822; --m-mut: #5d6b64; --m-line: #dde5e0; --m-soft: #f3f7f5; --m-max: #cf8a1c; color: var(--m-ink); }
+#medWastePage .mwd-title, #medWastePage #medWasteContent { max-width: 1240px; margin-inline: auto; padding-inline: 14px; }
+#medWastePage .mwd-title { margin-top: 16px; font-size: 24px; font-weight: 800; }
+#medWastePage #medWasteContent { container-type: inline-size; padding-bottom: 28px; }
+#medWastePage small { font-weight: 500; }
 
-/* ---- الإحصائيات (medwaste-stats.js) ---- */
-#medWastePage .mws { margin: 0 0 18px; }
-#medWastePage .mws-h { font-size: 17px; font-weight: 800; color: var(--m-text); margin: 6px 0 10px; }
-#medWastePage .mws-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-#medWastePage .mws-card { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; background: #fff; border: 1px solid var(--m-border); border-radius: 14px; }
-#medWastePage .mws-card.mws-main { background: var(--m-green); border-color: var(--m-green); color: #fff; }
-#medWastePage .mws-l { font-size: 12px; color: var(--m-muted); }
-#medWastePage .mws-main .mws-l, #medWastePage .mws-main .mws-s { color: rgba(255,255,255,.85); }
-#medWastePage .mws-v { font-size: 22px; font-weight: 800; line-height: 1.2; }
-#medWastePage .mws-s { font-size: 12px; color: var(--m-muted); }
-#medWastePage .mws-delta { font-weight: 700; direction: ltr; display: inline-block; }
-#medWastePage .mws-up { color: #b45309; }
-#medWastePage .mws-down { color: #15803d; }
-#medWastePage .mws-main .mws-up, #medWastePage .mws-main .mws-down { color: #fff; }
-#medWastePage .mws-note { font-size: 12px; color: var(--m-muted); margin: 8px 0 0; }
-#medWastePage .mws-sub { font-size: 14px; font-weight: 800; color: var(--m-text); margin: 18px 0 8px; }
-#medWastePage .mws-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-#medWastePage .mws-table th { background: #f8fafc; color: var(--m-muted); font-size: 12px; padding: 9px 10px; white-space: nowrap; border-bottom: 1px solid var(--m-border); text-align: center; }
-#medWastePage .mws-table td { padding: 8px 10px; border-top: 1px solid #f1f5f9; text-align: center; }
-#medWastePage .mws-table td:first-child { text-align: right; font-weight: 700; }
-#medWastePage .mws-table tr.is-cur td { background: #ecfdf5; }
-#medWastePage .mws-table tr.mws-tot td { background: #ffff00; font-weight: 800; }
-#medWastePage .mws-barcell { width: 22%; min-width: 80px; }
-#medWastePage .mws-barcell i { display: block; height: 10px; border-radius: 6px; background: #34d399; }
-#medWastePage .mws-chart { display: flex; align-items: flex-end; gap: 3px; height: 150px; padding: 10px 8px 4px; background: #fff; border: 1px solid var(--m-border); border-radius: 12px; overflow-x: auto; direction: ltr; }
-#medWastePage .mws-col { flex: 1 0 14px; max-width: 34px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
-#medWastePage .mws-bar { display: block; width: 100%; background: #34d399; border-radius: 4px 4px 0 0; }
-#medWastePage .mws-bar.is-max { background: #f59e0b; }
-#medWastePage .mws-col em { font-style: normal; font-size: 10px; color: var(--m-muted); margin-top: 3px; }
-@media (max-width: 640px) { #medWastePage .mws-cards { grid-template-columns: repeat(2, 1fr); } #medWastePage .mws-v { font-size: 19px; } }
+/* ---- الشهر والأزرار ---- */
+#medWastePage .mwd-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin: 14px 0; }
+#medWastePage :is(.mwd-pick, .mwd-acts) { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#medWastePage .mwd-pick { flex-wrap: nowrap; }
+#medWastePage .mwd-pick select { min-height: 44px; padding: 6px 12px; border: 1px solid #b9c7c0; border-radius: 10px; background: #fff; color: var(--m-ink); font: inherit; font-size: 16px; font-weight: 700; }
+#medWastePage .mwd-step { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 1px solid #c4d0ca; border-radius: 10px; background: #fff; color: var(--m-green); cursor: pointer; }
+#medWastePage .mwd-step:hover { background: var(--m-soft); border-color: var(--m-green); }
+#medWastePage .mwd-step svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#medWastePage .mw-btn { min-height: 44px; padding: 0 18px; border: 1px solid var(--m-green); border-radius: 10px; background: var(--m-green); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+#medWastePage .mw-btn:hover { background: #0f5d3f; }
+#medWastePage .mw-btn.is-secondary { background: #fff; border-color: #c4d0ca; color: var(--m-ink); }
+#medWastePage .mw-btn.is-secondary:hover { background: var(--m-soft); border-color: var(--m-green); }
+#medWastePage .mw-btn[aria-pressed="true"] { background: #e2f0e9; border-color: var(--m-green); color: #0f5d3f; }
+#medWastePage .mw-btn:disabled { opacity: .5; cursor: default; }
+#medWastePage .mw-expbtn { min-height: 44px; }
+
+/* ---- الملخص ---- */
+#medWastePage .mwd-hero { background: var(--m-deep); color: #fff; border-radius: 18px; padding: 20px; display: grid; gap: 18px; }
+#medWastePage .mwd-k, #medWastePage .mwd-facts dt { display: block; font-size: 14px; color: #b9d3c6; }
+#medWastePage .mwd-total b { display: block; font-size: 46px; font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums; }
+#medWastePage .mwd-hero small { font-size: 16px; font-weight: 600; color: #b9d3c6; margin-inline-start: 8px; }
+#medWastePage .mwd-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; }
+#medWastePage .mwd-facts dd { font-size: 23px; font-weight: 800; line-height: 1.5; font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
+#medWastePage .mwd-facts dd small { font-size: 13px; margin: 0; }
+#medWastePage .mws-delta { font-size: 13px; font-weight: 700; direction: ltr; display: inline-block; color: #dbe9e2; }
+#medWastePage .mws-delta.mws-up { color: #ffc766; } #medWastePage .mws-delta.mws-down { color: #8fe0b4; }
+#medWastePage .mwd-cmp { font-size: 13px; color: #b9d3c6; }
+@container (min-width: 860px) {
+  #medWastePage .mwd-hero { grid-template-columns: auto 1fr; gap: 8px 40px; padding: 26px 30px; align-items: center; }
+  #medWastePage .mwd-facts { grid-template-columns: repeat(4, auto); justify-content: space-between; border-inline-start: 1px solid rgba(255,255,255,.18); padding-inline-start: 40px; }
+  #medWastePage .mwd-facts dd { font-size: 27px; }
+  #medWastePage .mwd-cmp { grid-column: 2; padding-inline-start: 40px; }
+}
+
+/* ---- اللوحات ---- */
+#medWastePage .mwd-panel, #medWastePage .mws { background: #fff; border: 1px solid var(--m-line); border-radius: 18px; padding: 18px; margin-top: 14px; min-width: 0; }
+#medWastePage .mwd-panel h3 { font-size: 16px; font-weight: 800; margin-bottom: 14px; }
+#medWastePage .mwd-panel h3 small { font-size: 13px; color: var(--m-mut); margin-inline-start: 6px; }
+#medWastePage .mwd-two { display: grid; column-gap: 14px; }
+@container (min-width: 860px) { #medWastePage .mwd-two { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); } }
+
+/* الرسم اليومي: من اليسار إلى اليمين مثل التقويم الرقمي */
+#medWastePage .mwd-chart { position: relative; height: 230px; margin: 12px 0 28px; margin-left: 46px; direction: ltr; background: linear-gradient(var(--m-line), var(--m-line)) top/100% 1px no-repeat, linear-gradient(var(--m-line), var(--m-line)) center/100% 1px no-repeat; border-bottom: 1px solid #a9b8b0; }
+#medWastePage .mwd-chart > span { position: absolute; right: calc(100% + 8px); transform: translateY(50%); font-size: 12.5px; color: var(--m-mut); font-variant-numeric: tabular-nums; }
+#medWastePage .mwd-bars { display: flex; gap: 3px; height: 100%; }
+#medWastePage .mwd-col { position: relative; flex: 1 1 0; display: flex; align-items: flex-end; justify-content: center; outline-offset: 0; border-radius: 4px; }
+#medWastePage .mwd-col i { width: 100%; max-width: 26px; background: var(--m-green); border-radius: 4px 4px 0 0; }
+#medWastePage .mwd-col i.is-max, #medWastePage .mwd-ends i { background: var(--m-max); }
+#medWastePage .mwd-col:hover { background: #edf3f0; }
+#medWastePage .mwd-col em { position: absolute; top: calc(100% + 6px); font-style: normal; font-size: 12.5px; color: var(--m-mut); visibility: hidden; }
+#medWastePage .mwd-col em.on { visibility: visible; }
+#medWastePage .mwd-col:is(:hover, :focus-visible)::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); z-index: 5; padding: 7px 11px; border-radius: 8px; background: var(--m-ink); color: #fff; font-size: 13px; white-space: nowrap; direction: rtl; pointer-events: none; }
+#medWastePage .mwd-col.is-start::after { left: 0 !important; transform: none !important; }
+#medWastePage .mwd-col.is-end::after { left: auto !important; right: 0; transform: none !important; }
+#medWastePage .mwd-ends { display: flex; flex-wrap: wrap; gap: 6px 26px; font-size: 13.5px; color: var(--m-mut); }
+#medWastePage .mwd-ends b { color: var(--m-ink); } #medWastePage .mwd-ends i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-inline-end: 7px; }
+
+#medWastePage .mwd-depts { list-style: none; display: grid; gap: 13px; }
+#medWastePage .mwd-depts li { display: grid; grid-template-columns: 1fr auto 52px; gap: 6px 10px; align-items: baseline; font-size: 14px; }
+#medWastePage .mwd-depts b { font-variant-numeric: tabular-nums; } #medWastePage .mwd-depts small { color: var(--m-mut); font-size: 12.5px; }
+#medWastePage .mwd-depts em { font-style: normal; color: var(--m-mut); text-align: end; font-variant-numeric: tabular-nums; }
+#medWastePage .mwd-depts i { grid-column: 1 / -1; height: 7px; border-radius: 4px; background: #e8efeb; overflow: hidden; }
+#medWastePage .mwd-depts u { display: block; height: 100%; border-radius: 4px; background: var(--m-green); }
+
+/* ---- الجداول ---- */
+#medWastePage .mw-muted, #medWastePage .mws-note { color: var(--m-mut); font-size: 13.5px; line-height: 1.7; margin: 0 0 12px; }
+#medWastePage .mws-note { margin: 10px 4px 0; }
+#medWastePage .mw-wrap { overflow-x: auto; border: 1px solid var(--m-line); border-radius: 12px; background: #fff; }
+#medWastePage :is(.mw-table, .mws-table) { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+#medWastePage :is(.mw-table, .mws-table) th { background: #e6f0eb; color: #35443d; font-size: 13px; font-weight: 700; padding: 11px 10px; white-space: nowrap; text-align: center; }
+#medWastePage :is(.mw-table, .mws-table) td { padding: 9px 10px; border-top: 1px solid #edf2ef; height: 38px; text-align: center; }
+#medWastePage .mw-table tr.mw-first td { border-top: 2px solid #c9d8d0; }
+#medWastePage .mw-table tr.mw-first td:nth-child(-n+2) { font-weight: 700; white-space: nowrap; }
+#medWastePage .mw-table tbody tr:not(.mw-total):hover td { background: var(--m-soft); }
+#medWastePage .mw-table tr.mw-total td, #medWastePage .mws-table tr.mws-tot td { background: #fff3c4; font-weight: 800; }
+
+/* ---- تفاصيل الإحصائيات (medwaste-stats.js) ---- */
+#medWastePage .mws { scroll-margin-top: 12px; animation: mwsIn .22s ease-out; } @keyframes mwsIn { from { opacity: 0; } }
+#medWastePage .mws-h { font-size: 18px; font-weight: 800; }
+#medWastePage .mws-sub { font-size: 15px; font-weight: 800; margin: 18px 0 10px; }
+#medWastePage .mws-table td:first-child, #medWastePage .mws-table th:first-child { text-align: start; font-weight: 700; }
+#medWastePage .mws-table tr.is-cur td { background: #e6f3ec; }
+#medWastePage .mws-barcell { width: 22%; min-width: 90px; }
+#medWastePage .mws-barcell i { display: block; height: 8px; border-radius: 4px; background: var(--m-green); }
+
+@container (max-width: 640px) {
+  #medWastePage .mwd-pick, #medWastePage .mwd-acts { width: 100%; }
+  #medWastePage .mwd-pick select { flex: 1; min-width: 0; }
+  #medWastePage .mwd-acts > .mw-btn:first-child { flex: 1 0 100%; } #medWastePage .mwd-acts > .mw-btn:nth-child(2) { flex: 1; }
+  #medWastePage .mwd-total b { font-size: 38px; }
+  #medWastePage .mwd-panel, #medWastePage .mws { padding: 16px 14px; }
+  #medWastePage .mwd-chart { height: 190px; margin-left: 38px; } #medWastePage .mwd-bars { gap: 2px; }
+  #medWastePage :is(.mw-table, .mws-table) { font-size: 13px; } #medWastePage :is(.mw-table, .mws-table) :is(td, th) { padding-inline: 7px; }
+}
 
 /* إضافة نفايات اليوم (نافذة) */
 .mwe-modal{position:fixed;inset:0;z-index:9999;background:rgba(20,30,25,.5);display:flex;align-items:center;justify-content:center;padding:12px;direction:rtl}
@@ -92,7 +142,7 @@
 .mwe-segb i{font-style:normal;font-size:11px;background:rgba(0,0,0,.12);border-radius:999px;padding:1px 7px;margin-inline-start:4px}
 .mwe-segb.on i{background:rgba(255,255,255,.25)}
 
-.mw-by{display:block;font-size:10px;font-weight:400;color:#6b7280;margin-top:2px;line-height:1.2}
+.mw-by{display:block;white-space:nowrap;font-size:10px;font-weight:400;color:#6b7280;margin-top:2px;line-height:1.2}
 
 .mw-exp{position:relative;display:inline-block}
 .mw-expbtn{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:12px;border:1.5px solid #14724e;background:#fff;color:#14724e;font:inherit;font-weight:800;font-size:14px;cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}

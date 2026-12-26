@@ -8,7 +8,7 @@
     "use strict";
     var FS_URL = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
     var COL = "activity_log";
-    var SECTION_NAMES = { storage: "المخازن", kitchen: "المطبخ", medical: "الأجهزة الطبية", reports: "التقارير اليومية", purchases: "المشتريات", tasks: "المهام", fuel: "خزانات الكاز", water: "معالجة المياه", mechanics: "الميكانيك", buildings: "أبنية المستشفى", ems: "أعمال EMS", medwaste: "النفايات الطبية" };
+    var SECTION_NAMES = { storage: "المخازن", kitchen: "المطبخ", medical: "الأجهزة الطبية", reports: "التقارير اليومية", purchases: "المشتريات", tasks: "المهام", fuel: "خزانات الكاز", water: "معالجة المياه", mechanics: "الميكانيك", buildings: "أبنية المستشفى", ems: "أعمال EMS", medwaste: "النفايات الطبية", withdrawals: "سحب مواد" };
     var ACTION_NAMES = { add: "إضافة", edit: "تعديل", delete: "حذف", export: "تصدير" };
 
     function clip(s, n) { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; }

@@ -2,6 +2,7 @@
  * medwaste-stats.js — إحصائيات النفايات الطبية (حساب + عرض).
  * بدون Firestore: يقرأ نفس بيانات window.MW_DATA المعروضة بالجدول.
  *   MWStats.compute(days)  → إحصائيات شهر (دالة نقية بلا DOM)
+ *   MWStats.dash(year, month, data) → لوحة الشهر (أرقام + رسم يومي + أقسام)
  *   MWStats.html(year, month, data) → كتلة HTML للإحصائيات
  * ============================================================ */
 (function () {
@@ -84,39 +85,69 @@
     function monthKey(y, m) { return y + "-" + String(m + 1).padStart(2, "0"); }
 
     // ---------- العرض ----------
-    function card(label, value, sub, cls) {
-        return '<div class="mws-card' + (cls ? " " + cls : "") + '"><span class="mws-l">' + esc(label) + '</span><b class="mws-v">' + value + "</b>" + (sub ? '<span class="mws-s">' + sub + "</span>" : "") + "</div>";
-    }
     function delta(p) {
         if (p === null) return "";
         var up = p > 0, cls = p === 0 ? "" : up ? " mws-up" : " mws-down";
         return '<span class="mws-delta' + cls + '">' + (p > 0 ? "▲ +" : p < 0 ? "▼ " : "") + p + "%</span>";
     }
 
+    // معدل يومي للشهر الحالي مقابل السابق (المعدل لا المجموع، لأن الشهر الحالي قد لا يكون مكتملاً)
+    function prevStats(year, month, data) {
+        var pm = month === 0 ? [year - 1, 11] : [year, month - 1];
+        var days = (data || {})[monthKey(pm[0], pm[1])];
+        return days && days.length ? { name: MONTHS[pm[1]], s: compute(days) } : null;
+    }
+
+    // لوحة الشهر: الأرقام الرئيسية، الوزن اليومي، والأقسام
+    function dash(year, month, data) {
+        var s = compute((data || {})[monthKey(year, month)]);
+        if (!s.dayCount) return "";
+        var prev = prevStats(year, month, data);
+        function fact(label, value, key) {
+            var p = prev ? pct(s[key], prev.s[key]) : null;
+            return "<div><dt>" + label + "</dt><dd>" + value + (p === null ? "" : delta(p)) + "</dd></div>";
+        }
+        var out = '<section class="mwd-hero"><div class="mwd-total"><span class="mwd-k">الوزن الكلي</span>' +
+            '<b>' + fmt(s.weight) + "<small>كغم</small></b><span class=\"mwd-k\">في " + s.dayCount + " يوم مسجّل</span></div>" +
+            '<dl class="mwd-facts">' +
+            "<div><dt>الأكياس</dt><dd>" + fmt(s.bags) + "</dd></div><div><dt>صناديق الأمان</dt><dd>" + fmt(s.boxes) + "</dd></div>" +
+            fact("معدل الوزن يومياً", fmt(s.avgWeight) + "<small>كغم</small>", "avgWeight") + fact("معدل الأكياس يومياً", fmt(s.avgBags), "avgBags") + "</dl>" +
+            (prev ? '<p class="mwd-cmp">الأسهم تقارن المعدل اليومي مع ' + esc(prev.name) + "</p>" : "") + "</section>";
+
+        // الوزن اليومي: كل أيام الشهر حتى آخر يوم مسجّل، حتى تظهر الأيام الناقصة فراغاً
+        var by = {}; s.daily.forEach(function (x) { by[x.d] = x; });
+        var last = +s.daily[s.daily.length - 1].d.split("-")[2], n = Math.max(last, 10);
+        var top = s.maxDay ? s.maxDay.weight : 0, mag = Math.pow(10, Math.floor(Math.log(top || 1) / Math.LN10));
+        var max = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(function (k) { return k * mag; }).filter(function (k) { return k >= top; })[0] || 1;
+        var bars = "";
+        for (var d = 1; d <= n; d++) {
+            var iso = monthKey(year, month) + "-" + String(d).padStart(2, "0"), x = by[iso];
+            var tip = x ? dayLabel(iso) + ": " + fmt(x.weight) + " كغم، " + x.bags + " كيس، " + x.boxes + " صندوق" : dayLabel(iso) + ": غير مسجّل";
+            bars += '<div class="mwd-col' + (d <= 5 ? " is-start" : d > n - 5 ? " is-end" : "") + '" tabindex="0" data-tip="' + esc(tip) + '">' +
+                '<i class="' + (s.maxDay && s.maxDay.d === iso ? "is-max" : "") + '" style="height:' + (x && x.weight ? Math.max(1.5, x.weight / max * 100).toFixed(1) : 0) + '%"></i>' +
+                "<em" + (d === 1 || d % 5 === 0 ? ' class="on"' : "") + ">" + d + "</em></div>";
+        }
+        out += '<div class="mwd-two"><section class="mwd-panel"><h3>الوزن اليومي <small>كغم</small></h3>' +
+            '<div class="mwd-chart"><span style="bottom:100%">' + fmt(max) + '</span><span style="bottom:50%">' + fmt(max / 2) + '</span><span style="bottom:0">0</span><div class="mwd-bars">' + bars + "</div></div>" +
+            (s.maxDay ? '<p class="mwd-ends"><span><i class="is-max"></i>أعلى يوم: <b>' + esc(dayLabel(s.maxDay.d)) + "</b>، " + fmt(s.maxDay.weight) + " كغم</span><span>أقل يوم: <b>" + esc(dayLabel(s.minDay.d)) + "</b>، " + fmt(s.minDay.weight) + " كغم</span></p>" : "") + "</section>";
+
+        var topW = s.deptList.length ? s.deptList[0].weight : 0;
+        out += '<section class="mwd-panel"><h3>حسب القسم</h3><ul class="mwd-depts">' + s.deptList.map(function (x) {
+            return "<li><span>" + esc(x.name) + "</span><b>" + fmt(x.weight) + " <small>كغم</small></b><em>" + (Math.round(x.share * 10) / 10) + '%</em><i><u style="width:' + (topW ? (x.weight / topW * 100).toFixed(1) : 0) + '%"></u></i></li>';
+        }).join("") + "</ul></section></div>";
+        if (s.noWeight) out += '<p class="mws-note">' + s.noWeight + " سجل فيه أكياس أو صناديق بدون وزن، وغير محسوب بالوزن.</p>";
+        return out;
+    }
+
+    // تفاصيل الإحصائيات (تظهر من زر «الإحصائيات»)
     function html(year, month, data) {
         var cur = (data || {})[monthKey(year, month)];
         if (!cur || !cur.length) return "";
         var s = compute(cur);
         if (!s.dayCount) return "";
-        var pm = month === 0 ? [year - 1, 11] : [year, month - 1];
-        var prevDays = (data || {})[monthKey(pm[0], pm[1])];
-        var ps = prevDays && prevDays.length ? compute(prevDays) : null;
-        var out = '<div class="mws"><div class="mws-h">📊 إحصائيات ' + esc(MONTHS[month]) + " " + year + "</div>";
+        var out = '<div class="mws" id="mwStatsBox"><div class="mws-h">إحصائيات ' + esc(MONTHS[month]) + " " + year + "</div>";
 
-        // 1) البطاقات
-        out += '<div class="mws-cards">' +
-            card("إجمالي الأكياس", fmt(s.bags), ps ? delta(pct(s.avgBags, ps.avgBags)) + " معدل يومي عن " + esc(MONTHS[pm[1]]) : "") +
-            card("صناديق الأمان", fmt(s.boxes), ps ? delta(pct(s.avgBoxes, ps.avgBoxes)) + " معدل يومي عن " + esc(MONTHS[pm[1]]) : "") +
-            card("الوزن الكلي (كغم)", fmt(s.weight), ps ? delta(pct(s.avgWeight, ps.avgWeight)) + " معدل يومي عن " + esc(MONTHS[pm[1]]) : "", "mws-main") +
-            card("أيام مسجّلة", s.dayCount, "") +
-            card("معدل الوزن يومياً", fmt(s.avgWeight) + " كغم", "") +
-            card("معدل الأكياس يومياً", fmt(s.avgBags), "صناديق: " + fmt(s.avgBoxes)) +
-            (s.maxDay ? card("أعلى يوم", fmt(r2(s.maxDay.weight)) + " كغم", esc(dayLabel(s.maxDay.d))) : "") +
-            (s.minDay ? card("أقل يوم", fmt(r2(s.minDay.weight)) + " كغم", esc(dayLabel(s.minDay.d))) : "") +
-            "</div>";
-        if (s.noWeight) out += '<p class="mws-note">ملاحظة: ' + s.noWeight + " سجل فيه أكياس أو صناديق بدون وزن (غير محسوب بالوزن).</p>";
-
-        // 2) حسب القسم
+        // 1) حسب القسم
         var maxW = s.deptList.length ? s.deptList[0].weight : 0;
         out += '<div class="mws-sub">حسب القسم</div><div class="mw-wrap"><table class="mws-table"><thead><tr><th>القسم</th><th>الأكياس</th><th>الصناديق</th><th>الوزن (كغم)</th><th>النسبة</th><th>معدل الوزن/يوم</th><th></th></tr></thead><tbody>' +
             s.deptList.map(function (d) {
@@ -124,7 +155,7 @@
             }).join("") +
             "</tbody></table></div>";
 
-        // 3) حسب الشفت
+        // 2) حسب الشفت
         if (s.hasShift) {
             var keys = Object.keys(s.shifts).filter(function (k) { return k !== "—" || s.shifts[k].weight || s.shifts[k].bags; });
             var nameOf = { "ص": "صباحي", "م": "مسائي", "كامل": "كامل اليوم", "—": "بدون شفت" };
@@ -133,16 +164,7 @@
                 "</tbody></table></div>";
         }
 
-        // 4) رسم الأيام
-        var maxD = s.daily.reduce(function (m, x) { return x.weight > m ? x.weight : m; }, 0);
-        out += '<div class="mws-sub">الوزن اليومي (كغم)</div><div class="mws-chart">' +
-            s.daily.map(function (x) {
-                var h = maxD ? Math.max(3, Math.round(x.weight / maxD * 100)) : 3;
-                var dn = +x.d.split("-")[2];
-                return '<div class="mws-col" title="' + esc(dayLabel(x.d)) + " — " + fmt(r2(x.weight)) + ' كغم، أكياس ' + x.bags + '"><span class="mws-bar' + (s.maxDay && x.d === s.maxDay.d ? " is-max" : "") + '" style="height:' + h + '%"></span><em>' + dn + "</em></div>";
-            }).join("") + "</div>";
-
-        // 5) ملخص السنة
+        // 3) ملخص السنة
         var rows = [], tot = { days: 0, bags: 0, boxes: 0, weight: 0 }, maxM = 0;
         for (var m = 0; m < 12; m++) {
             var md = (data || {})[monthKey(year, m)];
@@ -164,5 +186,5 @@
         return out + "</div>";
     }
 
-    window.MWStats = { compute: compute, html: html, dept: dept };
+    window.MWStats = { compute: compute, dash: dash, html: html, dept: dept };
 })();

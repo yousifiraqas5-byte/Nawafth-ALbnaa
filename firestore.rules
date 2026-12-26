@@ -195,6 +195,14 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // سحب مواد (ضمن المخازن): المواد المسحوبة من الشركة للموقع
+    match /company_withdrawals/{documentId} {
+      allow read: if canRead('withdrawals');
+      allow create: if canWrite('withdrawals', 'add');
+      allow update: if canWrite('withdrawals', 'edit');
+      allow delete: if canWrite('withdrawals', 'delete');
+    }
+
     // المشتريات
     match /purchases/{documentId} {
       allow read: if canRead('purchases');
