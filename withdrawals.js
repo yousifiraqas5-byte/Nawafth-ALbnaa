@@ -209,8 +209,8 @@
         { id: "wa-20261226-10", receiver: "شدهان", dest: "إدارة مقر المستشفى", store: "مخزن المقيم", time: "13:27", note: "سلّمها بو امجد كهربائي", items: [{ name: "أكياس نفايات 70×90 أسود", qty: 2, unit: "عدد" }] }
     ] }, { mark: "seed-20261226-e", list: [
         { id: "wa-20261226-11", receiver: "احمد الشمري", dest: "الحدائق", store: "مخزن المقيم", time: "13:34", note: "سلّمها بو امجد كهربائي", items: [{ name: "أكياس نفايات 145×125 أسود", qty: 2, unit: "عدد" }] }
-    // 1:23 سحبة ثانية غير 1:14 (أكدها المستخدم): الاسم إلها، و1:14 ترجع بلا اسم
-    ] }, { mark: "seed-20261226-f", patch: { id: "wa-20261226-8", from: "احمد الفورمن", data: { receiver: "" } }, list: [
+    // مطابقة الواتساب بطلب المستخدم: 1:23 سحبة ثانية والاسم إلها، البولبرن 12:08، ورول الطابعة رسالته محذوفة
+    ] }, { mark: "seed-20261226-f", drop: ["wa-20261226-6"], patch: { "wa-20261226-8": { receiver: "" }, "wa-20261226-1": { time: "12:08" }, "wa-20261226-5": { time: "12:08" } }, list: [
         { id: "wa-20261226-12", receiver: "احمد الفورمن", dest: "", time: "13:23", note: "سلّمها بو امجد كهربائي", items: [{ name: "أكياس نفايات 70×90 أسود", qty: 25, unit: "عدد" }, { name: "أكياس نفايات 70×90 أصفر", qty: 20, unit: "عدد" }, { name: "أكياس نفايات 145×125 أسود", qty: 1, unit: "عدد" }] }
     ] }];
     async function addGroups(out, fs) {
@@ -225,11 +225,13 @@
                     var d = Object.assign({ kind: "take", date: "2026-12-26", ref: "", note: "", createdBy: me() }, g, { createdAt: new Date(now + n) }); delete d.id;
                     b.set(fs.doc(db, COL, g.id), d); return Object.assign({ id: g.id }, d);
                 });
-                var old = G.patch && out.filter(function (r) { return r.id === G.patch.id && r.receiver === G.patch.from && !r.updatedBy; })[0];
-                if (old) b.update(fs.doc(db, COL, old.id), G.patch.data);
+                var old = out.filter(function (r) { return G.patch && G.patch[r.id]; });
+                old.forEach(function (r) { b.update(fs.doc(db, COL, r.id), G.patch[r.id]); });
+                (G.drop || []).forEach(function (id) { b.delete(fs.doc(db, COL, id)); });
                 b.set(mark, { done: true });
                 await b.commit();
-                if (old) Object.assign(old, G.patch.data);
+                old.forEach(function (r) { Object.assign(r, G.patch[r.id]); });
+                (G.drop || []).forEach(function (id) { var n = out.findIndex(function (r) { return r.id === id; }); if (n >= 0) out.splice(n, 1); });
                 Array.prototype.push.apply(out, add);
             } catch (e) { console.warn("withdrawals group", e); msg("ما انضافت حركات الكروب. " + why(e), "error"); }
         }
