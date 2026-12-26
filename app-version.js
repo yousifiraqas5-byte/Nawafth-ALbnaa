@@ -1,8 +1,8 @@
 // رقم الإصدار وتاريخ آخر تحديث — يُحدَّث تلقائياً بالأمر: node tools/bump-version.js
 window.APP_VERSION = {
-  version: "1.1.174",
+  version: "1.1.175",
   date: "2026-12-27",
-  time: "02:34"
+  time: "02:35"
 };
 
 (function () {
@@ -28,15 +28,15 @@ window.APP_VERSION = {
   function isAdmin() { return typeof window.permIsAdmin === "function" && window.permIsAdmin(); }
   // رابط جديد حتى لا يرجع المتصفح الصفحة المخزونة
   function reload() { location.replace(location.pathname + "?v=" + Date.now()); }
-  // زر «تحديث» أعلى الموقع: للمدير فقط، ويتبع تغيّر الحساب
+  // زر «تحديث» تحت جرس الإشعارات: للمدير فقط، ويتبع تغيّر الحساب
   function button() {
-    var host = document.getElementById("viewSwitch"), b = document.getElementById("appReloadBtn");
+    var host = document.querySelector(".header-notifications"), b = document.getElementById("appReloadBtn");
     if (!isAdmin() || !host) { if (b) b.remove(); return; }
     if (b) return;
     b = document.createElement("div");
-    b.id = "appReloadBtn"; b.style.cssText = "flex-basis:100%;display:flex;justify-content:center";
-    b.innerHTML = '<a role="button" tabindex="0" style="display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 18px;border:1px solid rgba(255,255,255,.45);border-radius:999px;color:#fff;font-size:13.5px;font-weight:800;cursor:pointer;direction:rtl"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg><span>تحديث</span></a>';
-    var a = b.firstChild, go = function () { a.lastChild.textContent = "جارٍ التحديث…"; reload(); };
+    b.id = "appReloadBtn"; b.style.cssText = "position:absolute;top:100%;left:0;width:44px;margin-top:16px;display:flex;justify-content:center";
+    b.innerHTML = '<a role="button" tabindex="0" aria-label="تحديث الموقع" style="display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;font-size:11px;font-weight:800;line-height:1.2;white-space:nowrap;cursor:pointer"><i style="display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.16)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg></i><span>تحديث</span></a>';
+    var a = b.firstChild, go = function () { a.lastChild.textContent = "لحظة…"; reload(); };
     a.onclick = go; a.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
     host.appendChild(b);
   }
