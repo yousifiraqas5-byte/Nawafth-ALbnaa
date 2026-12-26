@@ -25,7 +25,12 @@
         try { return typeof window.permCan === "function" && typeof currentUser !== "undefined" && !!currentUser && !["add", "edit", "delete"].some(function (a) { return window.permCan("oxygen", a); }); } catch (e) { return false; }
     }
     function gaugeOnly() { return !!(window.permOxGaugeOnly && window.permOxGaugeOnly()); }
-    function viewMode() { return gaugeOnly() ? "gauge" : viewOnly() ? "view" : "full"; }
+    function viewMode() { return gaugeOnly() ? "gauge" : viewOnly() ? "view" : entryOnly() ? "entry" : "full"; }
+    // «إضافة» بلا تعديل ولا حذف: مسجّل قراءات — الكيج بأسهمه وأزرار الإضافة والسجل، بلا بطاقات وإحصائيات وتقرير
+    function entryOnly() {
+        if (typeof window.permCan !== "function" || (window.PermState && !window.PermState.loaded) || typeof currentUser === "undefined" || !currentUser) return false;
+        return window.permCan("oxygen", "add") && !window.permCan("oxygen", "edit") && !window.permCan("oxygen", "delete");
+    }
     function userName() {
         try { if (typeof currentUser !== "undefined" && currentUser) return (window.permDisplayName && window.permDisplayName()) || currentUser.displayName || currentUser.email || "مستخدم"; } catch (e) {}
         return "مستخدم";
@@ -170,13 +175,14 @@
                 (state.error ? '<button type="button" class="ox-btn is-secondary" onclick="openOxygen()">إعادة المحاولة</button>' : "");
             return;
         }
-        var rows = sorted(), cur = rows[0], mode = state.ro = viewMode(), ro = mode !== "full"; draft = null;
+        var rows = sorted(), cur = rows[0], mode = state.ro = viewMode(), ro = mode !== "full", add = mode === "full" || mode === "entry"; draft = null;
         var html = '<div class="ox-now"><small>آخر قراءة للأوكسجين السائل</small>' +
             '<div class="oxg-pair"><div>' + (cur && window.OxygenGauge ? window.OxygenGauge.html(cur.liters) : "") +
-            '<div class="ox-step">' + (cur && !ro ? stepBtn(-1) : "") + '<div class="ox-big"><b id="oxNowLit">' + (cur ? fmt(cur.liters) : "—") + '</b><span>لتر</span></div>' + (cur && !ro ? stepBtn(1) : "") + '</div>' +
+            '<div class="ox-step">' + (cur && add ? stepBtn(-1) : "") + '<div class="ox-big"><b id="oxNowLit">' + (cur ? fmt(cur.liters) : "—") + '</b><span>لتر</span></div>' + (cur && add ? stepBtn(1) : "") + '</div>' +
             '<div class="ox-draft" id="oxDraft" hidden><button type="button" class="ox-btn" onclick="oxygenDraftSave()">حفظ كقراءة جديدة</button> <button type="button" class="ox-btn is-secondary" onclick="oxygenDraftReset()">رجوع للمسجلة</button></div>' +
             '<small>' + (cur ? "بتاريخ " + fd(cur.date) + (window.OxygenCalc.timeOf(cur.ts) ? " " + window.OxygenCalc.timeOf(cur.ts) : "") : "لا توجد قراءات بعد") + '</small></div>' + (cur && !ro && state.showBar ? barBox(rows) : "") + '</div></div>';
         if (mode === "gauge") { host.innerHTML = html; return; }   // الكيج والكمية فقط
+        if (mode === "entry") html += '<div style="margin-bottom:6px"><button type="button" class="ox-btn" onclick="oxygenAdd()">＋ إضافة قراءة</button> <button type="button" class="ox-btn is-fill" onclick="oxygenAddRefill()">＋ إضافة كمية (تعبئة)</button></div>';
         if (!ro) html += cardsHtml() +
             '<div style="margin-bottom:6px"><button type="button" class="ox-btn" onclick="oxygenAdd()">＋ إضافة قراءة</button> <button type="button" class="ox-btn is-fill" onclick="oxygenAddRefill()">＋ إضافة كمية (تعبئة)</button> <button type="button" class="ox-btn is-secondary" onclick="oxygenReport()">📄 تصدير تقرير PDF</button> ' +
             (rows.length > 1 ? '<button type="button" class="ox-btn is-secondary" onclick="oxygenToggleStats()">📊 ' + (state.showStats ? "إخفاء الإحصائيات" : "الإحصائيات") + '</button>' : "") +
