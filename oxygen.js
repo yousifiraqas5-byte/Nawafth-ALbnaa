@@ -47,7 +47,7 @@
             state.rows = [];
             snap.forEach(function (d) {
                 var v = d.data() || {};
-                state.rows.push({ id: d.id, liters: v.liters, date: v.date, notes: v.notes, by: v.createdBy, type: v.type, refillLiters: v.refillLiters, wasteLiters: v.wasteLiters, method: v.method, netLiters: v.netLiters, readBeforeVent: v.readBeforeVent, readAfterVent: v.readAfterVent, readAfterFill: v.readAfterFill, ventLiters: v.ventLiters,
+                state.rows.push({ id: d.id, liters: v.liters, bar: v.bar, date: v.date, notes: v.notes, by: v.createdBy, type: v.type, refillLiters: v.refillLiters, wasteLiters: v.wasteLiters, method: v.method, netLiters: v.netLiters, readBeforeVent: v.readBeforeVent, readAfterVent: v.readAfterVent, readAfterFill: v.readAfterFill, ventLiters: v.ventLiters,
                     ts: v.ts != null ? v.ts : (v.createdAt && v.createdAt.toMillis ? v.createdAt.toMillis() : 0) });
             });
             state.loaded = true;
@@ -115,6 +115,13 @@
     window.oxygenSetFilter = function (v) { state.logFilter = v; render(); };
     window.oxygenSetSearch = function (v) { state.q = v; _focusSearch = true; render(); };
 
+    // آخر قراءة مسجل معها الضغط
+    function barBox(rows) {
+        if (!window.OxygenGauge || !window.OxygenGauge.barHtml) return "";
+        var r = rows.filter(function (x) { return typeof x.bar === "number"; })[0];
+        return "<div>" + window.OxygenGauge.barHtml(r ? r.bar : null) + (r ? '<div class="ox-big">' + r.bar + '<span>بار</span></div><small>الضغط بتاريخ ' + fd(r.date) + (window.OxygenCalc.timeOf(r.ts) ? " " + window.OxygenCalc.timeOf(r.ts) : "") + "</small>" : "<small>لم يُسجَّل الضغط بعد، اكتبه مع القراءة القادمة</small>") + "</div>";
+    }
+
     function render() {
         var host = document.getElementById("oxygenContent");
         if (!host) return;
@@ -126,9 +133,9 @@
         }
         var rows = sorted(), cur = rows[0];
         var html = '<div class="ox-now"><small>آخر قراءة للأوكسجين السائل</small>' +
-            (cur && window.OxygenGauge ? window.OxygenGauge.html(cur.liters) : "") +
+            '<div class="oxg-pair"><div>' + (cur && window.OxygenGauge ? window.OxygenGauge.html(cur.liters) : "") +
             '<div class="ox-big">' + (cur ? fmt(cur.liters) : "—") + '<span>لتر</span></div>' +
-            '<small>' + (cur ? "بتاريخ " + fd(cur.date) + (window.OxygenCalc.timeOf(cur.ts) ? " " + window.OxygenCalc.timeOf(cur.ts) : "") : "لا توجد قراءات بعد") + '</small></div>' + cardsHtml() +
+            '<small>' + (cur ? "بتاريخ " + fd(cur.date) + (window.OxygenCalc.timeOf(cur.ts) ? " " + window.OxygenCalc.timeOf(cur.ts) : "") : "لا توجد قراءات بعد") + '</small></div>' + (cur ? barBox(rows) : "") + '</div></div>' + cardsHtml() +
             '<div style="margin-bottom:6px"><button type="button" class="ox-btn" onclick="oxygenAdd()">＋ إضافة قراءة</button> <button type="button" class="ox-btn is-fill" onclick="oxygenAddRefill()">＋ إضافة كمية (تعبئة)</button> <button type="button" class="ox-btn is-secondary" onclick="oxygenReport()">📄 تصدير تقرير PDF</button> ' +
             (rows.length > 1 ? '<button type="button" class="ox-btn is-secondary" onclick="oxygenToggleStats()">📊 ' + (state.showStats ? "إخفاء الإحصائيات" : "الإحصائيات") + '</button>' : "") +
             (rows.length > 1 ? ' <button type="button" class="ox-btn is-secondary" onclick="oxygenToggleFills()">📅 ' + (state.showFills ? "إخفاء التعبئة لكل شهر" : "التعبئة لكل شهر") + '</button>' : "") +
@@ -183,7 +190,7 @@
                 }
                 var who = r.by && String(r.by).indexOf("@") < 0 ? String(r.by) : "";   // اسم المسجِّل (لا يُعرض البريد الإلكتروني)
                 var rtm = window.OxygenCalc.timeOf(r.ts);
-                html += "<tr><td>" + esc(fd(r.date)) + (rtm ? " <small>" + rtm + "</small>" : "") + (who ? '<small class="ox-by">' + esc(who) + "</small>" : "") + "</td><td><b>" + fmt(r.liters) + "</b></td><td>" + diff + 
+                html += "<tr><td>" + esc(fd(r.date)) + (rtm ? " <small>" + rtm + "</small>" : "") + (who ? '<small class="ox-by">' + esc(who) + "</small>" : "") + "</td><td><b>" + fmt(r.liters) + "</b>" + (typeof r.bar === "number" ? '<small class="ox-by">' + r.bar + " بار</small>" : "") + "</td><td>" + diff + 
                     "</td><td>" + esc(r.notes || "") + '</td><td><button type="button" class="ox-btn is-del" onclick="oxygenDelete(\'' + esc(r.id) + '\')">حذف</button></td></tr>';
             });
             html += "</tbody></table></div>";
@@ -270,6 +277,7 @@
         m.innerHTML = '<div class="ox-box"><h3>إضافة قراءة أوكسجين</h3>' +
             '<label>التاريخ</label><input type="date" id="oxDate" value="' + todayISO() + '">' +
             '<label>المستوى (لتر)</label><input type="number" inputmode="numeric" min="0" max="100000" id="oxLit" placeholder="مثال: 4300">' +
+            '<label>الضغط (بار، اختياري)</label><input type="number" inputmode="decimal" min="0" max="25" step="0.1" id="oxBar" placeholder="مثال: 14">' +
             '<label>ملاحظات (اختياري)</label><input type="text" id="oxNotes">' +
             '<div class="ox-err" id="oxErr"></div>' +
             '<div class="ox-row"><button class="ox-save" id="oxSave">حفظ</button><button class="ox-cancel" id="oxCancel">إلغاء</button></div></div>';
@@ -285,15 +293,18 @@
             var v = Math.round(Number(raw));
             if (!date) { err.textContent = "اختر التاريخ."; return; }
             if (raw === "" || !isFinite(v) || v < 0 || v > 100000) { err.textContent = "اكتب رقماً صحيحاً باللتر."; return; }
+            var rawBar = m.querySelector("#oxBar").value, badBar = m.querySelector("#oxBar").validity.badInput, bar = Math.round(Number(rawBar) * 10) / 10;
+            if (badBar || (rawBar !== "" && (!isFinite(bar) || bar < 0 || bar > 25))) { err.textContent = "الضغط لازم يكون بين 0 و25 بار."; return; }
             var e = { liters: v, date: date, createdBy: userName(), ts: Date.now() };
+            if (rawBar !== "") e.bar = bar;
             var notes = m.querySelector("#oxNotes").value.trim();
             if (notes) e.notes = notes;
             var api = await fsApi(); if (!api) return;
             try {
                 e.createdAt = api.fs.serverTimestamp();
                 var ref = await api.fs.addDoc(api.fs.collection(api.db, COL), e);
-                state.rows.push({ id: ref.id, liters: v, date: date, notes: e.notes, by: e.createdBy, ts: Date.now() });
-                try { if (window.ActivityLog) window.ActivityLog.log("oxygen", "add", "قراءة أوكسجين " + fmt(v) + " لتر بتاريخ " + fd(date)); } catch (x) {}
+                state.rows.push({ id: ref.id, liters: v, bar: e.bar, date: date, notes: e.notes, by: e.createdBy, ts: Date.now() });
+                try { if (window.ActivityLog) window.ActivityLog.log("oxygen", "add", "قراءة أوكسجين " + fmt(v) + " لتر" + (e.bar != null ? " وضغط " + e.bar + " بار" : "") + " بتاريخ " + fd(date)); } catch (x) {}
                 close(); render(); msg("تم الحفظ");
             } catch (ex) { console.error(ex); err.textContent = "تعذر الحفظ (تحقق من تسجيل الدخول وقواعد Firestore)."; }
         };

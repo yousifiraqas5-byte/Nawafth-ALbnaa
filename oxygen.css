@@ -76,3 +76,8 @@
 .oxg-needle{position:absolute;left:calc(12px + (100% - 24px)*.42857);top:calc(12px + (100% - 24px)*.06059);width:calc((100% - 24px)*.12755);height:calc((100% - 24px)*.625);transform-origin:50% 70.204%;transform:rotate(var(--to));animation:oxg-turn 1.8s cubic-bezier(.3,.9,.3,1.04) both;filter:drop-shadow(2px 4px 2px rgba(0,0,0,.28))}
 @keyframes oxg-turn{from{transform:rotate(var(--from))}to{transform:rotate(var(--to))}}
 @media (prefers-reduced-motion:reduce){.oxg-needle{animation:none}}
+.oxg-pair{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:center;gap:8px 48px}
+.oxg-pair>div{width:min(100%,420px)}
+.oxg-pair>div+div{width:min(100%,280px)}
+.oxg.is-bar{width:min(100%,270px);padding:9px}
+.oxg.is-bar .oxg-needle{left:calc(9px + (100% - 18px)*.42874);top:calc(9px + (100% - 18px)*.05257);width:calc((100% - 18px)*.14019);height:calc((100% - 18px)*.63084);transform-origin:50% 70.37%}

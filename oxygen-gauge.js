@@ -11,13 +11,25 @@
         while (v > L[i]) i++;
         return A[i - 1] + (A[i] - A[i - 1]) * (v - L[i - 1]) / (L[i] - L[i - 1]);
     }
-    var api = { angle: angle };
+    // كيج الضغط 0–25 بار: زوايا الأرقام الكبيرة مقاسة من صورته، وبينها التدريج متساوٍ
+    var P = [-133.8, -77.08, -23.61, 29.05, 81.75, 134.4];
+    function barAngle(bar) {
+        var v = Math.min(25, Math.max(0, Number(bar) || 0)) / 5, i = Math.min(4, Math.floor(v));
+        return P[i] + (P[i + 1] - P[i]) * (v - i);
+    }
+    var api = { angle: angle, barAngle: barAngle };
     if (typeof module === "object" && module.exports) { module.exports = api; return; }
-    var last = null;
+    var last = null, lastBar = null;
     // from: القراءة السابقة، حتى يتحرك العقرب منها إلى القراءة الجديدة
     api.html = function (liters) {
         var a = angle(liters), b = last === null ? angle(0) : last; last = a;
         return '<div class="oxg" role="img" aria-label="عداد مستوى الأوكسجين: ' + Math.round(liters) + ' لتر"><img class="oxg-face" src="oxygen-gauge-face.webp" alt="" width="1176" height="1176"><img class="oxg-needle" src="oxygen-gauge-needle.webp" alt="" style="--from:' + b.toFixed(2) + "deg;--to:" + a.toFixed(2) + 'deg"></div>';
+    };
+    // bar غير مسجل: الوجه وحده بلا عقرب، حتى لا يظهر ضغط غير حقيقي
+    api.barHtml = function (bar) {
+        var has = typeof bar === "number" && isFinite(bar), h = '<div class="oxg is-bar" role="img" aria-label="' + (has ? "عداد الضغط: " + bar + " بار" : "عداد الضغط: غير مسجل") + '"><img class="oxg-face" src="oxygen-pressure-face.webp" alt="" width="856" height="856">';
+        if (has) { var a = barAngle(bar), b = lastBar === null ? barAngle(0) : lastBar; lastBar = a; h += '<img class="oxg-needle" src="oxygen-pressure-needle.webp" alt="" style="--from:' + b.toFixed(2) + "deg;--to:" + a.toFixed(2) + 'deg">'; }
+        return h + "</div>";
     };
     root.OxygenGauge = api;
 })(typeof window !== "undefined" ? window : this);
