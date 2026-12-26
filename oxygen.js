@@ -77,10 +77,28 @@
 
     window.openOxygen = async function () {
         showPage("oxygenPage");
+        var G = window.OxygenGauge, first = !state.loaded;
+        if (!first && G) G.sweep();
         render();
-        await load();
+        if (!first) countUp();
+        await Promise.all([load(), first && G ? G.preload() : null]);
+        if (first && G) G.sweep();
         render();
+        countUp();
     };
+    // الرقم يصعد من الصفر مع عقرب الكيج عند فتح الصفحة، وينتهي على القراءة المسجلة بالضبط
+    var countRaf = 0;
+    function countUp() {
+        var G = window.OxygenGauge; cancelAnimationFrame(countRaf);
+        if (!G || !state.loaded || (window.matchMedia && matchMedia("(prefers-reduced-motion:reduce)").matches)) return;
+        (function tick() {
+            var lit = document.getElementById("oxNowLit"), cur = sorted()[0];
+            if (!lit || !cur || draft !== null) return;
+            var p = G.sweepProgress();
+            lit.textContent = fmt(p >= 1 ? cur.liters : Math.round(cur.liters * p / 10) * 10);
+            if (p < 1) countRaf = requestAnimationFrame(tick);
+        })();
+    }
 
     // بطاقات الإحصاء: تتبع الفترة المحددة (من/إلى) وتخرج من نفس دالة التقرير فتتطابق معه
     function cardsHtml() {
