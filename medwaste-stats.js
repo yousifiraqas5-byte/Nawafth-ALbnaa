@@ -24,12 +24,18 @@
     // الكتابة الناقصة تُكمَّل فقط إذا طابقت بداية قسم واحد لا غير؛ وأي اسم آخر يبقى كما كُتب
     var KNOWN = ["الطوارئ", "العمليات", "الردهات", "المختبر", "الاستشارية", "الولادة", "الانعاش", "الخدج", "النواظير", "صالة الولادة", "العناية المركزة"];
     function deptKey(t) { return t.replace(/[أإآ]/g, "ا").replace(/ه$/, "ة").replace(/^ال/, ""); }
+    // أقسام أضافها المدير (settings/medwasteDepts.list)
+    var custom = [];
+    function setCustom(list) { custom = (Array.isArray(list) ? list : []).map(String).filter(function (d) { return d && KNOWN.indexOf(d) < 0; }); }
+    // القائمة المسموحة للإدخال («العناية المركزة» مقبولة للقديم لكن لا تُقترح: يبقى «الانعاش»)
+    function deptList() { return KNOWN.filter(function (d) { return d !== "العناية المركزة"; }).concat(custom); }
+    function isKnown(name) { return KNOWN.indexOf(name) >= 0 || custom.indexOf(name) >= 0; }
     function cleanDept(name) {
         var s = String(name || "").replace(/\s+/g, " ").trim(), k = deptKey(s);
         if (!k) return s;
-        var same = KNOWN.filter(function (d) { return deptKey(d) === k; });
+        var same = KNOWN.concat(custom).filter(function (d) { return deptKey(d) === k; });
         if (same.length) return same[0];
-        var part = KNOWN.filter(function (d) { return deptKey(d).indexOf(k) === 0; });
+        var part = KNOWN.concat(custom).filter(function (d) { return deptKey(d).indexOf(k) === 0; });
         return part.length === 1 ? part[0] : s;
     }
 
@@ -199,5 +205,5 @@
         return out + "</div>";
     }
 
-    window.MWStats = { compute: compute, dash: dash, html: html, dept: dept, cleanDept: cleanDept };
+    window.MWStats = { compute: compute, dash: dash, html: html, dept: dept, cleanDept: cleanDept, setCustomDepts: setCustom, customDepts: function () { return custom.slice(); }, deptList: deptList, isKnownDept: isKnown };
 })();

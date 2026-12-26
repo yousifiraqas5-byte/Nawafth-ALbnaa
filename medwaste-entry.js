@@ -47,10 +47,26 @@
         return sb;
     }
 
+    // الأقسام المعتمدة: الأساسية + ما أضافه المدير. غير المدير يختار منها فقط ولا يكتب اسماً جديداً.
+    var DEPTS_DOC = "medwasteDepts", deptsLoaded = false;
+    async function loadDepts(a) {
+        if (deptsLoaded) return;
+        try {
+            var s = await a.fs.getDoc(a.fs.doc(a.db, "settings", DEPTS_DOC));
+            window.MWStats.setCustomDepts(s.exists() ? s.data().list : []);
+            deptsLoaded = true;
+        } catch (e) { console.warn("medwaste depts", e); }
+    }
+    async function addDepts(a, names) {
+        await a.fs.setDoc(a.fs.doc(a.db, "settings", DEPTS_DOC), { list: a.fs.arrayUnion.apply(null, names) }, { merge: true });
+        window.MWStats.setCustomDepts(window.MWStats.customDepts().concat(names));
+    }
+
     // تحميل أيام الشهر المضافة من الموقع (يرجع null عند الفشل — يبقى الجدول بالبيانات الثابتة)
     async function load(y, m) {
         try {
             var a = await api(); if (!a) return null;
+            await loadDepts(a);
             var start = y + "-" + String(m + 1).padStart(2, "0") + "-01", end = y + "-" + String(m + 1).padStart(2, "0") + "-31";
             var q = a.fs.query(a.fs.collection(a.db, COL), a.fs.where("d", ">=", start), a.fs.where("d", "<=", end));
             var snap = await a.fs.getDocs(q), out = [];
@@ -66,7 +82,16 @@
 
     // صف واحد بالنموذج (بدون عمود شفت: الشفت يُختار أعلى الجدول تحت التاريخ)
     function rowHtml(r) {
-        return '<tr><td><input class="mwe-p" list="mweDepts" value="' + esc(r[1]) + '" placeholder="القسم"></td>' +
+        var cell;
+        if (isAdmin()) cell = '<input class="mwe-p" list="mweDepts" value="' + esc(r[1]) + '" placeholder="القسم">';
+        else {
+            var list = window.MWStats.deptList();
+            if (r[1] && list.indexOf(r[1]) < 0) list.push(r[1]);   // اسم قديم محفوظ بهذا اليوم يبقى كما هو
+            cell = '<select class="mwe-p" aria-label="القسم"><option value="">اختر القسم</option>' + list.map(function (d) {
+                return '<option value="' + esc(d) + '"' + (d === r[1] ? " selected" : "") + ">" + esc(d) + "</option>";
+            }).join("") + "</select>";
+        }
+        return '<tr><td>' + cell + '</td>' +
             '<td><input class="mwe-a" type="number" inputmode="numeric" min="0" step="1" value="' + esc(r[2]) + '"></td>' +
             '<td><input class="mwe-b" type="number" inputmode="numeric" min="0" step="1" value="' + esc(r[3]) + '"></td>' +
             '<td><input class="mwe-w" type="number" inputmode="decimal" min="0" step="0.01" value="' + esc(r[4]) + '"></td>' +
@@ -107,7 +132,7 @@
         if (!guard(function () { window.mwAdd(presetIso); }, "add")) return;
         var m = document.createElement("div");
         m.className = "mwe-modal";
-        var dl = window.MWCore.departments().map(function (d) { return '<option value="' + esc(d) + '">'; }).join("");
+        var dl = window.MWStats.deptList().map(function (d) { return '<option value="' + esc(d) + '">'; }).join("");
         m.innerHTML = '<div class="mwe-box"><div class="mwe-head"><h3>إضافة نفايات اليوم</h3><button type="button" class="mwe-x" aria-label="إغلاق">✕</button></div>' +
             '<label class="mwe-l">التاريخ</label><input type="date" id="mweDate"' + monthLimitAttrs() + ' value="' + (typeof presetIso === "string" && presetIso ? presetIso : todayISO()) + '">' +
             '<label class="mwe-l">الشفت</label><div class="mwe-seg" id="mweSeg"></div>' +
@@ -141,7 +166,7 @@
         function show() {
             if (!groups[cur].length && cur !== "") {   // شفت بلا صفوف: نعرض نفس أقسام الشفت الآخر جاهزة
                 var other = groups[cur === "م" ? "ص" : "م"];
-                var names = other.length ? other.map(function (r) { return r[1]; }) : window.MWCore.departments();
+                var names = other.length ? other.map(function (r) { return r[1]; }) : window.MWStats.deptList();
                 groups[cur] = names.map(function (n) { return ["", n, "", "", ""]; });
             }
             body.innerHTML = groups[cur].map(rowHtml).join(""); drawSeg();
@@ -187,10 +212,16 @@
             if (bad) { err.textContent = "تأكد من اسم القسم وأن الأرقام غير سالبة."; return; }
             if (!rows.length) { err.textContent = "اكتب رقماً واحداً على الأقل (أكياس أو صناديق أو وزن)."; return; }
             if (window.MWCore.isStored(iso) && !guard(function () {}, "edit")) { err.textContent = "ليست لديك صلاحية تعديل نفايات يوم مسجّل."; return; }
+            // قسم جديد: للمدير فقط وبعد التأكيد (الأسماء المحفوظة سابقاً بنفس اليوم مقبولة)
+            var before = window.MWCore.dayOf(iso), old = before ? before.rows.map(function (r) { return r[1]; }) : [], fresh = [];
+            rows.forEach(function (r) { if (!window.MWStats.isKnownDept(r.p) && old.indexOf(r.p) < 0 && fresh.indexOf(r.p) < 0) fresh.push(r.p); });
+            if (fresh.length && !isAdmin()) { err.textContent = "القسم «" + fresh.join("، ") + "» غير موجود بالقائمة. إضافة قسم جديد للمدير فقط."; return; }
+            if (fresh.length && !window.confirm("إضافة قسم جديد للقائمة: " + fresh.join("، ") + "؟")) return;
             var a = await api();
             if (!a) { err.textContent = "حدث خطأ في الاتصال بقاعدة البيانات."; return; }
             var btn = m.querySelector("#mweSave"); btn.disabled = true;
             try {
+                if (fresh.length) await addDepts(a, fresh);
                 var sb = authorsFor(iso, rows);
                 await a.fs.setDoc(a.fs.doc(a.db, COL, iso), { d: iso, rows: rows, updatedBy: userName(), shiftBy: sb, updatedAt: a.fs.serverTimestamp() });
                 window.MWCore.setDay({ d: iso, by: userName(), sb: sb, rows: rows.map(function (r) { return [r.s, r.p, r.a, r.b, r.w]; }) });
