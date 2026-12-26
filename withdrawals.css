@@ -82,3 +82,4 @@
 #wdPick p { margin: 14px 0 8px; font-size: 13.5px; font-weight: 700; } #wdPick > div { display: flex; flex-wrap: wrap; gap: 8px; max-height: 190px; overflow-y: auto; }
 #wdPick button { min-height: 42px; padding: 6px 14px; border: 1px solid #b9c7c0; border-radius: 10px; background: #fff; color: var(--w-ink); font: inherit; font-size: 14px; font-weight: 700; text-align: start; cursor: pointer; } #wdPick button:hover { border-color: var(--w-green); background: #e6f1eb; } #wdPick small { font-size: 13px; font-weight: 600; color: #0f5d3f; margin-inline-start: 5px; }
 .wd-itemacts { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 18px 16px; }
+#withdrawalsPage li .wd-now { display: block; margin-top: 2px; color: #0f5d3f; font-weight: 700; } #withdrawalsPage li .wd-now.is-bad { color: var(--w-bad); }
