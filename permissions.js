@@ -254,6 +254,7 @@
 
     function applyUi() {
         wrapOpeners();
+        try { if (window.oxygenPermsChanged) window.oxygenPermsChanged(); } catch (e) {}
         try { if (typeof refreshNotificationsView === "function") refreshNotificationsView(); } catch (e) {}
         // زر «ربط المهندسين بالحسابات» يظهر للمدير فقط: نعيد رسمه بعد معرفة هل المستخدم مدير
         try { if (window.TasksUI && window.TasksUI.renderOverall) window.TasksUI.renderOverall(); } catch (e) {}

@@ -21,6 +21,7 @@
     function guard(fn, action) { return typeof requireLoginForWrite === "function" ? requireLoginForWrite(fn, "oxygen", action || "add") : true; }
     // حساب ممنوح «عرض» فقط بالأوكسجين: يشوف الكيج وسجل الحركات وبس
     function viewOnly() {
+        if (window.PermState && !window.PermState.loaded) return false;   // الصلاحيات بعدها ما وصلت
         try { return typeof window.permCan === "function" && typeof currentUser !== "undefined" && !!currentUser && !["add", "edit", "delete"].some(function (a) { return window.permCan("oxygen", a); }); } catch (e) { return false; }
     }
     function userName() {
@@ -61,6 +62,8 @@
         } finally { state.loading = false; }
     }
 
+    // تُستدعى بعد وصول الصلاحيات: نعيد الرسم فقط إذا تغيّر وضع العرض
+    window.oxygenPermsChanged = function () { if (state.loaded && state.ro !== undefined && state.ro !== viewOnly()) render(); };
     window.OxygenState = { get: function () { return state; }, render: render }; // للاختبار والقراءة فقط
 
     window.openOxygen = async function () {
@@ -165,7 +168,7 @@
                 (state.error ? '<button type="button" class="ox-btn is-secondary" onclick="openOxygen()">إعادة المحاولة</button>' : "");
             return;
         }
-        var rows = sorted(), cur = rows[0], ro = viewOnly(); draft = null;
+        var rows = sorted(), cur = rows[0], ro = state.ro = viewOnly(); draft = null;
         var html = '<div class="ox-now"><small>آخر قراءة للأوكسجين السائل</small>' +
             '<div class="oxg-pair"><div>' + (cur && window.OxygenGauge ? window.OxygenGauge.html(cur.liters) : "") +
             '<div class="ox-step">' + (cur && !ro ? stepBtn(-1) : "") + '<div class="ox-big"><b id="oxNowLit">' + (cur ? fmt(cur.liters) : "—") + '</b><span>لتر</span></div>' + (cur && !ro ? stepBtn(1) : "") + '</div>' +
