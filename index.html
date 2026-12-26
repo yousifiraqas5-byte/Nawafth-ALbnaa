@@ -83,6 +83,7 @@ content="default"
 <link rel="stylesheet" href="fuel-stats.css">
 <link rel="stylesheet" href="fuel-tanks.css">
 <link rel="stylesheet" href="withdrawals.css">
+<link rel="stylesheet" href="engineer-reports.css">
 <link rel="stylesheet" href="kitchen.css">
 <link rel="stylesheet" href="inventory-ui.css">
 <link rel="stylesheet" href="tasks-ui.css">
@@ -4009,6 +4010,10 @@ content="default"
 </section>
 
 
+<div id="engReports" class="er"></div>
+
+<div id="siteReports">
+<h3 class="er-site">التقارير المكتوبة بالموقع</h3>
 <div class="report-action">
 
   <button
@@ -4044,6 +4049,8 @@ content="default"
   </div>
 
 </section>
+
+</div>
 
   </main>
 
@@ -6341,7 +6348,7 @@ FIREBASE
     // ملفات الأقسام الثانوية: تُحمَّل بعد script.js بالتوازي وتُنفَّذ بنفس الترتيب
     window.__lazyDone = false;
     window.__loadLazy = function () {
-      var list = ["oxygen-seed.js", "oxygen-gauge.js", "oxygen.js", "hospital-map-data.js", "hospital-map.js", "electricity-data.js", "electricity.js", "fuel-report.js", "fuel-stats.js", "fuel-deliveries.js", "withdrawals.js", "kitchen.js", "water-seed.js", "water.js", "water-report.js", "tasks-ui.js", "ems.js", "medwaste-data.js", "medwaste-stats.js", "medwaste.js", "medwaste-entry.js"];
+      var list = ["oxygen-seed.js", "oxygen-gauge.js", "oxygen.js", "hospital-map-data.js", "hospital-map.js", "electricity-data.js", "electricity.js", "fuel-report.js", "fuel-stats.js", "fuel-deliveries.js", "withdrawals.js", "engineer-reports.js", "kitchen.js", "water-seed.js", "water.js", "water-report.js", "tasks-ui.js", "ems.js", "medwaste-data.js", "medwaste-stats.js", "medwaste.js", "medwaste-entry.js"];
       var left = list.length;
       var done = function () {
         window.__lazyDone = true;

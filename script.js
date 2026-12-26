@@ -67,6 +67,7 @@ const VAPID_KEY = "BHbv8qWWjW8vpXgOUwauTqEev2HCJSAtpXsOiR9_YRKNWY2LwBXbiZwn_SnIp
 
 let purchasesCache = [];
 let reportsCache = [];
+let selectedReportId = null;
 let tasksCache = [];
 let materialsCache = [];
 let notificationsCache = [];
@@ -487,6 +488,7 @@ async function openContainers() {
 function openReports() {
 
     showPage("reportsPage");
+    if (window.EngReports) window.EngReports.show();
     getReports();
 
 }
@@ -1811,16 +1813,22 @@ async function getReports() {
 
         const {
             collection,
-            getDocs
+            getDocs,
+            query,
+            where
         } = await import(
             "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js"
         );
 
         const snapshot =
             await getDocs(
-                collection(
-                    db,
-                    REPORTS_COLLECTION
+                // التقارير اليومية فقط (لها date). تقارير واتساب المستوردة بنفس المجموعة بلا date (engineer-reports.js)
+                query(
+                    collection(
+                        db,
+                        REPORTS_COLLECTION
+                    ),
+                    where("date", ">", "")
                 )
             );
 
