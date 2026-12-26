@@ -196,21 +196,24 @@
         return '<div class="wd-empty"><p>' + (st.q ? "ماكو نتيجة لهذا البحث." : "ماكو " + (st.kind === "in" ? "إيداع مسجل" : st.kind === "take" ? "سحب مسجل" : "حركات مسجلة") + (st.month ? " بـ" + monthName(st.month) + "." : " بعد.")) + "</p>" +
             (!st.q && can("add") ? '<button type="button" class="wd-btn" onclick="wdForm(\'' + (st.kind || "take") + '\')">' + (st.kind === "in" ? "تسجيل إيداع" : "تسجيل سحب") + '</button>' : "") + "</div>";
     }
+    // سطر واحد لكل مادة. بيانات الحركة (المستلم، الجهة، الأزرار) على أول سطر منها فقط.
     function moveHtml(r, left) {
         var act = function (n, label, fn, cls) { return '<button type="button" class="wd-icon ' + (cls || "") + '" title="' + label + '" aria-label="' + label + '" onclick="' + fn + "('" + esc(r.id) + "')\">" + svg(n) + "</button>"; };
-        return '<section class="wd-move is-' + (isIn(r) ? "in" : "out") + '"><header><span class="wd-kind">' + kindName(r) + '</span><dl><div><dt>المستلم</dt><dd' + (r.receiver ? ">" + esc(r.receiver) : ' class="is-none">غير محدد') + "</dd></div>" +
-            (r.dest ? "<div><dt>" + (isIn(r) ? "المصدر" : "الجهة") + "</dt><dd>" + esc(r.dest) + "</dd></div>" : "") + (r.ref ? "<div><dt>رقم الوصل</dt><dd>" + esc(r.ref) + "</dd></div>" : "") + '</dl><div class="wd-ops">' +
-            act("print", "طباعة الوصل", "wdSlip") + (can("edit") ? act("edit", "تعديل", "wdEdit") : "") + (can("delete") ? act("trash", "حذف", "wdDelete", "is-danger") : "") + "</div></header>" +
-            "<ul>" + r.items.map(function (i) { var n = left[itemKey(i)]; return "<li><span>" + esc(i.name) + (n === undefined ? "" : '<small class="wd-now' + (n < 0 ? " is-bad" : "") + '">الرصيد الآن ' + fmt(n) + "</small>") + "</span><b>" + (isIn(r) ? "+" : "−") + fmt(i.qty) + " <small>" + esc(i.unit) + "</small></b></li>"; }).join("") + "</ul>" + (r.note ? '<p class="wd-note">' + esc(r.note) + "</p>" : "") + "</section>";
+        return '<tbody class="wd-move is-' + (isIn(r) ? "in" : "out") + '">' + r.items.map(function (i, k) {
+            var n = left[itemKey(i)], first = !k;
+            return "<tr><td class=\"c-kind\">" + (first ? '<span class="wd-kind">' + kindName(r) + "</span>" : "") + '</td><td class="c-name">' + esc(i.name) + '</td><td class="c-qty"><b>' + (isIn(r) ? "+" : "−") + fmt(i.qty) + "</b> " + esc(i.unit) +
+                '</td><td class="c-left' + (n < 0 ? " is-bad" : "") + '">' + (n === undefined ? "" : fmt(n)) + '</td><td class="c-who">' + (!first ? "" : r.receiver ? esc(r.receiver) : '<span class="is-none">غير محدد</span>') +
+                '</td><td class="c-dest">' + (first ? esc(r.dest || "") : "") + '</td><td class="c-note">' + (first ? esc([r.ref ? "وصل " + r.ref : "", r.note].filter(Boolean).join("، ")) : "") + '</td><td class="c-ops">' +
+                (first ? '<div class="wd-ops">' + act("print", "طباعة الوصل", "wdSlip") + (can("edit") ? act("edit", "تعديل", "wdEdit") : "") + (can("delete") ? act("trash", "حذف", "wdDelete", "is-danger") : "") + "</div>" : "") + "</td></tr>";
+        }).join("") + "</tbody>";
     }
     function listHtml(list) {
         if (!list.length) return emptyHtml();
         var left = leftMap(rows);
-        return '<div class="wd-list">' + byDay(list).map(function (d) {
-            var ins = d.rows.filter(isIn).length, outs = d.rows.length - ins, by = uniq(d.rows.map(function (r) { return r.createdBy; }).concat(d.rows.map(function (r) { return r.updatedBy; })));
-            return '<article class="wd-card"><time datetime="' + esc(d.date) + '"><b>' + (+d.date.slice(8)) + "</b>" + MONTHS[+d.date.slice(5, 7) - 1] + "<small>" + dayName(d.date) + "</small><small>" + [ins ? ins + " إيداع" : "", outs ? outs + " سحب" : ""].filter(Boolean).join("، ") + '</small></time><div class="wd-main">' +
-                d.rows.map(function (r) { return moveHtml(r, left); }).join("") + (by.length ? '<p class="wd-by">سجّلها ' + by.map(esc).join("، ") + "</p>" : "") + "</div></article>";
-        }).join("") + "</div>" + (rows.length >= LIMIT ? '<p class="wd-empty">يعرض آخر ' + LIMIT + " حركة.</p>" : "");
+        return '<div class="wd-panel wd-scroll"><table class="wd-table"><thead><tr><th>النوع</th><th>المادة</th><th>الكمية</th><th>الرصيد</th><th>المستلم</th><th>الجهة</th><th>ملاحظة</th><th></th></tr></thead>' + byDay(list).map(function (d) {
+            var ins = d.rows.filter(isIn).length, outs = d.rows.length - ins;
+            return '<tbody class="wd-day"><tr><th colspan="8" scope="rowgroup"><b>' + dayName(d.date) + " " + dmy(d.date) + "</b><span>" + [ins ? ins + " إيداع" : "", outs ? outs + " سحب" : ""].filter(Boolean).join("، ") + "</span></th></tr></tbody>" + d.rows.map(function (r) { return moveHtml(r, left); }).join("");
+        }).join("") + "</table></div>" + (rows.length >= LIMIT ? '<p class="wd-empty">يعرض آخر ' + LIMIT + " حركة.</p>" : "");
     }
     function leftHtml(n, unit) {
         if (n === undefined) return '<b class="is-zero"><small>بلا إيداع مسجل</small></b>';
