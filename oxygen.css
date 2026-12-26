@@ -88,3 +88,4 @@
 .ox-arrow{width:48px;height:48px;border-radius:50%;border:1px solid #cbd5e1;background:#f8fafc;color:#1f6b45;font-size:18px;line-height:1;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .ox-arrow:hover{background:#e7f6ec}.ox-arrow:active{background:#cfead9}
 .ox-draft{margin:6px 0}.ox-draft[hidden]{display:none}
+#oxygenPage .ox-by.is-name{color:#a8b3c2;font-size:11px;font-weight:500}

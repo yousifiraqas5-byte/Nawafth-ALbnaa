@@ -24,6 +24,8 @@
         if (window.PermState && !window.PermState.loaded) return false;   // الصلاحيات بعدها ما وصلت
         try { return typeof window.permCan === "function" && typeof currentUser !== "undefined" && !!currentUser && !["add", "edit", "delete"].some(function (a) { return window.permCan("oxygen", a); }); } catch (e) { return false; }
     }
+    // اسم من أضاف الحركة (الحسابات القديمة المسجلة بالبريد تظهر باسمها، لا بالبريد)
+    function byName(v) { v = String(v || "").trim(); return v.indexOf("@") < 0 ? v : window.permPersonName ? window.permPersonName(v) : ""; }
     function gaugeOnly() { return !!(window.permOxGaugeOnly && window.permOxGaugeOnly()); }
     function viewMode() { return gaugeOnly() ? "gauge" : viewOnly() ? "view" : entryOnly() ? "entry" : "full"; }
     // «إضافة» بلا تعديل ولا حذف: مسجّل قراءات — الكيج بأسهمه وأزرار الإضافة والسجل، بلا بطاقات وإحصائيات وتقرير
@@ -199,11 +201,14 @@
             '<button type="button" class="ox-btn" onclick="oxygenRange()">احسب</button></div>' + rangeResult(state.from, state.to) + '</details>';
         var q = String(state.q || "").trim().toLowerCase();
         var refs = state.rows.filter(isRefill).sort(function (a, b) { return a.date !== b.date ? (String(a.date) < String(b.date) ? 1 : -1) : (b.ts || 0) - (a.ts || 0); });
+        // مسجّل القراءات يرى سجل الشهر الحالي فقط
+        var month = mode === "entry" ? todayISO().slice(0, 7) : "", inMonth = function (r) { return !month || String(r.date).slice(0, 7) === month; };
+        refs = refs.filter(inMonth);
         var refsAll = refs.length;
         var qd = q.replace(/-/g, "/");
         if (q) refs = refs.filter(function (r) { return String(r.date).indexOf(q) >= 0 || fd(r.date).indexOf(qd) >= 0 || String(r.by || "").toLowerCase().indexOf(q) >= 0; });
         var fl = state.logFilter;
-        html += '<h3 class="ox-h">' + (ro ? "سجل الحركات" : "السجل") + '</h3><div class="ox-filter"><select id="oxFilter" onchange="oxygenSetFilter(this.value)">' +
+        html += '<h3 class="ox-h">' + (ro ? "سجل الحركات" + (month ? " (هذا الشهر)" : "") : "السجل") + '</h3><div class="ox-filter"><select id="oxFilter" onchange="oxygenSetFilter(this.value)">' +
             ['all|جميع العمليات', 'readings|القراءات فقط', 'refills|عمليات التعبئة فقط'].map(function (o) { var p = o.split("|"); return '<option value="' + p[0] + '"' + (fl === p[0] ? " selected" : "") + ">" + p[1] + "</option>"; }).join("") +
             '</select><input type="search" id="oxSearch" placeholder="بحث في التعبئات: تاريخ أو اسم المُدخِل" value="' + esc(state.q) + '" oninput="oxygenSetSearch(this.value)"></div>';
         if (fl !== "readings") {
@@ -212,9 +217,9 @@
             } else {
                 html += '<div class="ox-wrap"><table class="ox-table ox-refills"><thead><tr><th>التاريخ والوقت</th><th>العملية</th><th>الهدر</th><th>ملاحظات</th><th></th></tr></thead><tbody>';
                 refs.forEach(function (r) {
-                    var who = r.by && String(r.by).indexOf("@") < 0 ? String(r.by) : "";
+                    var who = byName(r.by);
                     var tm = window.OxygenCalc.timeOf(r.ts), w = Number(r.wasteLiters) > 0 ? Number(r.wasteLiters) : 0, det = window.OxygenCalc.refillDetail(r);
-                    html += "<tr><td>" + esc(fd(r.date)) + (tm ? " <small>" + tm + "</small>" : "") + (who ? '<small class="ox-by">' + esc(who) + "</small>" : "") + '</td><td><b class="ox-up">تعبئة +' + fmt(r.refillLiters) + '</b> لتر<small class="ox-by">الصافي: ' + fmt(Number(r.refillLiters) - w) + ' لتر · ' + esc(det.label) + '</small>' +
+                    html += "<tr><td>" + esc(fd(r.date)) + (tm ? " <small>" + tm + "</small>" : "") + (who ? '<small class="ox-by is-name">' + esc(who) + "</small>" : "") + '</td><td><b class="ox-up">تعبئة +' + fmt(r.refillLiters) + '</b> لتر<small class="ox-by">الصافي: ' + fmt(Number(r.refillLiters) - w) + ' لتر · ' + esc(det.label) + '</small>' +
                         (det.readings ? '<small class="ox-by">قبل التنفيس ' + fmt(det.readings.before) + ' · بعد التنفيس ' + fmt(det.readings.after) + ' · بعد الملء ' + fmt(det.readings.full) + (Number(r.ventLiters) > 0 ? ' · تنفيس ' + fmt(r.ventLiters) : "") + '</small>' : "") + '</td><td class="ox-wastec">الهدر: ' +
                         fmt(w) + " لتر</td><td>" + esc(r.notes || "") +
                         '</td><td>' + (ro ? "" : '<button type="button" class="ox-btn is-del" onclick="oxygenDelete(\'' + esc(r.id) + '\')">حذف</button>') + '</td></tr>';
@@ -224,11 +229,12 @@
         }
         if (fl === "refills") { host.innerHTML = html; restoreSearchFocus(); return; }
         html += '<h3 class="ox-h">سجل القراءات</h3>';
-        if (!rows.length) {
-            html += '<p class="ox-muted">لا توجد قراءات مسجّلة.</p>';
+        if (!rows.some(inMonth)) {
+            html += '<p class="ox-muted">' + (month ? "لا توجد قراءات مسجّلة هذا الشهر." : "لا توجد قراءات مسجّلة.") + '</p>';
         } else {
             html += '<div class="ox-wrap"><table class="ox-table"><thead><tr><th>التاريخ</th><th>اللتر</th><th>الفرق عن السابقة</th><th>ملاحظات</th><th></th></tr></thead><tbody>';
             rows.forEach(function (r, i) {
+                if (!inMonth(r)) return;
                 var prev = rows[i + 1], diff = "—";
                 if (prev) {
                     var d = r.liters - prev.liters;
@@ -236,9 +242,9 @@
                     // قراءة «بعد تنفيس الضغط» بعد «قبل تنفيس الضغط»: النزول بينهما هدر أثناء التعبئة
                     if (d < 0 && /بعد\s*تنفيس/.test(r.notes || "") && /قبل\s*تنفيس/.test(prev.notes || "")) diff += '<small class="ox-by">هدر أثناء التعبئة</small>';
                 }
-                var who = r.by && String(r.by).indexOf("@") < 0 ? String(r.by) : "";   // اسم المسجِّل (لا يُعرض البريد الإلكتروني)
+                var who = byName(r.by);   // اسم المسجِّل (لا يُعرض البريد الإلكتروني)
                 var rtm = window.OxygenCalc.timeOf(r.ts);
-                html += "<tr><td>" + esc(fd(r.date)) + (rtm ? " <small>" + rtm + "</small>" : "") + (who ? '<small class="ox-by">' + esc(who) + "</small>" : "") + "</td><td><b>" + fmt(r.liters) + "</b>" + (typeof r.bar === "number" ? '<small class="ox-by">' + r.bar + " بار</small>" : "") + "</td><td>" + diff + 
+                html += "<tr><td>" + esc(fd(r.date)) + (rtm ? " <small>" + rtm + "</small>" : "") + (who ? '<small class="ox-by is-name">' + esc(who) + "</small>" : "") + "</td><td><b>" + fmt(r.liters) + "</b>" + (typeof r.bar === "number" ? '<small class="ox-by">' + r.bar + " بار</small>" : "") + "</td><td>" + diff + 
                     "</td><td>" + esc(r.notes || "") + '</td><td>' + (ro ? "" : '<button type="button" class="ox-btn is-del" onclick="oxygenDelete(\'' + esc(r.id) + '\')">حذف</button>') + '</td></tr>';
             });
             html += "</tbody></table></div>";
