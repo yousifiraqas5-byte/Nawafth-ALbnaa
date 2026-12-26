@@ -2379,12 +2379,41 @@ async function deleteReport(id) {
 function notifSeenKey() {
     return "notifSeen:" + ((typeof currentUser !== "undefined" && currentUser && currentUser.uid) || "guest");
 }
+// آخر اطلاع محفوظ بالحساب (notif_reads/{uid}) حتى يكون «المقروء» واحداً على كل الأجهزة
+let notifRemoteSeen = 0;
+let notifSeenUnsub = null;
+let notifSeenUid = "";
 function notifGetSeen() {
-    try { return Number(localStorage.getItem(notifSeenKey())) || 0; } catch (e) { return 0; }
+    let local = 0;
+    try { local = Number(localStorage.getItem(notifSeenKey())) || 0; } catch (e) {}
+    return Math.max(local, notifRemoteSeen);
 }
 function notifMarkSeen() {
-    try { localStorage.setItem(notifSeenKey(), String(Date.now())); } catch (e) {}
-    try { if (window.NotifCenter) window.NotifCenter.markRead(Date.now()); } catch (e) {}
+    // نأخذ وقت أحدث إشعار بالحسبان: ساعة الجهاز قد تكون متأخرة عن وقت الخادم
+    const ms = notificationsCache.reduce((m, n) => n.createdAt ? Math.max(m, notifMs(n)) : m, Date.now());
+    try { localStorage.setItem(notifSeenKey(), String(ms)); } catch (e) {}
+    try { if (window.NotifCenter) window.NotifCenter.markRead(ms); } catch (e) {}
+}
+function startNotifSeenListener(user) {
+    const uid = (user && user.uid) || "";
+    const db = getFirestoreDB();
+    if (!db || uid === notifSeenUid) return;
+    if (notifSeenUnsub) { try { notifSeenUnsub(); } catch (e) {} notifSeenUnsub = null; }
+    notifSeenUid = uid;
+    notifRemoteSeen = 0;
+    updateNotificationBadge();
+    if (!uid) return;
+    import("https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js")
+        .then(({ doc, onSnapshot }) => {
+            if (notifSeenUid !== uid) return;
+            notifSeenUnsub = onSnapshot(doc(db, "notif_reads", uid), snap => {
+                const seen = snap.exists() ? Number(snap.data().seen) || 0 : 0;
+                if (seen <= notifRemoteSeen) return;
+                notifRemoteSeen = seen;
+                updateNotificationBadge();
+            }, error => { console.warn("حالة قراءة الإشعارات:", error && error.code); });
+        })
+        .catch(error => console.error("خطأ تحميل حالة القراءة:", error));
 }
 function notifMs(n) {
     const t = n && n.createdAt;
@@ -2402,6 +2431,12 @@ function openNotifications() {
 }
 
 async function getNotifications() {
+    // المستمع اللحظي يعمل: البيانات محدّثة أصلاً (العامة + الخاصة) فلا نعيد القراءة
+    if (notificationsUnsubscribe && !notifFirstMain) {
+        refreshNotificationsView();
+        return;
+    }
+
     const db = getFirestoreDB();
     if (!db) return;
 
@@ -2411,21 +2446,22 @@ async function getNotifications() {
         const q = query(
             collection(db, NOTIFICATIONS_COLLECTION),
             orderBy("createdAt", "desc"),
-            limit(50)
+            limit(NOTIF_LIMIT)
         );
 
         const snapshot = await getDocs(q);
 
-        notificationsRaw = [];
+        notifMainRaw = [];
 
         snapshot.forEach(doc => {
-            notificationsRaw.push({
+            notifMainRaw.push({
                 id: doc.id,
                 ...doc.data()
             });
         });
 
-        refreshNotificationsView();
+        // دمج العامة مع الخاصة حتى لا تختفي الإشعارات الموجّهة (مثل استفسار المهمة)
+        ingestNotifications(true);
 
     } catch (error) {
         console.error("خطأ تحميل الإشعارات:", error);
@@ -2561,10 +2597,13 @@ function updateNotificationBadge() {
     if (!badge) return;
 
     // عدد غير المقروء فقط (ما وصل بعد آخر فتح للإشعارات). ما أضافه المستخدم بنفسه (_seen) لا يُحسب.
-    const seen = notifGetSeen();
     const pg = document.getElementById("notificationsPage");
-    if (pg && pg.offsetParent !== null) notifMarkSeen();   // الصفحة مفتوحة الآن: كل ما وصل مقروء
-    const seenNow = (pg && pg.offsetParent !== null) ? Date.now() : seen;
+    // الصفحة مفتوحة الآن: كل ما وصل مقروء (نحفظ فقط عند وجود جديد فعلاً)
+    if (pg && pg.offsetParent !== null) {
+        const before = notifGetSeen();
+        if (notificationsCache.some(n => n.createdAt && notifMs(n) > before)) notifMarkSeen();
+    }
+    const seenNow = (pg && pg.offsetParent !== null) ? Infinity : notifGetSeen();
     const count = notificationsCache.filter(n => !n._seen && !localNotifiedIds.has(n.id) && notifMs(n) > seenNow).length;
     badge.textContent = count > 99 ? "99+" : count;
     badge.style.display = count ? "" : "none";
@@ -2773,6 +2812,8 @@ function showToast(title, body) {
     }, 6000);
 }
 
+// عدد آخر الإشعارات المحمّلة (بعضها يُخفى حسب المستخدم، لذلك أكبر من المعروض)
+const NOTIF_LIMIT = 100;
 let notifMainRaw = [];
 let notifPrivRaw = [];
 let notifPrivUnsub = null;
@@ -2845,7 +2886,7 @@ function startNotificationsListener() {
             const q = query(
                 collection(db, NOTIFICATIONS_COLLECTION),
                 orderBy("createdAt", "desc"),
-                limit(50)
+                limit(NOTIF_LIMIT)
             );
 
             notificationsUnsubscribe = onSnapshot(q, snapshot => {
@@ -2861,6 +2902,10 @@ function startNotificationsListener() {
                 });
 
                 ingestNotifications(isFirstLoad);
+            }, error => {
+                console.error("توقف مستمع الإشعارات:", error && error.code);
+                notificationsUnsubscribe = null;
+                notifFirstMain = true;
             });
         })
         .catch(error => {
@@ -2879,6 +2924,8 @@ async function setupMessagingForeground() {
         window.firebaseMessaging = messaging;
 
         onMessage(messaging, payload => {
+            // المستمع اللحظي يعرض نفس الإشعار مع احترام الكتم والمستلمين وساعات الدوام
+            if (notificationsUnsubscribe && !notifFirstMain) return;
             const title = payload.notification?.title || payload.data?.title || "إشعار جديد";
             const body = payload.notification?.body || payload.data?.body || "تحديث جديد من شركة نوافذ البناء";
             showToast(title, body);
@@ -2889,6 +2936,44 @@ async function setupMessagingForeground() {
         }
     } catch (error) {
         console.error("خطأ إعداد استقبال الإشعارات:", error);
+    }
+}
+
+// حفظ رمز الجهاز مع معرّف صاحبه
+async function savePushToken() {
+    const { getMessaging, getToken } = await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging.js");
+    const { doc, setDoc, serverTimestamp } = await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js");
+    const db = getFirestoreDB();
+    if (!db) return null;
+
+    const messaging = getMessaging(window.firebaseApp);
+    window.firebaseMessaging = messaging;
+
+    const registration = await navigator.serviceWorker.register("firebase-messaging-sw.js");
+    const token = await getToken(messaging, {
+        vapidKey: VAPID_KEY,
+        serviceWorkerRegistration: registration
+    });
+    if (!token) return null;
+
+    await setDoc(doc(db, TOKENS_COLLECTION, token), {
+        token: token,
+        uid: (currentUser && currentUser.uid) || "",
+        createdAt: serverTimestamp(),
+        userAgent: navigator.userAgent
+    });
+    return token;
+}
+
+// تجديد صامت مرة باليوم لمن سبق وسمح بالإشعارات: رمز الجهاز قد يتغيّر فيتوقف الإرسال بدون علم المستخدم
+async function refreshPushToken(user) {
+    if (!user || !("Notification" in window) || !("serviceWorker" in navigator) || Notification.permission !== "granted") return;
+    const key = "pushTokenAt:" + user.uid;
+    try { if (Date.now() - (Number(localStorage.getItem(key)) || 0) < 86400000) return; } catch (e) {}
+    try {
+        if (await savePushToken()) { try { localStorage.setItem(key, String(Date.now())); } catch (e) {} }
+    } catch (error) {
+        console.warn("تعذر تجديد رمز الإشعارات:", error && (error.code || error.message));
     }
 }
 
@@ -2924,32 +3009,12 @@ async function enablePushNotifications() {
     }
 
     try {
-        const { getMessaging, getToken } = await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging.js");
-        const { doc, setDoc, serverTimestamp } = await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js");
-
-        const messaging = getMessaging(window.firebaseApp);
-        window.firebaseMessaging = messaging;
-
-        const registration = await navigator.serviceWorker.register("firebase-messaging-sw.js");
-
-        const token = await getToken(messaging, {
-            vapidKey: VAPID_KEY,
-            serviceWorkerRegistration: registration
-        });
+        const token = await savePushToken();
 
         if (!token) {
             showMessage("تعذر الحصول على رمز الإشعار", "error");
             return;
         }
-
-        const db = getFirestoreDB();
-        if (!db) return;
-
-        await setDoc(doc(db, TOKENS_COLLECTION, token), {
-            token: token,
-            createdAt: serverTimestamp(),
-            userAgent: navigator.userAgent
-        });
 
         showMessage("تم تفعيل الإشعارات بنجاح 🔔");
 
@@ -8057,6 +8122,8 @@ function handleAuthStateChanged(user, authInstance) {
   authUserUid = user ? user.uid : null;
   updateHeaderAuthUI();
   try { if (typeof startPrivateNotificationsListener === "function") startPrivateNotificationsListener(user || null); } catch (e) {}
+  try { startNotifSeenListener(user || null); } catch (e) {}
+  if (user) refreshPushToken(user);
 
   // تحميل صلاحيات المستخدم وتحديث ملف تعريفه (permissions.js)
   if (typeof permsOnAuth === "function") {
