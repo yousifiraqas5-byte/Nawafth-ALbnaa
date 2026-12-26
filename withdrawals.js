@@ -84,7 +84,7 @@
         });
         return list.concat(outs);
     }
-    // حركات كل يوم مع بعضها: اليوم الأحدث أولاً، وداخل اليوم حسب الوقت من الأقدم. بنفس الوقت: الإيداع وتحته سحوبات مادته، ثم الباقي
+    // حركات كل يوم مع بعضها: اليوم الأحدث أولاً، وداخل اليوم حسب الوقت من الأقدم (الجدول يعكسها فيعرض آخر وقت أولاً). بنفس الوقت: الإيداع وتحته سحوبات مادته، ثم الباقي
     function byDay(rows) {
         var out = [];
         sortRows(rows).forEach(function (r) {
@@ -284,7 +284,8 @@
         var after = afterMap(rows);
         return '<div class="wd-panel wd-scroll"><table class="wd-table"><thead><tr><th>النوع</th><th>المادة</th><th>الكمية</th><th>الرصيد بعدها</th><th>المخزن</th><th>المستلم</th><th>الجهة</th><th>ملاحظة</th><th></th></tr></thead>' + byDay(list).map(function (d) {
             var ins = d.rows.filter(isIn).length, outs = d.rows.length - ins;
-            return '<tbody class="wd-day"><tr><th colspan="9" scope="rowgroup"><b>' + dayName(d.date) + " " + dmy(d.date) + "</b><span>" + [ins ? ins + " إيداع" : "", outs ? outs + " سحب" : ""].filter(Boolean).join("، ") + "</span></th></tr></tbody>" + d.rows.map(function (r) { return moveHtml(r, after); }).join("");
+            return '<tbody class="wd-day"><tr><th colspan="9" scope="rowgroup"><b>' + dayName(d.date) + " " + dmy(d.date) + "</b><span>" + [ins ? ins + " إيداع" : "", outs ? outs + " سحب" : ""].filter(Boolean).join("، ") + "</span></th></tr></tbody>" + d.rows.slice().reverse().map(function (r) { return moveHtml(r, after); })   // الأحدث وقتاً فوق
+               .join("");
         }).join("") + "</table></div>" + (rows.length >= LIMIT ? '<p class="wd-empty">يعرض آخر ' + LIMIT + " حركة.</p>" : "");
     }
     function leftHtml(n) {
