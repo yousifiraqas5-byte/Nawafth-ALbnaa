@@ -204,12 +204,14 @@
         { id: "wa-20261226-7", receiver: "حسن حبيب", dest: "", time: "13:04", items: [{ name: "فرشة سيم", qty: 1, unit: "عدد" }, { name: "دهن", qty: 7, unit: "لتر" }, { name: "فلتر دهن", qty: 1, unit: "عدد" }] }
     ] }, { mark: "seed-20261226-c", list: [
         { id: "wa-20261226-8", receiver: "", dest: "", time: "13:14", note: "سلّمها بو امجد كهربائي", items: [{ name: "أكياس نفايات 70×90 أسود", qty: 25, unit: "عدد" }, { name: "أكياس نفايات 70×90 أصفر", qty: 20, unit: "عدد" }, { name: "أكياس نفايات 145×125 أسود", qty: 1, unit: "عدد" }] }
-    // رسالة 1:23 تكرار لرسالة 1:14 مع اسم المستلم: تكمّل نفس الحركة ولا تنضاف مرتين
-    ] }, { mark: "seed-20261226-d", patch: { id: "wa-20261226-8", data: { receiver: "احمد الفورمن" } }, list: [
+    ] }, { mark: "seed-20261226-d", list: [
         { id: "wa-20261226-9", receiver: "محمد ابراهيم", dest: "المطبخ", store: "مخزن المقيم", time: "13:25", note: "سلّمها بو امجد كهربائي", items: [{ name: "كمامات", qty: 1, unit: "باكيت" }, { name: "كفوف M أسود", qty: 1, unit: "باكيت" }] },
         { id: "wa-20261226-10", receiver: "شدهان", dest: "إدارة مقر المستشفى", store: "مخزن المقيم", time: "13:27", note: "سلّمها بو امجد كهربائي", items: [{ name: "أكياس نفايات 70×90 أسود", qty: 2, unit: "عدد" }] }
     ] }, { mark: "seed-20261226-e", list: [
         { id: "wa-20261226-11", receiver: "احمد الشمري", dest: "الحدائق", store: "مخزن المقيم", time: "13:34", note: "سلّمها بو امجد كهربائي", items: [{ name: "أكياس نفايات 145×125 أسود", qty: 2, unit: "عدد" }] }
+    // 1:23 سحبة ثانية غير 1:14 (أكدها المستخدم): الاسم إلها، و1:14 ترجع بلا اسم
+    ] }, { mark: "seed-20261226-f", patch: { id: "wa-20261226-8", from: "احمد الفورمن", data: { receiver: "" } }, list: [
+        { id: "wa-20261226-12", receiver: "احمد الفورمن", dest: "", time: "13:23", note: "سلّمها بو امجد كهربائي", items: [{ name: "أكياس نفايات 70×90 أسود", qty: 25, unit: "عدد" }, { name: "أكياس نفايات 70×90 أصفر", qty: 20, unit: "عدد" }, { name: "أكياس نفايات 145×125 أسود", qty: 1, unit: "عدد" }] }
     ] }];
     async function addGroups(out, fs) {
         if (me() !== "مهندس يوسف" || !can("add")) return;
@@ -223,7 +225,7 @@
                     var d = Object.assign({ kind: "take", date: "2026-12-26", ref: "", note: "", createdBy: me() }, g, { createdAt: new Date(now + n) }); delete d.id;
                     b.set(fs.doc(db, COL, g.id), d); return Object.assign({ id: g.id }, d);
                 });
-                var old = G.patch && out.filter(function (r) { return r.id === G.patch.id && !r.receiver; })[0];
+                var old = G.patch && out.filter(function (r) { return r.id === G.patch.id && r.receiver === G.patch.from && !r.updatedBy; })[0];
                 if (old) b.update(fs.doc(db, COL, old.id), G.patch.data);
                 b.set(mark, { done: true });
                 await b.commit();
