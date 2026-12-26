@@ -158,7 +158,7 @@
                 // الأسماء فقط: لا يظهر البريد
                 out.push(Object.assign({}, v, { id: d.id, receiver: person(v.receiver), createdBy: person(v.createdBy), updatedBy: person(v.updatedBy) }));
             });
-            fixBearings(out, fs);
+            fixBearings(out, fs); await addGroup(out, fs);
             rows = out; st.failed = false;
         } catch (e) { console.error("withdrawals load", e); st.failed = true; }
         st.loaded = true;
@@ -180,6 +180,27 @@
         b.update(fs.doc(root.firebaseDb, COL, src.id), Object.assign({ fixed: true }, up));
         if (!hasOut) b.set(fs.doc(root.firebaseDb, COL, "wa-20261226-5"), Object.assign({}, give, { createdAt: fs.serverTimestamp() }));
         b.commit().catch(function (e) { console.warn("withdrawals split", e); });
+    }
+
+    // حركات من كروب «مخزن تسليم مواد»: تنضاف مرة واحدة من حساب المدير. وثيقة العلامة بلا تاريخ فلا تظهر بالسجل،
+    // وتمنع رجوع الحركة لو انحذفت.
+    var GROUP = { mark: "seed-20261226-b", list: [
+        { id: "wa-20261226-6", receiver: "علي احسان", dest: "قسم الطوارئ", items: [{ name: "رول طابعة", qty: 10, unit: "عدد" }] },
+        { id: "wa-20261226-7", receiver: "حسن حبيب", dest: "", items: [{ name: "فرشة سيم", qty: 1, unit: "عدد" }, { name: "دهن", qty: 7, unit: "لتر" }, { name: "فلتر دهن", qty: 1, unit: "عدد" }] }
+    ] };
+    async function addGroup(out, fs) {
+        if (me() !== "مهندس يوسف" || !can("add") || out.some(function (r) { return r.id === GROUP.list[0].id || r.id === GROUP.list[1].id; })) return;
+        try {
+            var db = root.firebaseDb, mark = fs.doc(db, COL, GROUP.mark);
+            if ((await fs.getDoc(mark)).exists()) return;
+            var b = fs.writeBatch(db), now = Date.now(), add = GROUP.list.map(function (g, n) {
+                var d = Object.assign({ kind: "take", date: "2026-12-26", ref: "", note: "", createdBy: me() }, g, { createdAt: new Date(now + n) }); delete d.id;
+                b.set(fs.doc(db, COL, g.id), d); return Object.assign({ id: g.id }, d);
+            });
+            b.set(mark, { done: true });
+            await b.commit();
+            Array.prototype.push.apply(out, add);
+        } catch (e) { console.warn("withdrawals group", e); msg("ما انضافت حركات الكروب. " + why(e), "error"); }
     }
 
     root.openWithdrawals = function () {

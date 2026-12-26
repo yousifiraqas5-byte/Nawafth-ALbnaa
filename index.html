@@ -2204,6 +2204,32 @@ content="default"
 
   </button>
 
+  <!-- المطبخ -->
+
+  <button
+    type="button"
+    class="main-card"
+    onclick="openKitchen()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon gray">🍽️</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>المطبخ</h3>
+
+      <p>المواد اليومية والرصيد</p>
+
+    </div>
+
+  </button>
+
 
   <button
     type="button"
@@ -2413,7 +2439,7 @@ content="default"
 
       <h3>النظام</h3>
 
-      <p>المشتريات والمطبخ والتقرير اليومي</p>
+      <p>المشتريات والتقرير اليومي</p>
 
     </div>
 
@@ -5829,12 +5855,12 @@ content="default"
 
   </main>
 
-    <!-- النظام: المشتريات + المطبخ + التقرير اليومي -->
+    <!-- النظام: المشتريات + التقرير اليومي -->
   <main id="systemPage" class="page">
     <div class="navigation"><button type="button" onclick="goHome()">→ الرئيسية</button></div>
     <section class="intro">
       <h2>النظام</h2>
-      <p>المشتريات والمطبخ والتقرير اليومي</p>
+      <p>المشتريات والتقرير اليومي</p>
     </section>
     <section class="main-grid">
 <button
@@ -5856,29 +5882,6 @@ content="default"
       <h3>المشتريات</h3>
 
       <p>طلبات شراء المواد والمستلزمات</p>
-
-    </div>
-
-  </button>
-<button
-    type="button"
-    class="main-card"
-    onclick="openKitchen()"
-  >
-
-    <div class="card-top">
-
-      <div class="main-icon gray">🍽️</div>
-
-      <div class="card-arrow">←</div>
-
-    </div>
-
-    <div class="card-text">
-
-      <h3>المطبخ</h3>
-
-      <p>إدارة ومتابعة المطبخ</p>
 
     </div>
 
@@ -5955,7 +5958,7 @@ content="default"
   <!-- KITCHEN STORE (مخزن المطبخ) -->
 
   <main id="kitchenPage" class="page">
-    <div class="navigation"><button type="button" onclick="openSystem()">→ النظام</button></div>
+    <div class="navigation"><button type="button" onclick="goHome()">→ الرئيسية</button></div>
     <div id="kitchenContent"></div>
   </main>
 

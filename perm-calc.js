@@ -36,6 +36,7 @@
     var SECTIONS = [
         { key: "storage",   name: "المخازن",                  group: "الأقسام الرئيسية" },
         { key: "withdrawals", name: "سحب مواد (ضمن المخازن)", group: "الأقسام الرئيسية" },
+        { key: "kitchen",   name: "المطبخ",                   group: "الأقسام الرئيسية" },
         { key: "fuel",      name: "خزانات الكاز",              group: "الأقسام الرئيسية" },
         { key: "oxygen",    name: "الأوكسجين",                group: "الأقسام الرئيسية" },
         { key: "medwaste",  name: "النفايات الطبية",           group: "الأقسام الرئيسية" },
@@ -47,7 +48,6 @@
         { key: "water",     name: "معالجة المياه",             group: "الميكانيك" },
         { key: "ems",       name: "أعمال EMS", viewOnly: true, group: "الميكانيك" },
         { key: "purchases", name: "المشتريات",                group: "النظام" },
-        { key: "kitchen",   name: "المطبخ",                   group: "النظام" },
         { key: "reports",   name: "التقارير اليومية",           group: "النظام" }
     ];
 
