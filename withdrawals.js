@@ -3,7 +3,7 @@
  * المجموعة في Firestore: company_withdrawals — وثيقة لكل حركة (وصل):
  *   { kind: "in" إيداع (دخلت للمخزن) | "take" سحب (طلعت لشخص أو جهة؛ القيمة القديمة "give" تُعامل كسحب),
  *     date: "YYYY-MM-DD", receiver (الشخص المستلم), dest, ref, note, items: [{ name, qty, unit }],
- *     time (HH:MM), createdBy, createdAt, updatedBy, updatedAt }
+ *     time (HH:MM), store: المخزن اللي طلعت منه أو دخلت إله، createdBy, createdAt, updatedBy, updatedAt }
  * رصيد المادة = الإيداع − السحب (كل الفترات)، ويظهر فقط لمادة لها إيداع. سجل مستقل: لا يغيّر أرصدة المخازن.
  * الدوال النقية في WithdrawCalc:  node tests/withdrawals.test.js
  * ============================================================ */
@@ -45,7 +45,7 @@
         return sortRows(rows.filter(function (r) {
             if (f.month && r.date.slice(0, 7) !== f.month) return false;
             if (f.kind && isIn(r) !== (f.kind === "in")) return false;
-            return !q || norm([r.receiver, r.dest, r.ref, r.note].concat(r.items.map(function (i) { return i.name; })).join(" ")).indexOf(q) !== -1;
+            return !q || norm([r.receiver, r.dest, r.store, r.ref, r.note].concat(r.items.map(function (i) { return i.name; })).join(" ")).indexOf(q) !== -1;
         }));
     }
     function r3(n) { return Math.round(n * 1000) / 1000; }
@@ -239,7 +239,7 @@
             '<section class="wd-hero" id="wdHero"></section>' +
             '<div class="wd-tools"><div class="wd-tabs" role="tablist"><button type="button" role="tab" data-t="" onclick="wdTab(\'\')">الكل</button><button type="button" role="tab" data-t="take" onclick="wdTab(\'take\')">سحب</button><button type="button" role="tab" data-t="in" onclick="wdTab(\'in\')">إيداع</button><button type="button" role="tab" data-t="items" onclick="wdTab(\'items\')">المواد</button></div>' +
             '<div class="wd-pick"><button type="button" class="wd-icon" aria-label="الشهر السابق" onclick="wdStep(-1)">' + svg("prev") + '</button><select id="wdMonth" aria-label="الفترة" onchange="wdMonthPick(this.value)"></select><button type="button" class="wd-icon" aria-label="الشهر التالي" onclick="wdStep(1)">' + svg("next") + "</button></div>" +
-            '<input type="search" id="wdSearch" aria-label="بحث" placeholder="ابحث عن مادة أو اسم أو جهة" oninput="wdSearch(this.value)"></div><div id="wdBody"></div>';
+            '<input type="search" id="wdSearch" aria-label="بحث" placeholder="ابحث عن مادة أو اسم أو جهة أو مخزن" oninput="wdSearch(this.value)"></div><div id="wdBody"></div>';
     }
 
     function draw() {
@@ -260,6 +260,9 @@
         if (st.failed) { body.innerHTML = '<p class="wd-empty">تعذر تحميل الحركات. تأكد من الاتصال ومن نشر قواعد Firestore، ثم افتح القسم مرة ثانية.</p>'; return; }
         body.innerHTML = st.tab === "items" ? itemsHtml(byItem(period, st.q), leftMap(rows)) : listHtml(filterRows(rows, st));
     }
+    // مخازن الموقع + الكرفان؛ وأي اسم ينكتب ينضاف للاختيارات. آخر مخزن استعمله نفس الجهاز ينحط وحده
+    var STORES = ["كرفان 6م", "حاوية رقم 1", "حاوية رقم 2", "حاوية رقم 3", "حاوية رقم 4", "حاوية رقم 5", "حاوية رقم 6", "القاعة", "مخزن بناية 6"], STORE_KEY = "wdStore";
+    function lastStore() { try { return localStorage.getItem(STORE_KEY) || ""; } catch (e) { return ""; } }
     function kindName(r) { return isIn(r) ? "إيداع" : "سحب"; }
     function emptyHtml() {
         return '<div class="wd-empty"><p>' + (st.q ? "ماكو نتيجة لهذا البحث." : "ماكو " + (st.kind === "in" ? "إيداع مسجل" : st.kind === "take" ? "سحب مسجل" : "حركات مسجلة") + (st.month ? " بـ" + monthName(st.month) + "." : " بعد.")) + "</p>" +
@@ -271,7 +274,7 @@
         return '<tbody class="wd-move is-' + (isIn(r) ? "in" : "out") + '">' + r.items.map(function (i, k) {
             var n = after[r.id + "|" + k], first = !k;
             return "<tr><td class=\"c-kind\">" + (first ? '<span class="wd-kind">' + kindName(r) + "</span>" + (timeOf(r) ? "<time>" + time12(timeOf(r)) + "</time>" : "") : "") + '</td><td class="c-name">' + esc(i.name) + '</td><td class="c-qty"><b>' + (isIn(r) ? "+" : "−") + fmt(i.qty) + "</b> " + esc(i.unit) +
-                '</td><td class="c-left' + (n < 0 ? " is-bad" : "") + '">' + (n === undefined ? "" : fmt(n)) + '</td><td class="c-who">' + (!first ? "" : r.receiver ? esc(r.receiver) : '<span class="is-none">غير محدد</span>') +
+                '</td><td class="c-left' + (n < 0 ? " is-bad" : "") + '">' + (n === undefined ? "" : fmt(n)) + '</td><td class="c-store">' + (first ? esc(r.store || "") : "") + '</td><td class="c-who">' + (!first ? "" : r.receiver ? esc(r.receiver) : '<span class="is-none">غير محدد</span>') +
                 '</td><td class="c-dest">' + (first ? esc(r.dest || "") : "") + '</td><td class="c-note">' + (first ? esc([r.ref ? "وصل " + r.ref : "", r.note].filter(Boolean).join("، ")) : "") + '</td><td class="c-ops">' +
                 (first ? '<div class="wd-ops">' + act("print", "طباعة الوصل", "wdSlip") + (can("edit") ? act("edit", "تعديل", "wdEdit") : "") + (can("delete") ? act("trash", "حذف", "wdDelete", "is-danger") : "") + "</div>" : "") + "</td></tr>";
         }).join("") + "</tbody>";
@@ -279,9 +282,9 @@
     function listHtml(list) {
         if (!list.length) return emptyHtml();
         var after = afterMap(rows);
-        return '<div class="wd-panel wd-scroll"><table class="wd-table"><thead><tr><th>النوع</th><th>المادة</th><th>الكمية</th><th>الرصيد بعدها</th><th>المستلم</th><th>الجهة</th><th>ملاحظة</th><th></th></tr></thead>' + byDay(list).map(function (d) {
+        return '<div class="wd-panel wd-scroll"><table class="wd-table"><thead><tr><th>النوع</th><th>المادة</th><th>الكمية</th><th>الرصيد بعدها</th><th>المخزن</th><th>المستلم</th><th>الجهة</th><th>ملاحظة</th><th></th></tr></thead>' + byDay(list).map(function (d) {
             var ins = d.rows.filter(isIn).length, outs = d.rows.length - ins;
-            return '<tbody class="wd-day"><tr><th colspan="8" scope="rowgroup"><b>' + dayName(d.date) + " " + dmy(d.date) + "</b><span>" + [ins ? ins + " إيداع" : "", outs ? outs + " سحب" : ""].filter(Boolean).join("، ") + "</span></th></tr></tbody>" + d.rows.map(function (r) { return moveHtml(r, after); }).join("");
+            return '<tbody class="wd-day"><tr><th colspan="9" scope="rowgroup"><b>' + dayName(d.date) + " " + dmy(d.date) + "</b><span>" + [ins ? ins + " إيداع" : "", outs ? outs + " سحب" : ""].filter(Boolean).join("، ") + "</span></th></tr></tbody>" + d.rows.map(function (r) { return moveHtml(r, after); }).join("");
         }).join("") + "</table></div>" + (rows.length >= LIMIT ? '<p class="wd-empty">يعرض آخر ' + LIMIT + " حركة.</p>" : "");
     }
     function leftHtml(n) {
@@ -325,10 +328,10 @@
         o.innerHTML = '<form class="wd-modal" role="dialog" aria-modal="true" aria-labelledby="wdFormT" novalidate><header><h3 id="wdFormT">' + (r ? "تعديل الحركة" : "تسجيل حركة") + '</h3><button type="button" class="wd-icon" aria-label="إغلاق" onclick="wdClose()">' + svg("x") + "</button></header><div class=\"wd-fields\">" +
             '<div class="wd-seg" role="group" aria-label="نوع الحركة"><button type="button" data-k="take" onclick="wdKind(\'take\')">سحب</button><button type="button" data-k="in" onclick="wdKind(\'in\')">إيداع</button></div>' +
             '<div class="wd-grid"><div class="wd-when"><label>التاريخ<input type="date" id="wdDate" max="' + today() + '" value="' + esc(r ? r.date : today()) + '"></label><label>الوقت<input type="time" id="wdTime" value="' + (r ? timeOf(r) : nowTime()) + '"></label></div><label>الشخص المستلم<input id="wdReceiver" list="wdPeople" maxlength="60" value="' + esc(r ? r.receiver : kind === "in" ? me() : "") + '"></label>' +
-            '<label><span id="wdWhere"></span><input id="wdDest" list="wdDests" maxlength="80" value="' + esc(r ? r.dest : "") + '"></label><label>رقم الوصل (اختياري)<input id="wdRef" maxlength="30" value="' + esc(r ? r.ref : "") + '"></label></div>' +
+            '<label><span id="wdWhere"></span><input id="wdDest" list="wdDests" maxlength="80" value="' + esc(r ? r.dest : "") + '"></label><label><span id="wdStoreL"></span><input id="wdStore" list="wdStores" maxlength="60" placeholder="مثال: كرفان 6م" value="' + esc(r ? r.store : lastStore()) + '"></label><label>رقم الوصل (اختياري)<input id="wdRef" maxlength="30" value="' + esc(r ? r.ref : "") + '"></label></div>' +
             '<fieldset><legend>المواد</legend><div id="wdRows">' + ((r ? r.items : [pick ? { name: pick.name, unit: pick.unit, qty: "" } : null]).map(rowHtml).join("")) + '</div><button type="button" class="wd-add" onclick="wdRowAdd()">إضافة مادة جديدة</button><div id="wdPick"></div></fieldset>' +
             '<label>ملاحظة (اختياري)<input id="wdNote" maxlength="300" value="' + esc(r ? r.note : "") + '"></label>' +
-            dl("wdNames", byItem(rows).map(function (x) { return x.name; })) + dl("wdUnits", uniq(UNITS.concat(byItem(rows).map(function (x) { return x.unit; })))) + dl("wdPeople", uniq(rows.map(function (x) { return x.receiver; }))) + dl("wdDests", uniq(rows.map(function (x) { return x.dest; }))) +
+            dl("wdNames", byItem(rows).map(function (x) { return x.name; })) + dl("wdUnits", uniq(UNITS.concat(byItem(rows).map(function (x) { return x.unit; })))) + dl("wdPeople", uniq(rows.map(function (x) { return x.receiver; }))) + dl("wdStores", uniq(rows.map(function (x) { return x.store; }).concat(STORES))) + dl("wdDests", uniq(rows.map(function (x) { return x.dest; }))) +
             '<p class="wd-err" id="wdErr" role="alert"></p></div><footer><button class="wd-btn" id="wdSave">حفظ</button><button type="button" class="wd-btn is-quiet" onclick="wdClose()">رجوع</button></footer></form>';
         o.firstChild.addEventListener("submit", save);
         // Enter داخل المواد يضيف سطراً جديداً بدل الحفظ
@@ -355,6 +358,7 @@
         if (!editing && k !== formKind) { if (k === "in" && !w.value) w.value = mine; else if (k !== "in" && w.value === mine) w.value = ""; }
         formKind = k;
         document.querySelectorAll(".wd-seg [data-k]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.k === k); });
+        $("wdStoreL").textContent = k === "in" ? "دخلت لأي مخزن" : "طلعت من أي مخزن";
         $("wdWhere").textContent = k === "in" ? "المصدر (اختياري)" : "الجهة (اختياري)";
         $("wdDest").placeholder = k === "in" ? "مثال: الشركة" : "مثال: المطبخ";
         $("wdSave").textContent = k === "in" ? "حفظ الإيداع" : "حفظ السحب";
@@ -393,7 +397,7 @@
     root.wdRowDel = function (b) { var r = b.closest(".wd-row"); if ($("wdRows").children.length > 1) r.remove(); else r.querySelectorAll(".n,.q").forEach(function (i) { i.value = ""; }); showLeft(); };
 
     function read() {
-        var out = { kind: formKind, date: $("wdDate").value, time: $("wdTime").value, receiver: $("wdReceiver").value.trim(), dest: $("wdDest").value.trim(), ref: $("wdRef").value.trim(), note: $("wdNote").value.trim(), items: [] };
+        var out = { kind: formKind, date: $("wdDate").value, time: $("wdTime").value, receiver: $("wdReceiver").value.trim(), dest: $("wdDest").value.trim(), store: $("wdStore").value.trim(), ref: $("wdRef").value.trim(), note: $("wdNote").value.trim(), items: [] };
         if (!/^\d{4}-\d{2}-\d{2}$/.test(out.date) || out.date > today()) return "اختر تاريخ صحيح، مو بعد اليوم.";
         if (!out.receiver) return "اكتب اسم الشخص المستلم.";
         var err = "";
@@ -431,6 +435,7 @@
                 rows.push(Object.assign({ id: ref.id, createdBy: me(), createdAt: now }, data));
             }
             log(id ? "edit" : "add", kindName(data) + " " + dmy(data.date) + " — " + data.receiver + ": " + summary(data));
+            if (!id) try { localStorage.setItem(STORE_KEY, data.store); } catch (x) {}
             root.wdClose();
             if (st.month) st.month = data.date.slice(0, 7);
             draw(); msg(id ? "تم حفظ التعديل" : data.kind === "in" ? "تم تسجيل الإيداع" : "تم تسجيل السحب");
@@ -453,10 +458,10 @@
     // ---------- الطباعة و Excel ----------
     function model() {
         var list = filterRows(rows, st), left = leftMap(rows), det = [];
-        byDay(list).reverse().forEach(function (d) { d.rows.forEach(function (r) { r.items.forEach(function (i) { det.push([dmy(r.date), time12(timeOf(r)), kindName(r), i.name, i.qty, i.unit, r.receiver || "", r.dest || "", r.ref || ""]); }); }); });
+        byDay(list).reverse().forEach(function (d) { d.rows.forEach(function (r) { r.items.forEach(function (i) { det.push([dmy(r.date), time12(timeOf(r)), kindName(r), i.name, i.qty, i.unit, r.store || "", r.receiver || "", r.dest || "", r.ref || ""]); }); }); });
         return {
             title: "كشف " + (st.kind === "in" ? "إيداع المواد" : st.kind ? "سحب المواد" : "سحب وإيداع المواد") + " — " + monthName(st.month), subtitle: list.length + " حركة" + (st.q ? "، بحث: " + st.q : ""),
-            sections: [{ heading: "التفاصيل", columns: ["التاريخ", "الوقت", "النوع", "المادة", "الكمية", "الوحدة", "المستلم", "الجهة أو المصدر", "رقم الوصل"], rows: det },
+            sections: [{ heading: "التفاصيل", columns: ["التاريخ", "الوقت", "النوع", "المادة", "الكمية", "الوحدة", "المخزن", "المستلم", "الجهة أو المصدر", "رقم الوصل"], rows: det },
                 { heading: "مجموع المواد", columns: ["المادة", "الوحدة", "الإيداع", "السحب", "الرصيد الآن"], rows: byItem(list).map(function (x) { return [x.name, x.unit, x.ins, x.outs, left[x.key] === undefined ? "بلا إيداع" : left[x.key]]; }), note: "الرصيد محسوب من كل الفترات." }]
         };
     }
@@ -466,7 +471,7 @@
     root.wdSlip = function (id) {
         var r = rows.find(function (x) { return x.id === id; }); if (!r) return;
         root.ReportKit.print({
-            title: "وصل " + kindName(r) + " مواد", subtitle: ["التاريخ: " + dayName(r.date) + " " + dmy(r.date) + (timeOf(r) ? "، " + time12(timeOf(r)) : ""), "المستلم: " + (r.receiver || "........................"), r.dest ? (isIn(r) ? "المصدر: " : "الجهة: ") + r.dest : "", r.ref ? "رقم الوصل: " + r.ref : ""].filter(Boolean).join("   |   "),
+            title: "وصل " + kindName(r) + " مواد", subtitle: ["التاريخ: " + dayName(r.date) + " " + dmy(r.date) + (timeOf(r) ? "، " + time12(timeOf(r)) : ""), "المستلم: " + (r.receiver || "........................"), r.store ? "المخزن: " + r.store : "", r.dest ? (isIn(r) ? "المصدر: " : "الجهة: ") + r.dest : "", r.ref ? "رقم الوصل: " + r.ref : ""].filter(Boolean).join("   |   "),
             sections: [{ heading: "المواد", columns: ["ت", "المادة", "الكمية", "الوحدة"], rows: r.items.map(function (i, n) { return [n + 1, i.name, fmt(i.qty), i.unit]; }), note: r.note ? "ملاحظة: " + r.note : "" }]
         });
     };
