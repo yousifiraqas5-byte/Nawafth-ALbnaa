@@ -217,9 +217,15 @@
     // حركتا البولبرن مسجلتان يدوياً بمعرّفات جديدة، فالبحث بالمادة والوقت لا بالمعرّف
     ] }, { mark: "seed-20261226-h", list: [], find: function (r) {
         return r.date === "2026-12-26" && /^13:1[78]$/.test(timeOf(r)) && r.items.length === 1 && norm(r.items[0].name) === norm("بولبرن عربة");
-    }, set: { time: "12:08" } }];
+    }, set: { time: "12:08" } }, { mark: "seed-20261226-i", list: [
+        // المطعم: من رد استاذ حيدر سلمان على نفس الرسالة
+        { id: "wa-20261226-13", receiver: "", dest: "المطعم", store: "مخزن المقيم", time: "15:00", note: "سلّمها بو امجد كهربائي", items: [{ name: "كلينكس صالة", qty: 6, unit: "عدد" }] }
+    ] }];
+    // حسابا المهندس يوسف (الاسم المعروض يتغيّر من شاشة الصلاحيات فلا يُعتمد عليه)
+    var OWNERS = ["yousif.altaee9@gmail.com", "yousifiraqas5@gmail.com"];
+    function isOwnerAccount() { return typeof currentUser !== "undefined" && !!currentUser && OWNERS.indexOf(String(currentUser.email || "").toLowerCase()) >= 0; }
     async function addGroups(out, fs) {
-        if (me() !== "مهندس يوسف" || !can("add")) return;
+        if (!isOwnerAccount() || !can("add")) return;
         for (var k = 0; k < GROUPS.length; k++) {
             var G = GROUPS[k];
             if (out.some(function (r) { return G.list.some(function (g) { return g.id === r.id; }); })) continue;
