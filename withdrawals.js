@@ -268,7 +268,7 @@
         body.innerHTML = st.tab === "items" ? itemsHtml(byItem(period, st.q), leftMap(rows)) : listHtml(filterRows(rows, st));
     }
     // مخازن الموقع + الكرفان؛ وأي اسم ينكتب ينضاف للاختيارات. آخر مخزن استعمله نفس الجهاز ينحط وحده
-    var STORES = ["مخزن المقيم", "كرفان 6م", "حاوية رقم 1", "حاوية رقم 2", "حاوية رقم 3", "حاوية رقم 4", "حاوية رقم 5", "حاوية رقم 6", "القاعة", "مخزن بناية 6"], STORE_KEY = "wdStore";
+    var STORES = ["مخزن المقيم", "مخزن كرفان 6 متر", "حاوية رقم 1", "حاوية رقم 2", "حاوية رقم 3", "حاوية رقم 4", "حاوية رقم 5", "حاوية رقم 6", "القاعة", "مخزن بناية 6"], STORE_KEY = "wdStore";
     function lastStore() { try { return localStorage.getItem(STORE_KEY) || ""; } catch (e) { return ""; } }
     function kindName(r) { return isIn(r) ? "إيداع" : "سحب"; }
     function emptyHtml() {
@@ -336,7 +336,7 @@
         o.innerHTML = '<form class="wd-modal" role="dialog" aria-modal="true" aria-labelledby="wdFormT" novalidate><header><h3 id="wdFormT">' + (r ? "تعديل الحركة" : "تسجيل حركة") + '</h3><button type="button" class="wd-icon" aria-label="إغلاق" onclick="wdClose()">' + svg("x") + "</button></header><div class=\"wd-fields\">" +
             '<div class="wd-seg" role="group" aria-label="نوع الحركة"><button type="button" data-k="take" onclick="wdKind(\'take\')">سحب</button><button type="button" data-k="in" onclick="wdKind(\'in\')">إيداع</button></div>' +
             '<div class="wd-grid"><div class="wd-when"><label>التاريخ<input type="date" id="wdDate" max="' + today() + '" value="' + esc(r ? r.date : today()) + '"></label><label>الوقت<input type="time" id="wdTime" value="' + (r ? timeOf(r) : nowTime()) + '"></label></div><label>الشخص المستلم<input id="wdReceiver" list="wdPeople" maxlength="60" value="' + esc(r ? r.receiver : kind === "in" ? me() : "") + '"></label>' +
-            '<label><span id="wdWhere"></span><input id="wdDest" list="wdDests" maxlength="80" value="' + esc(r ? r.dest : "") + '"></label><label><span id="wdStoreL"></span><input id="wdStore" list="wdStores" maxlength="60" placeholder="مثال: كرفان 6م" value="' + esc(r ? r.store : lastStore()) + '"></label><label>رقم الوصل (اختياري)<input id="wdRef" maxlength="30" value="' + esc(r ? r.ref : "") + '"></label></div>' +
+            '<label><span id="wdWhere"></span><input id="wdDest" list="wdDests" maxlength="80" value="' + esc(r ? r.dest : "") + '"></label><label><span id="wdStoreL"></span><input id="wdStore" list="wdStores" maxlength="60" placeholder="مثال: مخزن كرفان 6 متر" value="' + esc(r ? r.store : lastStore()) + '"></label><label>رقم الوصل (اختياري)<input id="wdRef" maxlength="30" value="' + esc(r ? r.ref : "") + '"></label></div>' +
             '<fieldset><legend>المواد</legend><div id="wdRows">' + ((r ? r.items : [pick ? { name: pick.name, unit: pick.unit, qty: "" } : null]).map(rowHtml).join("")) + '</div><button type="button" class="wd-add" onclick="wdRowAdd()">إضافة مادة جديدة</button><div id="wdPick"></div></fieldset>' +
             '<label>ملاحظة (اختياري)<input id="wdNote" maxlength="300" value="' + esc(r ? r.note : "") + '"></label>' +
             dl("wdNames", byItem(rows).map(function (x) { return x.name; })) + dl("wdUnits", uniq(UNITS.concat(byItem(rows).map(function (x) { return x.unit; })))) + dl("wdPeople", uniq(rows.map(function (x) { return x.receiver; }))) + dl("wdStores", uniq(rows.map(function (x) { return x.store; }).concat(STORES))) + dl("wdDests", uniq(rows.map(function (x) { return x.dest; }))) +

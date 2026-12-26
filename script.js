@@ -362,6 +362,8 @@ const INVENTORY_LOCATIONS = {
     containers: { name: "سجلات الحاويات السابقة", icon: "🗂️", sub: "حركات مسجلة قبل ترقيم الحاويات", group: "containers" },
     hall: { name: "القاعة", icon: "🏭", sub: "مخزن القاعة" },
     building6: { name: "مخزن بناية 6", icon: "🏢", sub: "مخزن بناية 6" },
+    resident: { name: "مخزن المقيم", icon: "🏠", sub: "مواد مخزن المقيم" },
+    caravan6: { name: "مخزن كرفان 6 متر", icon: "🚐", sub: "مواد كرفان 6 متر" },
     kitchen: { name: "المطبخ", icon: "🍽️", sub: "إدارة ومتابعة المطبخ" }
 };
 
