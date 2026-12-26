@@ -170,7 +170,7 @@
     var EMS_WRITERS = ["yousif.altaee9@gmail.com", "ems-sync@nawafth.local"];
     function canUpload() {
         var u = (typeof currentUser !== "undefined" && currentUser) || (window.firebaseAuth && window.firebaseAuth.currentUser);
-        var em = u && u.email ? String(u.email).toLowerCase() : "";
+        var em = (window.permViewAsEmail && window.permViewAsEmail()) || (u && u.email ? String(u.email).toLowerCase() : "");
         return EMS_WRITERS.indexOf(em) !== -1 || !!(window.permIsAdmin && window.permIsAdmin());
     }
     function uploadHtml() {

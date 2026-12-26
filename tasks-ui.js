@@ -26,7 +26,7 @@
     // settings/taskEngineers = { map: { "م. نور": "email@..." } }. قبل إنشاء هذا الربط يبقى السلوك القديم.
     // بعد إنشائه: لا ينفّذ إجراءات على مهام مهندس إلا حسابه المربوط أو المدير.
     var engMap = null;
-    function myEmail() { var u = window.firebaseAuth && window.firebaseAuth.currentUser; return u && u.email ? String(u.email).trim().toLowerCase() : ""; }
+    function myEmail() { var va = window.permViewAsEmail && window.permViewAsEmail(); if (va) return va; var u = window.firebaseAuth && window.firebaseAuth.currentUser; return u && u.email ? String(u.email).trim().toLowerCase() : ""; }
     function isAdminUser() { return typeof window.permIsAdmin === "function" && !!window.permIsAdmin(); }
     function mayAct(t) {
         if (!t) return false;

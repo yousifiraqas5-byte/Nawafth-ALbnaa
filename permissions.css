@@ -156,3 +156,7 @@ html:not(.perms-ready) #homePage .main-grid::before {
 
 #permissionsPage .perms-table tr.perms-extra td{text-align:right;background:#f6faf8;padding:6px 14px}
 #permissionsPage .perms-sub{margin:0;font-weight:600;color:#14603b}
+/* شريط «تشوف الموقع مثل …» */
+.viewas-bar{position:fixed;inset-inline:0;bottom:0;z-index:2147483000;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 16px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#7c2d12;color:#fff;font-size:14px;font-weight:600}
+.viewas-bar button{border:0;border-radius:8px;padding:8px 14px;background:#fff;color:#7c2d12;font:inherit;font-weight:800;cursor:pointer}
+body.has-viewas{padding-bottom:70px}

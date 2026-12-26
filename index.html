@@ -6,6 +6,14 @@
 
   <meta charset="UTF-8">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<script>
+/* وضع «شوف الموقع مثله»: مكتبة Firestore بنسخة قراءة فقط لهذا التبويب (انظر firestore-readonly.js) */
+try { if (sessionStorage.getItem("viewAs")) (function () {
+  var u = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js", ro = new URL("firestore-readonly.js", document.baseURI).href;
+  var m = { imports: {}, scopes: {} }, s = document.createElement("script"), own = {}; own[u] = u; m.imports[u] = ro; m.scopes[ro] = own;
+  s.type = "importmap"; s.textContent = JSON.stringify(m); document.head.appendChild(s);
+})(); } catch (e) {}
+</script>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js">
