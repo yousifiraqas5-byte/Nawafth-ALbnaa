@@ -6328,6 +6328,8 @@ FIREBASE
 
     }
 
+    // رقم الإصدار برابط الملف: كل تحديث يجيب النسخة الجديدة بدل المخزونة بالمتصفح
+    const __ver = "?v=" + ((window.APP_VERSION && window.APP_VERSION.version) || "");
     // ملفات الأقسام الثانوية: تُحمَّل بعد script.js بالتوازي وتُنفَّذ بنفس الترتيب
     window.__lazyDone = false;
     window.__loadLazy = function () {
@@ -6340,7 +6342,7 @@ FIREBASE
       };
       list.forEach(function (f) {
         var s = document.createElement("script");
-        s.src = f;
+        s.src = f + __ver;
         s.async = false;
         s.onload = s.onerror = function () { if (--left === 0) done(); };
         document.body.appendChild(s);
@@ -6353,7 +6355,7 @@ FIREBASE
       );
 
     script.src =
-      "script.js";
+      "script.js" + __ver;
 
     script.onload =
       function() {

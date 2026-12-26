@@ -1,9 +1,9 @@
 {
   "hosting": {
     "public": ".",
-      "ignore": [
-        ".git/**",
-        "firebase.json",
+    "ignore": [
+      ".git/**",
+      "firebase.json",
       "firestore.rules",
       ".firebaserc",
       "**/.*",
@@ -21,6 +21,24 @@
       }
     ],
     "headers": [
+      {
+        "source": "**/*.@(html|js|css|json)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "/",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
       {
         "source": "firebase-messaging-sw.js",
         "headers": [
