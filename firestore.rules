@@ -195,6 +195,16 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // مخزن المطبخ: قائمة المواد + وثيقة لكل شهر (الإضافة لليوم تحديث على وثيقة الشهر)
+    match /kitchen_meta/{documentId} {
+      allow read: if canRead('kitchen');
+      allow create, update: if canWrite('kitchen', 'add') || canWrite('kitchen', 'edit');
+    }
+    match /kitchen_months/{documentId} {
+      allow read: if canRead('kitchen');
+      allow create, update: if canWrite('kitchen', 'add') || canWrite('kitchen', 'edit') || canWrite('kitchen', 'delete');
+    }
+
     // سحب مواد (ضمن المخازن): المواد المسحوبة من الشركة للموقع
     match /company_withdrawals/{documentId} {
       allow read: if canRead('withdrawals');

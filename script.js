@@ -1394,9 +1394,7 @@ function openWarehouse(locationKey) {
     showInventory(locationKey);
 }
 
-function openKitchen() {
-    showInventory("kitchen");
-}
+// قسم المطبخ: kitchen.js (openKitchen). السجل السابق يبقى للعرض عبر showInventory("kitchen")
 
 function showInventory(locationKey) {
     if (!INVENTORY_LOCATIONS[locationKey]) {
@@ -1423,8 +1421,8 @@ function showInventory(locationKey) {
     const backButton = document.getElementById("inventoryBackButton");
     if (backButton) {
         if (locationKey === "kitchen") {
-            backButton.textContent = "→ النظام";
-            backButton.setAttribute("onclick", "openSystem()");
+            backButton.textContent = "→ المطبخ";
+            backButton.setAttribute("onclick", "openKitchen()");
         } else if (location.group === "containers") {
             backButton.textContent = "→ الحاويات";
             backButton.setAttribute("onclick", "openContainers()");
@@ -1437,6 +1435,9 @@ function showInventory(locationKey) {
     // زر تصدير Excel يظهر لمخازن الحاويات فقط
     const cexBtn = document.getElementById("cexBtn");
     if (cexBtn) cexBtn.style.display = location.group === "containers" ? "inline-flex" : "none";
+
+    // سجل المطبخ السابق للعرض فقط: الإدخال صار من kitchen.js
+    document.querySelectorAll("#inventoryPage .add-material-button, #inventoryPage .withdraw-material-button").forEach(b => { b.style.display = locationKey === "kitchen" ? "none" : ""; });
 
     closeMaterialForm();
 

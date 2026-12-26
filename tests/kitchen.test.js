@@ -1,0 +1,11 @@
+const assert = require("node:assert/strict"), K = require("../kitchen.js");
+assert.equal(K.parseQty("١٢٫٥"), 12.5); assert.equal(K.parseQty(""), 0); assert.equal(K.parseQty("abc"), null); assert.equal(K.parseQty("1,500"), 1500);
+const d = 46000, f = K.fromExcel({ info: [["خس", "عدد", 2], ["نومي بصرة", "كيلو", 1], ["نومي بصرة ", "كيلو", 3]], in: [[d, "خس", "عدد", 6, null, 46100], [d, "خيار", "كيلو", "خيار"], [d + 1, "خس ", "عدد", 4]], out: [[d, "خس", "عدد", 6], [null, "خس", "عدد", 1, "حرس"], [d + 1, "برغر", "علبة", 2]], ret: [[d + 1, "خس", "عدد", 1]] }, {});
+assert.deepEqual([f.count, f.issues.length, f.merged.length, f.added], [{ in: 2, out: 3, ret: 1 }, 2, 1, ["برغر"]]);
+const m = K.mergeMonths({}, f.months).months, days = K.daysOf(m), T = K.totals(f.items, days);
+assert.deepEqual([T.k1.open, T.k1.in, T.k1.out, T.k1.ret, T.k1.bal], [2, 10, 7, 1, 6]); assert.equal(T.k2.open, 4); assert.equal(T.k3.bal, -2);
+assert.equal(days[0].date, "2025-12-09"); assert.equal(days[0].in.x2.e, "2026-03-19"); assert.equal(K.habits(days, "in", "2026-01-01").k1.last, 4);
+const e = { "2025-12": { d: { d09: { s: 1, in: { mk1: { i: "k1", q: 9 } } } } } }, g = K.mergeMonths(e, f.months); assert.deepEqual(g.kept, ["2025-12-09"]); assert.equal(g.months["2025-12"].d.d09.in.mk1.q, 9);
+const dd = [1, 2, 3].map(n => ({ date: "2026-01-0" + n, in: { a: { i: "k", q: 5 }, b: { i: "z", q: 5 } }, out: { a: { i: "k", q: 5 } }, ret: {} })); assert.deepEqual(K.sameDay(dd, "2026-01-09"), { k: true });
+assert.deepEqual(K.expiring([{ in: { a: { i: "k", q: 5, e: "2026-02-01" } } }, { in: { a: { i: "k", q: 4, e: "2027-02-01" } } }], { k: { bal: 6 } }, "2026-03-01").map(x => x.q), [2]);
+console.log("kitchen: ok");
