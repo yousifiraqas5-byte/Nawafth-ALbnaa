@@ -132,7 +132,13 @@
         });
         return { months: out, kept: kept };
     }
-    var Calc = { norm: norm, parseQty: parseQty, daysOf: daysOf, totals: totals, habits: habits, sameDay: sameDay, dailyUse: dailyUse, expiring: expiring, fromExcel: fromExcel, mergeMonths: mergeMonths };
+    // المواد فقط: رصيد أول المدة = آخر رصيد بالملف؛ الناقص بالحساب يبدأ من صفر
+    function balancesOnly(file) {
+        var T = totals(file.items, daysOf(mergeMonths({}, file.months).months)), out = {}, neg = [];
+        Object.keys(file.items).forEach(function (k) { var x = file.items[k], b = T[k].bal; if (x.f) { out[k] = x; return; } if (b < 0) neg.push(x.n + " " + b); out[k] = { n: x.n, u: x.u, o: Math.max(0, b) }; });
+        return { items: out, neg: neg };
+    }
+    var Calc = { balancesOnly: balancesOnly, norm: norm, parseQty: parseQty, daysOf: daysOf, totals: totals, habits: habits, sameDay: sameDay, dailyUse: dailyUse, expiring: expiring, fromExcel: fromExcel, mergeMonths: mergeMonths };
     if (typeof module === "object" && module.exports) { module.exports = Calc; return; }
     root.KitchenCalc = Calc;
 
@@ -473,10 +479,11 @@
             var X = await xlsx(), wb = X.read(await f.arrayBuffer(), { type: "array" }), get = function (n) { var k = wb.SheetNames.find(function (s) { return norm(s) === norm(n); }); return k && X.utils.sheet_to_json(wb.Sheets[k], { header: 1, raw: true, blankrows: true }).slice(1); };
             var s = { info: get("معلومات"), in: get("المشتريات"), out: get("المصروف"), ret: get("الراجع") };
             if (!s.info || !s.in || !s.out || !s.ret) { msg("الملف لازم بيه أوراق: معلومات، المشتريات، المصروف، الراجع", "error"); return; }
-            pending = fromExcel(s, items); pending.mix = mergeMonths(months, pending.months);
+            pending = fromExcel(s, items); pending.mix = mergeMonths(months, pending.months); pending.only = balancesOnly(pending);
         } catch (e) { console.error("kitchen import", e); msg("ما كدرت أقرأ الملف", "error"); return; }
         var p = pending;
-        modal("إضافة من Excel", '<p class="kt-sum"><span>المواد <b>' + Object.keys(p.items).length + "</b></span><span>الوارد <b>" + fmt(p.count.in) + "</b></span><span>المصروف <b>" + fmt(p.count.out) + "</b></span><span>الراجع <b>" + fmt(p.count.ret) + "</b></span></p><p>من " + dmy(p.days[0]) + " إلى " + dmy(p.days[p.days.length - 1]) + ".</p>" + (p.mix.kept.length ? "<p>" + p.mix.kept.length + " يوم مدخل بالموقع يبقى مثل ما هو.</p>" : "") + issuesHtml(p), '<button type="button" class="kt-btn" id="ktDo" onclick="ktImportDo()">إضافة الكل</button><button type="button" class="kt-btn is-quiet" onclick="ktClose()">رجوع</button>');
+        modal("إضافة من Excel", '<p class="kt-sum"><span>المواد <b>' + Object.keys(p.items).length + "</b></span><span>الوارد <b>" + fmt(p.count.in) + "</b></span><span>المصروف <b>" + fmt(p.count.out) + "</b></span><span>الراجع <b>" + fmt(p.count.ret) + "</b></span></p><p>من " + dmy(p.days[0]) + " إلى " + dmy(p.days[p.days.length - 1]) + ".</p>" + (p.mix.kept.length ? "<p>" + p.mix.kept.length + " يوم مدخل بالموقع يبقى مثل ما هو.</p>" : "") +
+            (days.length ? "" : '<fieldset class="kt-opt"><legend>شنو تضيف؟</legend><label><input type="radio" name="ktMode" value="all" checked><span><b>المواد وكل الحركات القديمة</b>وتشتغل «آخر مرة» والمواد المعتادة من أول يوم</span></label><label><input type="radio" name="ktMode" value="items"><span><b>المواد وآخر رصيد إلها فقط</b>بدون الحركات القديمة' + (p.only.neg.length ? "، والناقص بالحساب يبدأ من صفر: " + esc(p.only.neg.join("، ")) : "") + "</span></label></fieldset>") + issuesHtml(p), '<button type="button" class="kt-btn" id="ktDo" onclick="ktImportDo()">إضافة</button><button type="button" class="kt-btn is-quiet" onclick="ktClose()">رجوع</button>');
     };
     function issuesHtml(p) {
         return (p.issues.length ? "<details><summary>" + p.issues.length + " سطر بيه نقص بالملف</summary><ul>" + p.issues.map(function (x) { return "<li>" + AR[x.t] + "، سطر " + x.row + (x.date ? "، " + dmy(x.date) : "") + "، " + esc(x.name) + ": " + x.why + "</li>"; }).join("") + "</ul></details>" : "") +
@@ -484,13 +491,14 @@
     }
     root.ktImportDo = async function () {
         var p = pending; if (!p) return; $("ktDo").disabled = true;
+        var mode = document.querySelector('[name="ktMode"]:checked'), only = mode && mode.value === "items", list = only ? p.only.items : p.items, mix = only ? {} : p.mix.months;
         try {
             var fs = await getFs(), db = root.firebaseDb, b = fs.writeBatch(db);
-            b.set(fs.doc(db, META, "items"), { m: p.items, updatedAt: fs.serverTimestamp() }, { merge: true });
-            Object.keys(p.mix.months).forEach(function (m) { b.set(fs.doc(db, COL, m), Object.assign({ updatedAt: fs.serverTimestamp() }, p.mix.months[m])); });
+            b.set(fs.doc(db, META, "items"), { m: list, updatedAt: fs.serverTimestamp() }, { merge: true });
+            Object.keys(mix).forEach(function (m) { b.set(fs.doc(db, COL, m), Object.assign({ updatedAt: fs.serverTimestamp() }, mix[m])); });
             await b.commit();
-            items = p.items; Object.assign(months, p.mix.months); pending = null; reindex(); st.view = "stock"; root.ktClose(); draw(); msg("تمت إضافة الملف");
-            log("add", "مخزن المطبخ من Excel: " + p.days.length + " يوم");
+            items = list; Object.assign(months, mix); pending = null; reindex(); st.view = "stock"; root.ktClose(); draw(); msg("تمت إضافة الملف");
+            log("add", "مخزن المطبخ من Excel: " + (only ? Object.keys(list).length + " مادة" : p.days.length + " يوم"));
         } catch (e) { console.error("kitchen import save", e); $("ktDo").disabled = false; msg(why(e), "error"); }
     };
     // نفس أوراق ملف الإكسل

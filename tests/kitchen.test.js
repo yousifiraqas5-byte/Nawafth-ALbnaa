@@ -8,4 +8,5 @@ assert.equal(days[0].date, "2025-12-09"); assert.equal(days[0].in.x2.e, "2026-03
 const e = { "2025-12": { d: { d09: { s: 1, in: { mk1: { i: "k1", q: 9 } } } } } }, g = K.mergeMonths(e, f.months); assert.deepEqual(g.kept, ["2025-12-09"]); assert.equal(g.months["2025-12"].d.d09.in.mk1.q, 9);
 const dd = [1, 2, 3].map(n => ({ date: "2026-01-0" + n, in: { a: { i: "k", q: 5 }, b: { i: "z", q: 5 } }, out: { a: { i: "k", q: 5 } }, ret: {} })); assert.deepEqual(K.sameDay(dd, "2026-01-09"), { k: true });
 assert.deepEqual(K.expiring([{ in: { a: { i: "k", q: 5, e: "2026-02-01" } } }, { in: { a: { i: "k", q: 4, e: "2027-02-01" } } }], { k: { bal: 6 } }, "2026-03-01").map(x => x.q), [2]);
+const bo = K.balancesOnly(f); assert.deepEqual([bo.items.k1.o, bo.items.k3.o, bo.neg], [6, 0, ["برغر -2"]]);
 console.log("kitchen: ok");
