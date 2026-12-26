@@ -1,0 +1,35 @@
+# نشر تلقائي على Firebase Hosting مع كل رفع على main (بلا فتح أي نافذة على الحاسبة).
+# يحتاج السر FIREBASE_SERVICE_ACCOUNT_NAWAFTH_ALBNAA (يضيفه الأمر: firebase init hosting:github). بدونه يتخطى النشر.
+# قواعد Firestore لا تُنشر من هنا.
+name: Firebase Hosting
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  checks: write
+concurrency:
+  group: firebase-hosting
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_NAWAFTH_ALBNAA }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secret
+        if: env.KEY == ''
+        run: echo "::notice::Firebase secret is not set yet, skipping deploy."
+      - name: Tests
+        if: env.KEY != ''
+        run: for t in tests/*.test.js; do node "$t" || exit 1; done
+      - name: Deploy
+        if: env.KEY != ''
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_NAWAFTH_ALBNAA }}
+          channelId: live
+          projectId: nawafth-albnaa
