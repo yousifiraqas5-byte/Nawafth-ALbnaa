@@ -215,14 +215,17 @@
             return '<tbody class="wd-day"><tr><th colspan="8" scope="rowgroup"><b>' + dayName(d.date) + " " + dmy(d.date) + "</b><span>" + [ins ? ins + " إيداع" : "", outs ? outs + " سحب" : ""].filter(Boolean).join("، ") + "</span></th></tr></tbody>" + d.rows.map(function (r) { return moveHtml(r, left); }).join("");
         }).join("") + "</table></div>" + (rows.length >= LIMIT ? '<p class="wd-empty">يعرض آخر ' + LIMIT + " حركة.</p>" : "");
     }
-    function leftHtml(n, unit) {
-        if (n === undefined) return '<b class="is-zero"><small>بلا إيداع مسجل</small></b>';
-        return n < 0 ? '<b class="is-bad">' + fmt(-n) + " <small>" + esc(unit) + " سحب زيادة</small></b>" : '<b class="' + (n ? "" : "is-zero") + '">' + fmt(n) + " <small>" + esc(unit) + "</small></b>";
+    function leftHtml(n) {
+        if (n === undefined) return '<b class="is-zero">بلا رصيد</b>';
+        return n < 0 ? '<b class="is-bad">' + fmt(-n) + " سحب زيادة</b>" : "<b>" + fmt(n) + "</b>";
     }
+    // سطر لكل مادة؛ الضغط عليه يفتح حركاتها وأزرار السحب والإيداع
     function itemsHtml(items, left) {
         if (!items.length) return emptyHtml();
-        return '<div class="wd-panel"><div class="wd-cols" aria-hidden="true"><span>المادة</span><span>الإيداع</span><span>السحب</span><span>الرصيد الآن</span></div>' + items.map(function (x) {
-            return "<details><summary><span>" + esc(x.name) + '</span><b data-l="الإيداع">' + fmt(x.ins) + " <small>" + esc(x.unit) + '</small></b><b data-l="السحب">' + fmt(x.outs) + " <small>" + esc(x.unit) + '</small></b><i data-l="الرصيد الآن">' + leftHtml(left[x.key], x.unit) + "</i></summary><ul>" +
+        var num = function (l, n, c) { return '<b class="' + (n ? c : "is-zero") + '" data-l="' + l + '">' + (n ? fmt(n) : "0") + "</b>"; };
+        return '<div class="wd-panel wd-items"><div class="wd-cols" aria-hidden="true"><span>المادة</span><span>الوحدة</span><span>الإيداع</span><span>السحب</span><span>الرصيد الآن</span><span>آخر حركة</span></div>' + items.map(function (x) {
+            var z = x.moves.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; })[0];
+            return "<details><summary><span>" + esc(x.name) + "</span><small>" + esc(x.unit) + "</small>" + num("إيداع", x.ins, "is-ins") + num("سحب", x.outs, "is-outs") + '<i data-l="الرصيد">' + leftHtml(left[x.key]) + "</i><em>" + (z ? dmy(z.date) + (z.receiver ? "، " + esc(z.receiver) : "") : "") + "</em></summary><ul>" +
                 x.moves.map(function (m) { return "<li><span>" + (m.in ? "إيداع " : "سحب ") + dmy(m.date) + (m.receiver ? "، استلمها " + esc(m.receiver) : "") + (m.dest ? "، " + esc(m.dest) : "") + "</span><b>" + (m.in ? "+" : "−") + fmt(m.qty) + " <small>" + esc(x.unit) + "</small></b></li>"; }).join("") + "</ul>" + (can("add") ? '<p class="wd-itemacts" data-key="' + esc(x.key) + '"><button type="button" class="wd-btn" onclick="wdForm(\'take\',null,this.parentNode.dataset.key)">سحب من هاي المادة</button><button type="button" class="wd-btn is-in" onclick="wdForm(\'in\',null,this.parentNode.dataset.key)">' + (left[x.key] === undefined ? "إضافة رصيد" : "إيداع") + "</button></p>" : "") + "</details>";
         }).join("") + '</div><p class="wd-empty is-note">الإيداع والسحب للفترة المختارة، والرصيد محسوب من كل الفترات.</p>';
     }
