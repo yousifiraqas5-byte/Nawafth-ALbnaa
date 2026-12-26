@@ -1,8 +1,8 @@
 /* ============================================================
- * engineer-reports.js — تقارير المهندسين (قسم التقارير): كل اسم وتقاريره حسب أيام النشر بكروب «تقارير الصيانة»
+ * engineer-reports.js — تقارير المهندسين (قسم التقارير): كل اسم وتقاريره حسب التاريخ المكتوب بالتقرير، من كروب «تقارير الصيانة»
  * المصدر: ملف تصدير المحادثة من واتساب (zip أو txt) يستورده المدير من الموقع. التقارير لا تُحفظ بملفات الموقع
  * (الموقع ومستودعه مكشوفان)، بل في مجموعة reports المحمية بنفس صلاحية القسم:
- *   wa_index             { wa: true, people: [{ k, n, first, last, months: { "YYYY-MM": العدد } }] }
+ *   wa_index             { wa: true, v: 2, people: [{ k, n, w: عدد الأعمال, top: أكثر 3 مواضيع, first, last, months: { "YYYY-MM": العدد } }] }
  *   wa_<k>_<YYYY-MM>     { wa: true, person: k, month, list: [{ d: تاريخ النشر, t: "HH:MM", x: النص }] }
  * هذه الوثائق بلا حقل date، فلا تدخل باستعلام «التقارير اليومية» العادية في script.js.
  * إعادة الاستيراد تضيف الجديد فقط ولا تكرر ولا تحذف.   الدوال النقية: node tests/engineer-reports.test.js
@@ -41,17 +41,78 @@
         if (t.length < 45) return false;
         return n >= 2 || (titled && (lines >= 2 || t.length > 60)) || lines >= 4 || (lines >= 3 && /\d\s*[\/._\-]\s*\d/.test(t));
     }
+    // الأعمال نفسها: كل سطر مرقّم أو منقّط مع تكملته، وبلا ترقيم كل سطر عمل
+    var NUM = /^[ \t]*[\d٠-٩]{1,2}[ \t]*[.\-)–_](?![ \t]*[\d٠-٩]{1,2}[ \t]*[.\-\/_][ \t]*[\d٠-٩]{2})/, DOT = /^[ \t]*[•\-*.–][ \t]*[\p{L}\d]/u;
+    function items(t) {
+        var lines = t.split("\n"), re = lines.some(function (l) { return NUM.test(l); }) ? NUM : lines.some(function (l) { return DOT.test(l); }) ? DOT : null, out = [];
+        if (!re) return plain(t).filter(real);
+        lines.forEach(function (l) { if (re.test(l)) out.push(l); else if (out.length && real(l)) out[out.length - 1] += "\n" + l; });
+        out = out.map(function (l) { return l.replace(re === NUM ? /^[ \t]*[\d٠-٩]{1,2}[ \t]*[.\-)–_]\s*/ : /^[ \t]*[•\-*.–]\s*/, ""); }).filter(real);
+        return out;
+    }
+    // سطر فارغ أو عنوان شفت/فترة أو تاريخ ليس عملاً
+    function real(l) { return /\p{L}{2}/u.test(l) && !/^[^\p{L}]*(ال)?(شفت|فترة|أعمال|اعمال|تاريخ|صباحي|مسائي|يوم)[^\n]{0,14}$/u.test(l); }
     // عدد الأعمال المكتوبة = الأسطر المرقّمة أو المنقّطة
-    function tasks(t) {
-        var n = marked(t); if (n) return n;
-        // بلا ترقيم: كل سطر عمل، ما عدا العنوان وأسطر اليوم والتاريخ
-        return t.split("\n").filter(function (l, i) { return l.trim() && !(i === 0 && TITLE.test(l)) && !/^\s*(ل?يوم|اليوم|التاريخ|نواقص)?[\s:]*(السبت|الاحد|الأحد|الاثنين|الثلاثاء|الاربعاء|الأربعاء|الخميس|الجمعة)?[\s\d٠-٩\/._:\-]*$/.test(l); }).length;
+    function tasks(t) { return items(t).length; }
+    // بلا ترقيم: كل سطر عمل، ما عدا العنوان وأسطر اليوم والتاريخ
+    function plain(t) {
+        return t.split("\n").filter(function (l, i) { return l.trim() && !(i === 0 && TITLE.test(l)) && !/^\s*(ل?يوم|اليوم|التاريخ|نواقص)?[\s:]*(السبت|الاحد|الأحد|الاثنين|الثلاثاء|الاربعاء|الأربعاء|الخميس|الجمعة)?[\s\d٠-٩\/._:\-]*$/.test(l); });
     }
     var TITLE = /^[^\p{L}\d]*(ال)?(تقرير|موقف)/u;
     function marked(t) {
         var num = (t.match(/^[ \t]*[\d٠-٩]{1,2}[ \t]*[.\-)–_](?![ \t]*[\d٠-٩]{1,2}[ \t]*[.\-\/_][ \t]*[\d٠-٩]{2})/gm) || []).length;
         return num || (t.match(/^[ \t]*[•\-*.–][ \t]*[\p{L}\d]/gmu) || []).length;
     }
+    // ---------- تاريخ التقرير المكتوب بداخله ----------
+    // يُحسب من النص عند العرض، فيشمل المحفوظ سابقاً. d يبقى تاريخ النشر كما هو
+    var WD = [/ا[لأا]*[أا]حد(?!\p{L})/u, /ا[لأإا]*[ثت]نين/, /الثلاث|الاثلاث/, /[أا]ربعا/, /خميس/, /الجمع[ةه]/, /السبت/];
+    function west(t) { return t.replace(/[٠-٩]/g, function (c) { return c.charCodeAt(0) - 1632; }); }
+    function iso(y, m, d) { var t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCMonth() === m - 1 && t.getUTCDate() === d ? t.toISOString().slice(0, 10) : ""; }
+    function ago(post, n) { return new Date(Date.parse(post) - n * 864e5).toISOString().slice(0, 10); }
+    function written(x, post) {
+        var head = west(x).split("\n").filter(function (l) { return l.trim(); }).slice(0, 6).filter(function (l) { return !/^\s*(\d{1,2}\s*[.\-)–_]\s*[^\d\s]|[•\-*–]\s*\p{L})/u.test(l); });
+        var raw = null, line = "", best = "", i, days = [];
+        head.forEach(function (l) {
+            var m = raw ? null : /(?<![\d.\/])(\d{4}|\d{1,2})\s*[\/\\.\-_–]\s*(\d{1,2})(?:\s*[\/\\.\-_–]\s*(\d{4}|\d{1,2}))?(?!\d)/.exec(l);
+            if (m) { raw = m; line = l; }
+        });
+        if (raw) {   // يوم/شهر/سنة أو سنة/شهر/يوم أو شهر/يوم: الأقرب ليوم النشر وقبله
+            var a = +raw[1], b = +raw[2], c = raw[3] ? +raw[3] : 0, y = c > 31 ? c : c > 23 ? 2000 + c : +post.slice(0, 4);
+            (a > 31 ? [[a, b, c], [a, c, b]] : [[y, b, a], [y, a, b], [y - 1, b, a]]).forEach(function (v) {
+                var d = iso(v[0], v[1], v[2]);
+                if (d && d <= post && d >= ago(post, 7) && d > best) best = d;
+            });
+            // «24/9 - 26» تقرير لأكثر من يوم: آخر يوم مكتوب
+            var more = a > 31 && c ? /^(?:\s*[-–]\s*\d{1,2})+(?!\d)/.exec(line.slice(line.indexOf(raw[0]) + raw[0].length)) : null;
+            if (best && more) { var last = +more[0].match(/\d+/g).pop(); for (i = 0; i <= 7; i++) if (+ago(post, i).slice(8) === last && ago(post, i) > best) best = ago(post, i); }
+            if (best) return best;
+        } else line = head.filter(function (l) { return /يومي?\s*\d/.test(l); })[0] || "";
+        // شهر أو سنة مكتوبة غلط، أو تقرير لأكثر من يوم (20-21): آخر يوم مكتوب ضمن أسبوع النشر
+        if (raw && +raw[1] > 31 && raw[3]) days = [+raw[3]]; else days = (line.match(/\d+/g) || []).map(Number);
+        for (i = 0; i <= 7; i++) if (days.indexOf(+ago(post, i).slice(8)) >= 0) return ago(post, i);
+        // اسم اليوم فقط
+        var names = head.join("\n");
+        for (i = 0; i < 7; i++) if (WD[new Date(ago(post, i)).getUTCDay()].test(names)) return ago(post, i);
+        return post;
+    }
+    // نسخة للعرض: d = التاريخ المكتوب، p = تاريخ النشر
+    function dated(list) {
+        var out = [];
+        list.forEach(function (r) { parts(r.x).forEach(function (x) { out.push({ d: written(x, r.d), p: r.d, t: r.t, x: x }); }); });
+        return out;
+    }
+    // رسالة واحدة بداخلها تقارير أيام متعددة: تُفصل عند كل سطر تاريخ كامل
+    function parts(x) {
+        var out = [[]], n = 0;
+        x.split("\n").forEach(function (l) {
+            var w = west(l);
+            if (n > 3 && w.length < 90 && /\d{4}\s*[\/.\-]\s*\d{1,2}\s*[\/.\-]\s*\d{1,2}|\d{1,2}\s*[\/.\-]\s*\d{1,2}\s*[\/.\-]\s*\d{4}/.test(w) && /^[^\p{L}\d]*(يوم|ليوم|تقرير|التقرير|الخاص|موقف|\d+\s*[\/.\-][\s\d\/.\-]+$)/u.test(w)) { out.push([]); n = 0; }
+            if (l.trim()) n++;
+            out[out.length - 1].push(l);
+        });
+        return out.map(function (a) { return a.join("\n").trim(); }).filter(Boolean);
+    }
+
     // نص المحادثة ← { الاسم المختصر: [{ d, t, x }] } بترتيب النشر، بلا تكرار
     function parse(raw) {
         var s = clean(raw), re = /^\[(\d+)\/(\d+)\/(\d+)، (\d+):(\d+)(?::\d+)? (ص|م)\] ([^:\n]+): /gm, m, heads = [];
@@ -68,7 +129,7 @@
         });
         return { messages: heads.length, people: out, other: other };
     }
-    function sortList(l) { return l.sort(function (a, b) { return (a.d + a.t).localeCompare(b.d + b.t); }); }
+    function sortList(l) { return l.sort(function (a, b) { return (a.d + (a.p || "") + a.t).localeCompare(b.d + (b.p || "") + b.t); }); }
     // دمج الجديد مع المحفوظ: يرجع الوثائق التي تغيّرت فقط + الفهرس الجديد
     function merge(old, people) {
         var docs = {}, changed = {}, added = 0, index = [];
@@ -82,24 +143,37 @@
         });
         PEOPLE.forEach(function (p) {
             var months = {}, all = [];
-            Object.keys(docs).forEach(function (id) { if (id.indexOf(p.k + "_") === 0) { months[id.slice(-7)] = docs[id].length; all = all.concat(docs[id]); } });
+            Object.keys(docs).forEach(function (id) { if (id.indexOf(p.k + "_") === 0) all = all.concat(dated(docs[id])); });
             if (!all.length) return;
-            sortList(all); index.push({ k: p.k, n: p.n, first: all[0].d, last: all[all.length - 1].d, months: months });
+            sortList(all); all.forEach(function (r) { var m = r.d.slice(0, 7); months[m] = (months[m] || 0) + 1; }); var ws = works(p.k, all);
+            index.push({ k: p.k, n: p.n, w: ws.length, top: count(ws, "topic").slice(0, 3).map(function (t) { return t[0]; }), first: all[0].d, last: all[all.length - 1].d, months: months });
         });
         return { added: added, index: index, docs: Object.keys(changed).map(function (id) { return { id: "wa_" + id, person: id.slice(0, -8), month: id.slice(-7), list: sortList(docs[id]) }; }) };
     }
-    // الأيام الأحدث أولاً، وداخل اليوم حسب وقت النشر
+    // الأيام الأحدث أولاً (التاريخ المكتوب)، وداخل اليوم حسب وقت النشر
     function byDay(list) {
         var out = [], map = {};
         sortList(list.slice()).forEach(function (r) { if (!map[r.d]) out.unshift(map[r.d] = { d: r.d, items: [] }); map[r.d].items.push(r); });
         return out;
     }
-    // إحصائيات شخص من قائمة تقاريره. الانقطاع = أطول عدد أيام بين يومي نشر متتاليين
+    // إحصائيات شخص من قائمة تقاريره. الانقطاع = أطول عدد أيام بين تقريرين متتاليين
     function stats(list) {
         var days = byDay(list).map(function (g) { return g.d; }).reverse(), n = 0, gap = { n: 0, from: "", to: "" }, months = {};
         list.forEach(function (r) { var c = tasks(r.x), m = r.d.slice(0, 7); n += c; months[m] = months[m] || { reports: 0, tasks: 0 }; months[m].reports++; months[m].tasks += c; });
         for (var i = 1; i < days.length; i++) { var g = Math.round((Date.parse(days[i]) - Date.parse(days[i - 1])) / 864e5); if (g > gap.n) gap = { n: g, from: days[i - 1], to: days[i] }; }
         return { reports: list.length, days: days.length, tasks: n, perReport: list.length ? Math.round(n / list.length * 10) / 10 : 0, gap: gap, months: months, first: days[0] || "", last: days[days.length - 1] || "" };
+    }
+    // إحصائيات المحتوى: كم عمل بكل موضوع وإجراء ومكان، مرتبة من الأكثر. b = العمل بلا تكرار الحساب
+    function works(k, list) {
+        var T = topics(), out = [];
+        list.forEach(function (r) { items(r.x).forEach(function (x) { out.push({ d: r.d, x: x, topic: T.topic(k, x), action: T.action(x), place: T.places(x) }); }); });
+        return out;
+    }
+    function topics() { return root.EngTopics || require("./engineer-topics.js"); }
+    function count(ws, f) {
+        var c = {}, other = topics().OTHER;
+        ws.forEach(function (w) { [].concat(w[f]).forEach(function (n) { if (n) c[n] = (c[n] || 0) + 1; }); });
+        return Object.keys(c).map(function (n) { return [n, c[n]]; }).sort(function (a, b) { return (a[0] === other) - (b[0] === other) || b[1] - a[1]; });
     }
     function total(p) { return Object.keys(p.months).reduce(function (a, m) { return a + p.months[m]; }, 0); }
 
@@ -122,14 +196,14 @@
         throw new Error("no-chat");
     }
 
-    var Calc = { parse: parse, merge: merge, byDay: byDay, stats: stats, tasks: tasks, total: total, isReport: isReport, tidy: tidy, unzipText: unzipText, PEOPLE: PEOPLE };
+    var Calc = { parse: parse, merge: merge, byDay: byDay, stats: stats, written: written, dated: dated, works: works, count: count, items: items, tasks: tasks, total: total, isReport: isReport, tidy: tidy, unzipText: unzipText, PEOPLE: PEOPLE };
     if (typeof module === "object" && module.exports) { module.exports = Calc; return; }
 
     // ---------- الواجهة ----------
     var FS_URL = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js", COL = "reports";
     var DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
     var MONTHS = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];
-    var st = { people: null, failed: false, who: "", month: "", q: "", lists: {}, busy: false };
+    var st = { people: null, failed: false, who: "", month: "", all: true, f: null, works: null, more: {}, q: "", lists: {}, busy: false };
 
     function $(id) { return document.getElementById(id); }
     function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
@@ -146,15 +220,32 @@
         try {
             var fs = await import(FS_URL), s = await fs.getDoc(fs.doc(root.firebaseDb, COL, "wa_index"));
             st.people = s.exists() ? s.data().people || [] : []; st.failed = false;
+            if (st.people.length && s.data().v !== 2) refreshIndex(fs);
         } catch (e) { console.error("engineer reports", e); st.failed = true; }
         draw();
+    }
+    // فهرس محفوظ بتواريخ النشر (قبل الإصدار 176): يُعاد حسابه، ويحفظه المدير مرة واحدة
+    async function refreshIndex(fs) {
+        try {
+            var snap = await fs.getDocs(fs.query(fs.collection(root.firebaseDb, COL), fs.where("wa", "==", true))), old = [];
+            snap.forEach(function (d) { if (d.data().person) old.push(d.data()); });
+            var m = merge(old, {}); if (!m.index.length) return;
+            st.people = m.index; if (!st.who) draw();
+            if (admin()) await fs.setDoc(fs.doc(root.firebaseDb, COL, "wa_index"), { wa: true, v: 2, people: m.index, updatedAt: fs.serverTimestamp() });
+        } catch (e) { console.warn("engineer reports index", e); }
     }
     async function loadPerson(k) {
         if (st.lists[k]) return;
         try {
             var fs = await import(FS_URL), snap = await fs.getDocs(fs.query(fs.collection(root.firebaseDb, COL), fs.where("person", "==", k))), all = [];
             snap.forEach(function (d) { all = all.concat(d.data().list || []); });
-            st.lists[k] = all;
+            st.lists[k] = dated(all); st.works = null; sortList(st.lists[k]);
+            var p = (st.people || []).filter(function (x) { return x.k === k; })[0], s = stats(st.lists[k]);
+            if (p && s.reports) {   // الأعداد من التقارير نفسها حتى لو الفهرس قديم
+                p.first = s.first; p.last = s.last; p.months = {};
+                Object.keys(s.months).forEach(function (m) { p.months[m] = s.months[m].reports; });
+                if (!p.months[st.month] && st.who === k) st.month = p.last.slice(0, 7);
+            }
         } catch (e) { console.error("engineer reports", e); msg("تعذر تحميل التقارير", "error"); }
         if (st.who === k) draw();
     }
@@ -164,7 +255,7 @@
         if (!st.people) return '<p class="er-empty">جارٍ التحميل…</p>';
         if (!st.people.length) return '<p class="er-empty">لا توجد تقارير مستوردة بعد.' + (admin() ? " اضغط «استيراد من واتساب» واختر ملف محادثة كروب تقارير الصيانة." : "") + "</p>";
         return '<div class="er-people">' + st.people.slice().sort(function (a, b) { return total(b) - total(a); }).map(function (p) {
-            return '<button type="button" class="er-person" onclick="EngReports.open(\'' + p.k + "')\"><span><b>" + esc(p.n) + "</b><small>" + esc(spec(p.k)) + "</small></span><span class=\"er-n\"><b>" + total(p) + "</b><small>آخر تقرير " + dmy(p.last) + "</small></span></button>";
+            return '<button type="button" class="er-person" onclick="EngReports.open(\'' + p.k + "')\"><span><b>" + esc(p.n) + "</b><small>" + esc((p.top || []).join("، ") || spec(p.k)) + "</small></span><span class=\"er-n\"><b>" + total(p) + "</b><small>تقرير" + (p.w ? "، " + p.w.toLocaleString("en-US") + " عمل" : "") + "<br>آخرها " + dmy(p.last) + "</small></span></button>";
         }).join("") + "</div>";
     }
     function nextMonth(m) { var y = +m.slice(0, 4), n = +m.slice(5) + 1; return n > 12 ? y + 1 + "-01" : y + "-" + String(n).padStart(2, "0"); }
@@ -176,20 +267,42 @@
             var c = s.months[m] ? s.months[m].reports : 0;
             bars += '<button type="button" class="' + (m === st.month ? "is-on" : "") + '"' + (c ? "" : " disabled") + ' aria-label="' + monthName(m) + "، " + c + ' تقرير" onclick="EngReports.month(\'' + m + "')\"><b>" + c + '</b><i style="height:' + (c / top * 72).toFixed(0) + 'px"></i><span>' + +m.slice(5) + "</span></button>";
         }
-        return '<section class="er-stats"><dl>' + box("التقارير", s.reports) + box("أيام النشر", s.days) + box("الأعمال المكتوبة", s.tasks.toLocaleString("en-US"), "معدل " + s.perReport + " بالتقرير") +
+        return '<section class="er-stats"><dl>' + box("التقارير", s.reports) + box("أيام التقارير", s.days) + box("الأعمال المكتوبة", s.tasks.toLocaleString("en-US"), "معدل " + s.perReport + " بالتقرير") +
             box("أطول انقطاع", s.gap.n > 1 ? s.gap.n + " يوم" : "—", s.gap.n > 1 ? dmy(s.gap.from) + " إلى " + dmy(s.gap.to) : "") + "</dl>" +
-            '<h4>التقارير بكل شهر</h4><div class="er-bars">' + bars + "</div></section>";
+            '<h4>التقارير بكل شهر</h4><div class="er-bars">' + bars + "</div></section>" + contentHtml(p);
+    }
+    function scope() { return (st.works || []).filter(function (w) { return st.all || w.d.slice(0, 7) === st.month; }); }
+    function contentHtml(p) {
+        if (!st.works) st.works = works(p.k, st.lists[p.k]);
+        var ws = scope(), group = function (f, title, max) {
+            var l = count(ws, f), top = l.reduce(function (a, x) { return Math.max(a, x[1]); }, 1), open = st.more[f], shown = open ? l : l.slice(0, max);
+            if (!l.length) return "";
+            return "<h4>" + title + '</h4><div class="er-topics">' + shown.map(function (x) {
+                var on = st.f && st.f.f === f && st.f.n === x[0];
+                return '<button type="button" aria-pressed="' + on + '" onclick="EngReports.pick(\'' + f + "','" + x[0] + '\')"><span>' + esc(x[0]) + "</span><b>" + x[1] + "<small>" + (x[1] / ws.length < .01 ? "أقل من 1" : Math.round(x[1] / ws.length * 100)) + '%</small></b><i style="width:' + Math.max(1.5, x[1] / top * 100).toFixed(1) + '%"></i></button>';
+            }).join("") + "</div>" + (l.length > max ? '<button type="button" class="er-more" onclick="EngReports.more(\'' + f + "')\">" + (open ? "عرض أقل" : "عرض الكل (" + l.length + ")") + "</button>" : "");
+        };
+        return '<section class="er-stats"><header class="er-head"><h3>إحصائيات الأعمال</h3><div class="er-scope"><button type="button" aria-pressed="' + st.all + '" onclick="EngReports.scope(true)">كل المدة</button><button type="button" aria-pressed="' + !st.all + '" onclick="EngReports.scope(false)">' + monthName(st.month) + "</button></div></header>" +
+            '<p class="er-hint">' + ws.length.toLocaleString("en-US") + " عمل، مصنفة تلقائياً حسب المكتوب. اضغط على أي سطر حتى تطلع أعماله.</p>" + group("topic", "نوع الشغل", 8) + group("action", "شنو سوّى", 5) + group("place", "وين (المكتوب مكانه فقط)", 6) + "</section>";
     }
     function daysHtml() {
         var list = st.lists[st.who], q = st.q.trim().toLowerCase();
         if (!list) return '<p class="er-empty">جارٍ التحميل…</p>';
+        if (st.f && !q) return pickedHtml();
         // البحث بكل الأشهر، وبلا بحث يُعرض الشهر المختار
         var days = byDay(list.filter(function (r) { return q ? r.x.toLowerCase().indexOf(q) >= 0 : r.d.slice(0, 7) === st.month; }));
         if (!days.length) return '<p class="er-empty">' + (q ? "ماكو نتيجة لهذا البحث." : "ماكو تقارير بهذا الشهر.") + "</p>";
         return days.map(function (g, i) {
             return '<details class="er-day"' + (i === 0 || (q && days.length < 6) ? " open" : "") + "><summary><b>" + dayName(g.d) + "</b> <span>" + dmy(g.d) + "</span>" + (g.items.length > 1 ? "<small>" + g.items.length + " تقارير</small>" : "") + "</summary>" +
-                g.items.map(function (r) { return '<article><time>نُشر ' + time12(r.t) + "</time><p>" + esc(r.x) + "</p></article>"; }).join("") + "</details>";
+                g.items.map(function (r) { return '<article><time>نُشر ' + (r.p !== r.d ? dayName(r.p) + " " + dmy(r.p) + "، " : "") + time12(r.t) + "</time><p>" + esc(r.x) + "</p></article>"; }).join("") + "</details>";
         }).join("");
+    }
+    // أعمال الموضوع المختار، مجمعة حسب اليوم، والأحدث أولاً
+    function pickedHtml() {
+        var f = st.f, ws = scope().filter(function (w) { return [].concat(w[f.f]).indexOf(f.n) >= 0; }).reverse(), out = "", day = "";
+        ws.slice(0, st.limit).forEach(function (w) { if (w.d !== day) { out += (day ? "</ul>" : "") + "<h5>" + dayName(w.d) + " <span>" + dmy(w.d) + "</span></h5><ul>"; day = w.d; } out += "<li>" + esc(w.x) + "</li>"; });
+        return '<section class="er-picked"><header class="er-head"><div><h3>' + esc(f.n) + "</h3><p>" + ws.length + " عمل، " + (st.all ? "كل المدة" : monthName(st.month)) + '</p></div><button type="button" class="er-more" onclick="EngReports.pick()">رجوع للتقارير</button></header>' + out + (day ? "</ul>" : "") +
+            (ws.length > st.limit ? '<button type="button" class="er-more" onclick="EngReports.moreWorks()">عرض المزيد (' + (ws.length - st.limit) + ")</button>" : "") + "</section>";
     }
     function draw() {
         var box = $("engReports"), site = $("siteReports"), back = document.querySelector("#reportsPage .navigation button"), p = person();
@@ -204,6 +317,8 @@
             '<div class="er-tools"><select aria-label="الشهر" onchange="EngReports.month(this.value)">' + Object.keys(p.months).sort().reverse().map(function (m) { return '<option value="' + m + '"' + (m === st.month ? " selected" : "") + ">" + monthName(m) + " (" + p.months[m] + ")</option>"; }).join("") + "</select>" +
             '<input type="search" aria-label="بحث" placeholder="ابحث بكل تقاريره" value="' + esc(st.q) + '" oninput="EngReports.search(this.value)"></div><div id="erDays">' + daysHtml() + "</div>";
     }
+
+    function reset(k) { st.who = k; st.q = ""; st.all = true; st.f = null; st.works = null; st.more = {}; st.limit = 60; }
 
     async function importFile(input) {
         var f = input.files && input.files[0]; input.value = "";
@@ -221,7 +336,7 @@
                 if (!root.confirm("لكيت " + m.added + " تقرير جديد لـ" + m.index.length + " أسماء. تريد تضيفها؟")) return;
                 var b = fs.writeBatch(db);
                 m.docs.forEach(function (d) { b.set(fs.doc(db, COL, d.id), { wa: true, person: d.person, month: d.month, list: d.list }); });
-                b.set(fs.doc(db, COL, "wa_index"), { wa: true, people: m.index, updatedAt: fs.serverTimestamp() });
+                b.set(fs.doc(db, COL, "wa_index"), { wa: true, v: 2, people: m.index, updatedAt: fs.serverTimestamp() });
                 await b.commit();
                 try { root.ActivityLog.log("reports", "edit", "استيراد " + m.added + " تقرير من واتساب"); } catch (e) {}
             }
@@ -236,10 +351,17 @@
 
     root.EngReports = {
         Calc: Calc, importFile: importFile,
-        show: function () { st.who = st.q = ""; draw(); loadIndex(); },
-        back: function () { st.who = st.q = ""; draw(); root.scrollTo(0, 0); },
-        open: function (k) { st.who = k; st.q = ""; var p = person(); if (!p) return; st.month = p.last.slice(0, 7); draw(); root.scrollTo(0, 0); loadPerson(k); },
-        month: function (m) { st.month = m; st.q = ""; draw(); },
+        show: function () { reset(""); draw(); loadIndex(); },
+        back: function () { reset(""); draw(); root.scrollTo(0, 0); },
+        open: function (k) { reset(k); var p = person(); if (!p) return; st.month = p.last.slice(0, 7); draw(); root.scrollTo(0, 0); loadPerson(k); },
+        month: function (m) { st.month = m; st.q = ""; st.f = null; draw(); },
+        scope: function (all) { st.all = all; draw(); },
+        more: function (f) { st.more[f] = !st.more[f]; draw(); },
+        moreWorks: function () { st.limit += 60; $("erDays").innerHTML = daysHtml(); },
+        pick: function (f, n) {
+            st.f = f && !(st.f && st.f.f === f && st.f.n === n) ? { f: f, n: n } : null; st.q = ""; st.limit = 60; draw();
+            if (st.f) $("erDays").scrollIntoView({ behavior: "smooth", block: "start" });
+        },
         search: function (q) { st.q = q; $("erDays").innerHTML = daysHtml(); }
     };
 })(typeof window !== "undefined" ? window : this);
