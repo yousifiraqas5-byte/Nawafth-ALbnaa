@@ -184,7 +184,7 @@
             '<div class="ox-draft" id="oxDraft" hidden><button type="button" class="ox-btn" onclick="oxygenDraftSave()">حفظ كقراءة جديدة</button> <button type="button" class="ox-btn is-secondary" onclick="oxygenDraftReset()">رجوع للمسجلة</button></div>' +
             '<small>' + (cur ? "بتاريخ " + fd(cur.date) + (window.OxygenCalc.timeOf(cur.ts) ? " " + window.OxygenCalc.timeOf(cur.ts) : "") : "لا توجد قراءات بعد") + '</small></div>' + (cur && !ro && state.showBar ? barBox(rows) : "") + '</div></div>';
         if (mode === "gauge") { host.innerHTML = html; return; }   // الكيج والكمية فقط
-        if (mode === "entry") html += '<div style="margin-bottom:6px"><button type="button" class="ox-btn" onclick="oxygenAdd()">＋ إضافة قراءة</button> <button type="button" class="ox-btn is-fill" onclick="oxygenAddRefill()">＋ إضافة كمية (تعبئة)</button></div>';
+        if (mode === "entry") html += '<div style="margin-bottom:6px"><button type="button" class="ox-btn" onclick="oxygenAdd()">＋ إضافة قراءة</button></div>';
         if (!ro) html += cardsHtml() +
             '<div style="margin-bottom:6px"><button type="button" class="ox-btn" onclick="oxygenAdd()">＋ إضافة قراءة</button> <button type="button" class="ox-btn is-fill" onclick="oxygenAddRefill()">＋ إضافة كمية (تعبئة)</button> <button type="button" class="ox-btn is-secondary" onclick="oxygenReport()">📄 تصدير تقرير PDF</button> ' +
             (rows.length > 1 ? '<button type="button" class="ox-btn is-secondary" onclick="oxygenToggleStats()">📊 ' + (state.showStats ? "إخفاء الإحصائيات" : "الإحصائيات") + '</button>' : "") +
