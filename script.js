@@ -6944,8 +6944,43 @@ async function openFuelTanks() {
     showPage("fuelTanksPage");
     showFuelTab("tanks");
     if (!fuelEngineReady()) return;
+    fuelFillReset();
     renderFuelDashboard();
     await getFuelTanks();
+}
+
+// ---------- حركة السائل عند فتح الصفحة ----------
+// كل خزان يمتلئ من الصفر إلى مستواه أول ما يظهر على الشاشة، مرة واحدة لكل فتح.
+// إعادة الرسم أثناء الحركة تُكملها من نفس اللحظة (تأخير سالب). بلا دعم أو مع «تقليل الحركة» يظهر المستوى مباشرة.
+const FUEL_FILL_MS = 2600;
+let fuelFillStart = null; // { [tankId]: وقت البدء } ؛ null = بلا حركة
+let fuelFillObserver = null;
+
+function fuelFillReset() {
+    const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    fuelFillStart = still || !("IntersectionObserver" in window) ? null : {};
+}
+// { cls, style } لعنصر حسب مرحلته: ينتظر الظهور / يمتلئ / انتهى
+function fuelFillState(id) {
+    if (!fuelFillStart || !fuelTanksLoaded) return { cls: "", style: "" };
+    const t = fuelFillStart[id];
+    if (!t) return { cls: " is-wait", style: "" };
+    const e = Date.now() - t;
+    return e >= 0 && e < FUEL_FILL_MS ? { cls: " is-fill", style: "--fill-delay:-" + e + "ms" } : { cls: "", style: "" };
+}
+function observeFuelFill() {
+    if (fuelFillObserver) fuelFillObserver.disconnect();
+    if (!fuelFillStart || !fuelTanksLoaded) return;
+    fuelFillObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+            if (!en.isIntersecting) return;
+            fuelFillObserver.unobserve(en.target);
+            if (fuelFillStart) fuelFillStart[en.target.dataset.fill] = Date.now();
+            en.target.classList.remove("is-wait");
+            en.target.classList.add("is-fill");
+        });
+    }, { threshold: 0.4 });
+    document.querySelectorAll("#fuelTanksPage [data-fill].is-wait").forEach(function (el) { fuelFillObserver.observe(el); });
 }
 
 // ============================================================
@@ -7021,6 +7056,7 @@ function renderFuelDashboard() {
     if (lastEl) lastEl.textContent = lastRead ? "آخر قراءة: " + formatFuelDateTime(lastRead) : "لا توجد قراءة مسجلة بعد";
     renderFuelAlerts(states);
     renderFuelTanksCards(states);
+    observeFuelFill();
     renderFuelInventoryTable(states, totals);
     // لا يُعاد بناء نموذج القراءة وهو مفتوح حتى لا تضيع القيمة المكتوبة
     const form = document.getElementById("fuelReadingOverlay");
@@ -7066,7 +7102,8 @@ function showFuelTab(tab) {
 
 // شريط واحد: عرض كل خزان بنسبة سعته، والجزء الملوّن ما فيه فعلاً
 function fuelStockBar(states) {
-    return '<div class="fuel-bar" role="img" aria-label="توزيع الكاز على الخزانات">' +
+    const fill = fuelFillState("bar");
+    return '<div class="fuel-bar' + fill.cls + '" data-fill="bar" style="' + fill.style + '" role="img" aria-label="توزيع الكاز على الخزانات">' +
         states.map(function (st) {
             const ok = st.status === "ok";
             const tip = st.def.name + ": " + (ok ? formatFuelLiters(st.volumeL) + " من " + formatFuelNumber(st.nominalL) : "بلا قراءة");
@@ -7167,17 +7204,18 @@ function fuelTankSVG(state, opts) {
     const rx = x + w + 14;
     let ticks = "";
     for (let i = 0; i <= 4; i++) ticks += 'M' + n(rx) + ' ' + n(bottom - h * i / 4) + 'h' + (i % 2 ? 5 : 9);
+    const fill = opts.key || !(frac > 0) ? { cls: "", style: "" } : fuelFillState(state.id);
     const aria = state.status === "ok" ? "مستوى الكاز " + formatFuelPercent(state.percent) : "لا توجد قراءة";
 
-    return '<svg class="fuel-svg is-' + fuelFillClass(state) + (isCyl ? " is-cyl" : "") + '" viewBox="0 0 320 150" role="img" aria-label="' + aria + '">' +
+    return '<svg class="fuel-svg is-' + fuelFillClass(state) + (isCyl ? " is-cyl" : "") + fill.cls + '"' + (opts.key ? '' : ' data-fill="' + state.id + '"') + ' style="--fill-h:' + n(h + 8) + 'px;' + fill.style + '" viewBox="0 0 320 150" role="img" aria-label="' + aria + '">' +
         '<defs><clipPath id="' + uid + '"><path d="' + shape + '"/></clipPath>' +
         '<pattern id="' + uid + '-d" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="fuel-s-hatch" width="2.5" height="7"/></pattern></defs>' +
         '<path class="fuel-s-ground" d="M14 ' + GROUND + 'h292"/>' + base +
         '<path class="fuel-s-top" d="M' + n(x + w * .5 - 11) + ' ' + n(y - 7) + 'h22v8h-22zM' + n(x + w * .74) + ' ' + n(y - 12) + 'h4v13h-4z"/>' +
         '<g clip-path="url(#' + uid + ')"><path class="fuel-s-shell" d="' + shape + '"/>' +
-            '<g class="fuel-s-level" style="transform:translateY(' + n(h * (1 - frac)) + 'px)">' +
-                (frac > 0 ? '<rect class="fuel-s-fluid" x="' + n(x - 10) + '" y="' + n(y) + '" width="' + n(w + 20) + '" height="' + n(h + 4) + '"/>' +
-                    '<rect class="fuel-s-surface" x="' + n(x - 10) + '" y="' + n(y) + '" width="' + n(w + 20) + '" height="3"/>' : '') + '</g>' +
+            '<g class="fuel-s-level" style="transform:translateY(' + n(h * (1 - frac)) + 'px)"><g class="fuel-s-slosh" style="transform-origin:' + n(x + w / 2) + 'px ' + n(y) + 'px">' +
+                (frac > 0 ? '<rect class="fuel-s-fluid" x="' + n(x - 10) + '" y="' + n(y) + '" width="' + n(w + 20) + '" height="' + n(h + 20) + '"/>' +
+                    '<rect class="fuel-s-surface" x="' + n(x - 10) + '" y="' + n(y) + '" width="' + n(w + 20) + '" height="3"/>' : '') + '</g></g>' +
             '<path class="fuel-s-seam" d="' + seam + '"/>' +
             (deadH ? '<rect x="' + n(x) + '" y="' + n(bottom - deadH) + '" width="' + n(w) + '" height="' + n(deadH) + '" fill="url(#' + uid + '-d)"/>' +
                 '<path class="fuel-s-dead" d="M' + n(x) + ' ' + n(bottom - deadH) + 'h' + n(w) + '"/>' : '') +
