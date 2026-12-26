@@ -6868,17 +6868,13 @@ const FUEL_CLASS_LABELS = {
     none: "بلا قراءة", over: "تجاوز السعة", low: "منخفض",
     medium: "متوسط", good: "جيد", full: "شبه ممتلئ"
 };
-const FUEL_CLASS_COLORS = {
-    none: "#cbd5e1", over: "#dc2626", low: "#ef4444",
-    medium: "#f59e0b", good: "#10b981", full: "#0d9488"
-};
-
 // ============================================================
 // فتح قسم خزانات الكاز
 // ============================================================
 
 async function openFuelTanks() {
     showPage("fuelTanksPage");
+    showFuelTab("tanks");
     if (!fuelEngineReady()) return;
     renderFuelDashboard();
     await getFuelTanks();
@@ -6950,81 +6946,100 @@ function renderFuelDashboard() {
     const states = getFuelStates();
     const totals = FuelCalc.computeTotals(states);
 
-    renderFuelSummary(totals);
+    renderFuelSummary(totals, states);
+    document.querySelectorAll("[data-fuel-can]").forEach(function (el) { el.hidden = !fuelCan(el.dataset.fuelCan); });
+    const lastRead = states.map(function (x) { return x.updatedAt; }).filter(Boolean).sort(function (a, b) { return b - a; })[0];
+    const lastEl = document.getElementById("fuelLastRead");
+    if (lastEl) lastEl.textContent = lastRead ? "آخر قراءة: " + formatFuelDateTime(lastRead) : "لا توجد قراءة مسجلة بعد";
     renderFuelAlerts(states);
     renderFuelTanksCards(states);
     renderFuelInventoryTable(states, totals);
-    renderFuelReadingPanel(states);
+    // لا يُعاد بناء نموذج القراءة وهو مفتوح حتى لا تضيع القيمة المكتوبة
+    const form = document.getElementById("fuelReadingOverlay");
+    if (!form || form.hidden) renderFuelReadingPanel(states);
     renderFuelHistory();
     fillFuelSettingsForm();
 }
 
-// ---------- بطاقات الملخص ----------
+// ---------- أدوات الواجهة ----------
 
-function renderFuelSummary(totals) {
+const FUEL_ICONS = {
+    down: '<path d="M12 4v14M6 12l6 6 6-6"/>',
+    alert: '<path d="M12 3.5 2.5 20.5h19zM12 10v5M12 17.8v.1"/>',
+    stop: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.3v.1"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.7v.1"/>',
+    check: '<circle cx="12" cy="12" r="9"/><path d="m8 12.2 2.8 2.8L16 9.5"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5.5l3.5 2"/>',
+    gauge: '<path d="M4 4v16h16M8 16v-3M12 16V8M16 16v-6"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'
+};
+function fuelIcon(name) {
+    return '<svg class="fuel-ico" viewBox="0 0 24 24" aria-hidden="true">' + FUEL_ICONS[name] + '</svg>';
+}
+
+// هل يستطيع المستخدم تنفيذ العملية؟ (للإظهار فقط؛ المنع الفعلي في requireLoginForWrite وقواعد Firestore)
+function fuelCan(action) {
+    return typeof window.permCan === "function" ? !!window.permCan("fuel", action) : isAuthed();
+}
+
+// التبويبات: الخزانات / الحركات / التوريد / الإعدادات
+function showFuelTab(tab) {
+    document.querySelectorAll("#fuelTabs [data-tab]").forEach(function (b) {
+        const on = b.dataset.tab === tab;
+        b.setAttribute("aria-selected", on ? "true" : "false");
+        const view = document.getElementById("fuelView-" + b.dataset.tab);
+        if (view) view.hidden = !on;
+    });
+    if (tab === "deliveries" && typeof openFuelDeliveries === "function") openFuelDeliveries();
+}
+
+// ---------- الملخص ----------
+
+// شريط واحد: عرض كل خزان بنسبة سعته، والجزء الملوّن ما فيه فعلاً
+function fuelStockBar(states) {
+    return '<div class="fuel-bar" role="img" aria-label="توزيع الكاز على الخزانات">' +
+        states.map(function (st) {
+            const ok = st.status === "ok";
+            const tip = st.def.name + ": " + (ok ? formatFuelLiters(st.volumeL) + " من " + formatFuelNumber(st.nominalL) : "بلا قراءة");
+            return '<span class="fuel-bar-seg is-' + fuelFillClass(st) + '" style="flex-grow:' + st.nominalL + '" title="' + escapeHTML(tip) + '">' +
+                '<i style="width:' + (ok ? Math.max(0, Math.min(100, st.percent)).toFixed(1) : 0) + '%"></i><em>' + st.def.no + '</em></span>';
+        }).join("") + '</div>';
+}
+
+function renderFuelSummary(totals, states) {
     const grid = document.getElementById("fuelSummary");
     const banner = document.getElementById("fuelIncompleteBanner");
     if (!grid) return;
 
     const hasAny = totals.countedCount > 0;
     const provisional = hasAny && !totals.complete;
-
-    const availableText = hasAny ? formatFuelNumber(totals.availableL) : "—";
-    const emptyText = hasAny ? formatFuelNumber(totals.emptyL) : "—";
-    const percentText = hasAny ? formatFuelPercent(totals.percent) : "—";
     const mark = provisional ? '<span class="fuel-prov" title="مجموع مؤقت">*</span>' : "";
-    const pct = hasAny ? Math.max(0, Math.min(100, totals.percent)) : 0;
-
     const missing = totals.missingIds.length;
     const stale = totals.staleIds.length;
     const needs = missing + stale;
+    const detail = [missing ? missing + " بلا قراءة" : "", stale ? stale + " قديمة" : ""].filter(Boolean).join("، ");
 
     grid.innerHTML =
-        '<div class="fuel-sum-card is-available">' +
-            '<span class="fuel-sum-label">⛽ الكاز المتوفر حالياً</span>' +
-            '<span class="fuel-sum-value">' + availableText + mark + '<small>لتر</small></span>' +
+        '<div class="fuel-total">' +
+            '<span class="fuel-k">الكاز المتوفر حالياً</span>' +
+            '<div class="fuel-total-row"><span class="fuel-total-v">' + (hasAny ? formatFuelNumber(totals.availableL) : "—") + mark + '<small>لتر</small></span>' +
+            (hasAny ? '<span class="fuel-total-p">' + formatFuelPercent(totals.percent) + '</span>' : '') + '</div>' +
+            fuelStockBar(states) +
         '</div>' +
-        '<div class="fuel-sum-card is-empty">' +
-            '<span class="fuel-sum-label">📉 السعة الخالية</span>' +
-            '<span class="fuel-sum-value">' + emptyText + mark + '<small>لتر</small></span>' +
-        '</div>' +
-        '<div class="fuel-sum-card is-capacity">' +
-            '<span class="fuel-sum-label">🛢️ السعة الكلية (اسمية)</span>' +
-            '<span class="fuel-sum-value">' + formatFuelNumber(totals.nominalL) + '<small>لتر</small></span>' +
-        '</div>' +
-        '<div class="fuel-sum-card is-percent">' +
-            '<span class="fuel-sum-label">📊 نسبة الامتلاء</span>' +
-            '<span class="fuel-sum-value">' + percentText + mark + '</span>' +
-            '<span class="fuel-sum-bar"><span style="width:' + pct + '%"></span></span>' +
-        '</div>' +
-        '<div class="fuel-sum-card is-count">' +
-            '<span class="fuel-sum-label">🔢 عدد الخزانات</span>' +
-            '<span class="fuel-sum-value">' + totals.tankCount + '</span>' +
-        '</div>' +
-        '<div class="fuel-sum-card is-status ' + (needs ? "has-issue" : "all-ok") + '">' +
-            '<span class="fuel-sum-label">🕒 حالة القراءات</span>' +
-            '<span class="fuel-sum-value fuel-sum-value-sm">' +
-                totals.countedCount + ' من ' + totals.tankCount + ' لها قراءة' +
-            '</span>' +
-            '<span class="fuel-sum-sub">' +
-                (needs ? needs + ' تحتاج تحديثاً' + (missing ? ' (' + missing + ' بلا قراءة' + (stale ? "، " + stale + ' قديمة' : '') + ')' : ' (قديمة)') : 'كلها محدّثة') +
-            '</span>' +
-        '</div>';
+        '<dl class="fuel-facts">' +
+            '<div><dt>السعة الخالية</dt><dd>' + (hasAny ? formatFuelNumber(totals.emptyL) : "—") + mark + ' <small>لتر</small></dd></div>' +
+            '<div><dt>السعة الكلية</dt><dd>' + formatFuelNumber(totals.nominalL) + ' <small>لتر في ' + totals.tankCount + ' خزانات</small></dd></div>' +
+            '<div><dt>القراءات</dt><dd class="' + (needs ? "is-issue" : "is-ok") + '">' + fuelIcon(needs ? "clock" : "check") +
+                (needs ? needs + ' تحتاج تحديثاً <small>(' + detail + ')</small>' : 'كلها محدّثة') + '</dd></div>' +
+        '</dl>';
 
     if (banner) {
-        if (!hasAny) {
-            banner.hidden = false;
-            banner.className = "fuel-banner is-warn";
-            banner.textContent = "لا توجد أي قراءة صالحة بعد. أدخل قراءة لكل خزان ليظهر الإجمالي؛ الخزانات بلا قراءة لا تُحتسب فارغة.";
-        } else if (provisional) {
-            banner.hidden = false;
-            banner.className = "fuel-banner is-warn";
-            banner.textContent = "* الإجمالي مؤقت وغير مكتمل: محسوب من " + totals.countedCount + " خزانات من أصل " +
-                totals.tankCount + ". نسبة الامتلاء محسوبة من سعة الخزانات التي لها قراءة (" +
-                formatFuelLiters(totals.countedNominalL) + ").";
-        } else {
-            banner.hidden = true;
-        }
+        banner.hidden = hasAny && !provisional;
+        banner.textContent = !hasAny
+            ? "لا توجد أي قراءة صالحة بعد. أدخل قراءة لكل خزان ليظهر الإجمالي؛ الخزانات بلا قراءة لا تُحتسب فارغة."
+            : "* الإجمالي مؤقت وغير مكتمل: محسوب من " + totals.countedCount + " خزانات من أصل " + totals.tankCount +
+              ". نسبة الامتلاء محسوبة من سعة الخزانات التي لها قراءة (" + formatFuelLiters(totals.countedNominalL) + ").";
     }
 }
 
@@ -7035,78 +7050,70 @@ function renderFuelAlerts(states) {
     if (!box) return;
 
     const alerts = FuelCalc.buildAlerts(states, fuelSettings, new Date());
-    if (!alerts.length) {
-        box.hidden = true;
-        box.innerHTML = "";
-        return;
-    }
-
+    box.hidden = !alerts.length;
     const order = { error: 0, warn: 1, info: 2 };
+    const icons = { error: "stop", warn: "alert", info: "info" };
     alerts.sort(function (a, b) { return order[a.level] - order[b.level]; });
-    const icons = { error: "⛔", warn: "⚠️", info: "ℹ️" };
-
-    box.hidden = false;
-    box.innerHTML =
-        '<h3 class="fuel-section-title">التنبيهات (' + alerts.length + ')</h3>' +
-        '<ul class="fuel-alert-list">' +
-        alerts.map(function (a) {
-            return '<li class="fuel-alert is-' + a.level + '"><span>' + icons[a.level] + '</span><span>' +
-                escapeHTML(a.text) + '</span></li>';
-        }).join("") +
-        '</ul>';
+    box.innerHTML = '<ul class="fuel-alert-list">' + alerts.map(function (a) {
+        return '<li class="fuel-alert is-' + a.level + '">' + fuelIcon(icons[a.level]) + '<span>' + escapeHTML(a.text) + '</span>' +
+            (a.code !== "high" && fuelCan("add")
+                ? '<button type="button" onclick="openFuelReading(\'' + a.tankId + '\')">تحديث القراءة</button>' : '') + '</li>';
+    }).join("") + '</ul>';
 }
 
-// ---------- الرسم المرئي للخزان (SVG بلا مكتبات) ----------
+// ---------- رسم الخزان (منظر جانبي بأبعاده الحقيقية، بلا مكتبات) ----------
+// ارتفاع السائل = الارتفاع الفعلي المقاس، لا نسبة الحجم.
 
-function fuelTankSVG(state) {
-    const cls = fuelFillClass(state);
-    const color = FUEL_CLASS_COLORS[cls];
+function fuelTankSVG(state, opts) {
+    opts = opts || {};
     const geo = state.geo;
-    const uid = "fuelsvg-" + state.id;
+    const uid = "fuelsvg-" + (opts.key || "card") + "-" + state.id;
+    const W = 320, GROUND = 138, MAXW = 262, MAXH = 104;
 
     if (!geo) {
-        return '<svg class="fuel-svg" viewBox="0 0 120 120" role="img" aria-label="أبعاد الخزان غير مسجلة">' +
-            '<rect x="14" y="26" width="92" height="68" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="3" stroke-dasharray="7 5"/>' +
-            '<text x="60" y="72" text-anchor="middle" font-size="34" fill="#94a3b8">؟</text></svg>';
+        return '<svg class="fuel-svg" viewBox="0 0 320 150" role="img" aria-label="أبعاد الخزان غير مسجلة">' +
+            '<rect class="fuel-s-unknown" x="50" y="34" width="220" height="92" rx="12"/><text x="160" y="92" text-anchor="middle">؟</text></svg>';
     }
 
-    const frac = state.status === "ok"
-        ? Math.max(0, Math.min(1, state.levelM / FuelCalc.maxLevelM(geo)))
-        : 0;
-    const aria = state.status === "ok"
-        ? "مستوى الكاز " + formatFuelPercent(state.percent)
-        : "لا توجد قراءة";
+    const isCyl = geo.shape === "hcyl";
+    const hM = FuelCalc.maxLevelM(geo);
+    const scale = Math.min(MAXW / geo.lengthM, MAXH / hM);
+    const w = geo.lengthM * scale, h = hM * scale;
+    const x = (W - w) / 2 - 8, bottom = GROUND - (isCyl ? 12 : 5), y = bottom - h;
+    const frac = state.status === "ok" && isFinite(state.levelM) ? Math.max(0, Math.min(1, state.levelM / hM)) : 0;
+    const n = function (v) { return v.toFixed(1); };
+    // نهايات الأسطوانة محدّبة؛ المستطيل زواياه قائمة
+    const e = isCyl ? Math.min(16, w * 0.09) : 0;
+    const shape = isCyl
+        ? 'M' + n(x + e) + ' ' + n(y) + 'H' + n(x + w - e) + 'C' + n(x + w + e * .35) + ' ' + n(y) + ' ' + n(x + w + e * .35) + ' ' + n(bottom) + ' ' + n(x + w - e) + ' ' + n(bottom) +
+          'H' + n(x + e) + 'C' + n(x - e * .35) + ' ' + n(bottom) + ' ' + n(x - e * .35) + ' ' + n(y) + ' ' + n(x + e) + ' ' + n(y) + 'Z'
+        : 'M' + n(x) + ' ' + n(y) + 'h' + n(w) + 'v' + n(h) + 'h' + n(-w) + 'z';
+    const seams = Math.max(1, Math.round(geo.lengthM / 1.5) - 1);
+    let seam = "";
+    for (let i = 1; i <= seams; i++) seam += 'M' + n(x + w * i / (seams + 1)) + ' ' + n(y) + 'v' + n(h);
+    const base = isCyl
+        ? '<path class="fuel-s-leg" d="M' + n(x + w * .2 - 9) + ' ' + n(bottom - 3) + 'h18l4 ' + n(GROUND - bottom + 3) + 'h-26zM' + n(x + w * .8 - 9) + ' ' + n(bottom - 3) + 'h18l4 ' + n(GROUND - bottom + 3) + 'h-26z"/>'
+        : '<rect class="fuel-s-leg" x="' + n(x - 5) + '" y="' + n(bottom) + '" width="' + n(w + 10) + '" height="5"/>';
+    // المنطقة المحرّمة (مستطيل فقط): ارتفاعها من حجمها
+    const deadH = state.deadL > 0 && !isCyl ? state.deadL / 1000 / (geo.lengthM * geo.widthM) * scale : 0;
+    const rx = x + w + 14;
+    let ticks = "";
+    for (let i = 0; i <= 4; i++) ticks += 'M' + n(rx) + ' ' + n(bottom - h * i / 4) + 'h' + (i % 2 ? 5 : 9);
+    const aria = state.status === "ok" ? "مستوى الكاز " + formatFuelPercent(state.percent) : "لا توجد قراءة";
 
-    if (geo.shape === "hcyl") {
-        // مقطع دائري: السائل يُقصّ بدائرة الخزان فيتوافق مع الهندسة الحقيقية
-        const top = 8, bottom = 112;
-        const y = bottom - frac * (bottom - top);
-        return '<svg class="fuel-svg" viewBox="0 0 120 120" role="img" aria-label="' + aria + '">' +
-            '<defs><clipPath id="' + uid + '"><circle cx="60" cy="60" r="52"/></clipPath></defs>' +
-            '<circle cx="60" cy="60" r="52" fill="#f1f5f9"/>' +
-            (frac > 0
-                ? '<g clip-path="url(#' + uid + ')"><rect x="0" y="' + y.toFixed(2) + '" width="120" height="120" fill="' + color + '" opacity="0.88"/>' +
-                  '<line x1="0" x2="120" y1="' + y.toFixed(2) + '" y2="' + y.toFixed(2) + '" stroke="#ffffff" stroke-width="2" opacity="0.7"/></g>'
-                : '') +
-            '<circle cx="60" cy="60" r="52" fill="none" stroke="#475569" stroke-width="3.5"/>' +
-            '</svg>';
-    }
-
-    // مستطيل: منظر جانبي بنسبة الطول إلى الارتفاع
-    const maxW = 108, maxH = 76;
-    let w = maxW, h = (maxW * geo.heightM) / geo.lengthM;
-    if (h > maxH) { h = maxH; w = (maxH * geo.lengthM) / geo.heightM; }
-    const x = (120 - w) / 2, yTop = (120 - h) / 2;
-    const liquidH = frac * h;
-    return '<svg class="fuel-svg" viewBox="0 0 120 120" role="img" aria-label="' + aria + '">' +
-        '<defs><clipPath id="' + uid + '"><rect x="' + x.toFixed(2) + '" y="' + yTop.toFixed(2) + '" width="' + w.toFixed(2) + '" height="' + h.toFixed(2) + '" rx="4"/></clipPath></defs>' +
-        '<rect x="' + x.toFixed(2) + '" y="' + yTop.toFixed(2) + '" width="' + w.toFixed(2) + '" height="' + h.toFixed(2) + '" rx="4" fill="#f1f5f9"/>' +
-        (frac > 0
-            ? '<g clip-path="url(#' + uid + ')"><rect x="' + x.toFixed(2) + '" y="' + (yTop + h - liquidH).toFixed(2) + '" width="' + w.toFixed(2) + '" height="' + liquidH.toFixed(2) + '" fill="' + color + '" opacity="0.88"/>' +
-              '<line x1="' + x.toFixed(2) + '" x2="' + (x + w).toFixed(2) + '" y1="' + (yTop + h - liquidH).toFixed(2) + '" y2="' + (yTop + h - liquidH).toFixed(2) + '" stroke="#ffffff" stroke-width="2" opacity="0.7"/></g>'
-            : '') +
-        '<rect x="' + x.toFixed(2) + '" y="' + yTop.toFixed(2) + '" width="' + w.toFixed(2) + '" height="' + h.toFixed(2) + '" rx="4" fill="none" stroke="#475569" stroke-width="3.5"/>' +
-        '</svg>';
+    return '<svg class="fuel-svg is-' + fuelFillClass(state) + (isCyl ? " is-cyl" : "") + '" viewBox="0 0 320 150" role="img" aria-label="' + aria + '">' +
+        '<defs><clipPath id="' + uid + '"><path d="' + shape + '"/></clipPath>' +
+        '<pattern id="' + uid + '-d" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="fuel-s-hatch" width="2.5" height="7"/></pattern></defs>' +
+        '<path class="fuel-s-ground" d="M14 ' + GROUND + 'h292"/>' + base +
+        '<path class="fuel-s-top" d="M' + n(x + w * .5 - 11) + ' ' + n(y - 7) + 'h22v8h-22zM' + n(x + w * .74) + ' ' + n(y - 12) + 'h4v13h-4z"/>' +
+        '<g clip-path="url(#' + uid + ')"><path class="fuel-s-shell" d="' + shape + '"/>' +
+            '<g class="fuel-s-level" style="transform:translateY(' + n(h * (1 - frac)) + 'px)">' +
+                (frac > 0 ? '<rect class="fuel-s-fluid" x="' + n(x - 10) + '" y="' + n(y) + '" width="' + n(w + 20) + '" height="' + n(h + 4) + '"/>' +
+                    '<rect class="fuel-s-surface" x="' + n(x - 10) + '" y="' + n(y) + '" width="' + n(w + 20) + '" height="3"/>' : '') + '</g>' +
+            '<path class="fuel-s-seam" d="' + seam + '"/>' +
+            (deadH ? '<rect x="' + n(x) + '" y="' + n(bottom - deadH) + '" width="' + n(w) + '" height="' + n(deadH) + '" fill="url(#' + uid + '-d)"/>' +
+                '<path class="fuel-s-dead" d="M' + n(x) + ' ' + n(bottom - deadH) + 'h' + n(w) + '"/>' : '') +
+        '</g><path class="fuel-s-edge" d="' + shape + '"/><path class="fuel-s-tick" d="' + ticks + '"/></svg>';
 }
 
 // وصف الشكل والأبعاد (إن توفرت)
@@ -7128,102 +7135,105 @@ function fuelMethodText(state) {
 
 // ---------- بطاقات الخزانات ----------
 
-function renderFuelTanksCards(statesArg) {
-    const grid = document.getElementById("fuelTanksGrid");
-    if (!grid || !window.FuelCalc) return;
-
-    const states = statesArg || getFuelStates();
-    grid.innerHTML = "";
-
-    states.forEach(function (st) {
-        const def = st.def;
-        const cls = fuelFillClass(st);
-        const ok = st.status === "ok";
-
-        let statusLabel = FUEL_CLASS_LABELS[cls];
-        let statusClass = cls;
-        if (st.status === "no_geometry") { statusLabel = "بيانات ناقصة"; statusClass = "none"; }
-        else if (st.status === "no_reading") { statusLabel = "بلا قراءة"; statusClass = "none"; }
-        else if (st.stale) { statusLabel += " · قراءة قديمة"; }
-        if (def.alwaysFull) { statusLabel = "ممتلئ دائماً"; }
-
-        const card = document.createElement("div");
-        card.className = "fuel-tank-card is-" + cls;
-        card.id = "fuelTankCard-" + def.id;
-
-        card.innerHTML =
-            '<div class="fuel-tank-card-header">' +
-                '<span class="fuel-tank-no">' + def.no + '</span>' +
-                '<div class="fuel-tank-header-text">' +
-                    '<div class="fuel-tank-name is-link" role="button" tabindex="0" title="اضغط لعرض سجل الحركات والصرف اليومي" ' +
-                        'onclick="openFuelTankDetail(\'' + def.id + '\')" ' +
-                        'onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openFuelTankDetail(\'' + def.id + '\');}">' +
-                        escapeHTML(fuelTankFullName(def)) + ' <span class="fuel-name-hint">📊</span></div>' +
-                    '<div class="fuel-tank-capline">السعة الكلية: <b>' + formatFuelLiters(st.nominalL) + '</b></div>' +
-                '</div>' +
-                '<span class="fuel-badge is-' + statusClass + '">' + escapeHTML(statusLabel) + '</span>' +
-            '</div>' +
-
-            '<div class="fuel-tank-body">' +
-                '<div class="fuel-tank-visual">' + fuelTankSVG(st) +
-                    '<div class="fuel-tank-percent">' + (ok ? formatFuelPercent(st.percent) : "—") + '</div>' +
-                '</div>' +
-                '<div class="fuel-tank-figures">' +
-                    '<div class="fuel-figure"><span class="fuel-figure-label">الكاز المتوفر</span>' +
-                        '<span class="fuel-figure-value">' + (ok ? formatFuelNumber(st.volumeL) + '<small> لتر</small>' : "—") + '</span></div>' +
-                    '<div class="fuel-figure"><span class="fuel-figure-label">الكمية الفارغة</span>' +
-                        '<span class="fuel-figure-value is-empty">' + (ok ? formatFuelNumber(st.emptyL) + '<small> لتر</small>' : "—") + '</span></div>' +
-                '</div>' +
-            '</div>' +
-
-
-
-            (st.overflowL > 0
-                ? '<div class="fuel-card-warn">⛔ الكمية المحسوبة تتجاوز السعة الاسمية بمقدار ' + formatFuelNumber(st.overflowL) + ' لتر — تحقق من القياس أو المعايرة</div>'
-                : '') +
-
-            (def.alwaysFull
-                ? ''
-                : '<button type="button" class="fuel-btn" onclick="selectFuelTankForReading(\'' + def.id + '\')">' +
-                    (st.status === "no_geometry" ? "⚙️ إعداد الأبعاد وإدخال قراءة" : "📝 تحديث القراءة") +
-                  '</button>');
-
-        grid.appendChild(card);
-    });
+function fuelStatusChip(st) {
+    const cls = fuelFillClass(st);
+    if (st.def.alwaysFull) return '<span class="fuel-badge is-full">ممتلئ دائماً</span>';
+    if (st.status === "no_geometry") return '<span class="fuel-badge">بيانات ناقصة</span>';
+    if (st.status === "no_reading") return '<span class="fuel-badge">بلا قراءة</span>';
+    return (st.stale ? '<span class="fuel-badge is-stale">' + fuelIcon("clock") + 'قراءة قديمة</span>' : '') +
+        '<span class="fuel-badge is-' + cls + '">' + (cls === "low" || cls === "over" ? fuelIcon("alert") : '') + FUEL_CLASS_LABELS[cls] + '</span>';
 }
 
-// ---------- جدول المخزون الإجمالي ----------
+function renderFuelTanksCards(statesArg) {
+    const grid = document.getElementById("fuelTanksGrid");
+    const reserve = document.getElementById("fuelReserve");
+    if (!grid || !window.FuelCalc) return;
+    const states = statesArg || getFuelStates();
+    const canAdd = fuelCan("add");
+
+    grid.innerHTML = states.filter(function (st) { return !st.def.alwaysFull; }).map(function (st) {
+        const def = st.def;
+        const ok = st.status === "ok";
+        return '<article class="fuel-tank-card is-' + fuelFillClass(st) + '" id="fuelTankCard-' + def.id + '">' +
+            '<header><span class="fuel-tank-no">' + def.no + '</span><div class="fuel-tank-id">' +
+                '<h4><button type="button" class="fuel-tank-name" title="سجل الحركات والصرف اليومي" onclick="openFuelTankDetail(\'' + def.id + '\')">' +
+                    escapeHTML(def.note || def.name) + '</button></h4>' +
+                '<p>' + escapeHTML(def.name) + '، السعة ' + formatFuelLiters(st.nominalL) + '</p></div>' +
+                '<div class="fuel-badges">' + fuelStatusChip(st) + '</div></header>' +
+            fuelTankSVG(st) +
+            '<div class="fuel-tank-figures">' +
+                '<div class="is-main"><span class="fuel-k">الكاز المتوفر</span><b>' + (ok ? formatFuelNumber(st.volumeL) + ' <small>لتر</small>' : "—") + '</b></div>' +
+                '<div><span class="fuel-k">الفارغ</span><b>' + (ok ? formatFuelNumber(st.emptyL) + ' <small>لتر</small>' : "—") + '</b></div>' +
+                '<div><span class="fuel-k">الامتلاء</span><b>' + (ok ? formatFuelPercent(st.percent) : "—") + '</b></div>' +
+            '</div>' +
+            (st.overflowL > 0
+                ? '<p class="fuel-card-warn">الكمية المحسوبة تتجاوز السعة الاسمية بمقدار ' + formatFuelNumber(st.overflowL) + ' لتر. تحقق من القياس أو المعايرة.</p>' : '') +
+            '<footer>' +
+                (canAdd ? '<button type="button" class="fuel-btn" onclick="openFuelReading(\'' + def.id + '\')">' +
+                    (st.status === "no_geometry" ? "إعداد الأبعاد وإدخال قراءة" : "تحديث القراءة") + '</button>' : '') +
+                '<button type="button" class="fuel-btn is-quiet" onclick="openFuelTankDetail(\'' + def.id + '\')">تقرير الخزان</button>' +
+            '</footer></article>';
+    }).join("");
+
+    if (reserve) {
+        reserve.innerHTML = states.filter(function (st) { return st.def.alwaysFull; }).map(function (st) {
+            return '<button type="button" class="fuel-mini" id="fuelTankCard-' + st.id + '" onclick="openFuelTankDetail(\'' + st.id + '\')">' +
+                fuelTankSVG(st) + '<span><b>' + escapeHTML(fuelTankFullName(st.def)) + '</b>' + formatFuelLiters(st.nominalL) + '</span></button>';
+        }).join("");
+    }
+}
+
+// ---------- الصرف والمدة المتبقية ----------
+
+// معدل آخر أسبوع، وإن لم تكفِ القراءات فآخر شهر. المدة من الكمية الصالحة للاستخدام فقط.
+function fuelConsumptionFor(state, rows) {
+    const points = rows.map(function (h) { return { at: h.createdAt, volumeL: h.volumeL }; });
+    const volume = state.status === "ok" ? state.usableL : null;
+    const week = FuelCalc.computeConsumption(points, volume, new Date(), { windowDays: FUEL_CONSUMPTION_WINDOW_DAYS });
+    if (week.status !== "insufficient") return week;
+    const month = FuelCalc.computeConsumption(points, volume, new Date(), { windowDays: FUEL_CONSUMPTION_FALLBACK_DAYS });
+    return month.status !== "insufficient" ? month : week;
+}
 
 function renderFuelInventoryTable(states, totals) {
     const box = document.getElementById("fuelInventory");
     if (!box) return;
+    const dash = '<span class="fuel-muted">—</span>';
 
     const rows = states.map(function (st) {
         const ok = st.status === "ok";
-        const reason = st.status === "no_geometry" ? "بيانات ناقصة" : "لا توجد قراءة";
-        return '<tr>' +
-            '<td data-label="الخزان">' + escapeHTML(st.def.name) + '</td>' +
-            '<td data-label="السعة الاسمية">' + formatFuelLiters(st.nominalL) + '</td>' +
-            '<td data-label="الكاز المتوفر">' + (ok ? formatFuelLiters(st.volumeL) : '<span class="fuel-muted">' + reason + '</span>') + '</td>' +
-            '<td data-label="الكمية الفارغة">' + (ok ? formatFuelLiters(st.emptyL) : '<span class="fuel-muted">—</span>') + '</td>' +
-            '<td data-label="نسبة الامتلاء">' + (ok ? formatFuelPercent(st.percent) : '<span class="fuel-muted">—</span>') + '</td>' +
-        '</tr>';
+        let daily = dash, left = dash;
+        if (!st.def.alwaysFull && ok) {
+            const c = fuelConsumptionFor(st, fuelHistory.filter(function (h) { return h.tankId === st.id; }));
+            if (c.status === "ok") {
+                daily = formatFuelNumber(c.dailyL) + ' لتر';
+                if (c.daysLeft !== null) {
+                    left = '<b class="' + (c.daysLeft < 8 ? "fuel-down" : "") + '">' + formatFuelNumber(Math.floor(c.daysLeft)) + ' يوم</b>' +
+                        '<small>حتى ' + formatFuelTankDate(c.emptyDate) + '</small>';
+                }
+            } else {
+                daily = '<span class="fuel-muted">' + (c.status === "no_consumption" ? "لا صرف مسجّل" : "قراءات غير كافية") + '</span>';
+            }
+        }
+        return '<tr' + (st.def.alwaysFull ? ' class="is-reserve"' : '') + '><td data-label="الخزان" class="is-lead"><b>' + escapeHTML(st.def.name) + '</b>' + (st.def.note ? '<small>' + escapeHTML(st.def.note) + '</small>' : '') + '</td>' +
+            '<td data-label="السعة">' + formatFuelNumber(st.nominalL) + '</td>' +
+            '<td data-label="المتوفر"><b>' + (ok ? formatFuelNumber(st.volumeL) : "—") + '</b></td>' +
+            '<td data-label="الفارغ">' + (ok ? formatFuelNumber(st.emptyL) : dash) + '</td>' +
+            '<td data-label="الامتلاء">' + (ok ? formatFuelPercent(st.percent) : dash) + '</td>' +
+            '<td data-label="الصرف اليومي">' + daily + '</td>' +
+            '<td data-label="يكفي لمدة"><span>' + left + '</span></td></tr>';
     }).join("");
 
     const hasAny = totals.countedCount > 0;
-    const prov = hasAny && !totals.complete ? " <span class=\"fuel-muted\">(مؤقت: " + totals.countedCount + " من " + totals.tankCount + ")</span>" : "";
-
-    box.innerHTML =
-        '<div class="fuel-table-wrap"><table class="fuel-table">' +
-        '<thead><tr><th>الخزان</th><th>السعة الاسمية</th><th>الكاز المتوفر</th><th>الكمية الفارغة</th><th>نسبة الامتلاء</th></tr></thead>' +
-        '<tbody>' + rows + '</tbody>' +
-        '<tfoot><tr>' +
-            '<td data-label="الخزان">الإجمالي' + prov + '</td>' +
-            '<td data-label="السعة الاسمية">' + formatFuelLiters(totals.nominalL) + '</td>' +
-            '<td data-label="الكاز المتوفر">' + (hasAny ? formatFuelLiters(totals.availableL) : "—") + '</td>' +
-            '<td data-label="الكمية الفارغة">' + (hasAny ? formatFuelLiters(totals.emptyL) : "—") + '</td>' +
-            '<td data-label="نسبة الامتلاء">' + (hasAny ? formatFuelPercent(totals.percent) : "—") + '</td>' +
-        '</tr></tfoot></table></div>';
+    box.innerHTML = '<div class="fuel-table-wrap"><table class="fuel-table">' +
+        '<thead><tr><th>الخزان</th><th>السعة</th><th>المتوفر</th><th>الفارغ</th><th>الامتلاء</th><th>الصرف اليومي</th><th>يكفي لمدة</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody><tfoot><tr><td data-label="الخزان" class="is-lead">المجموع' +
+            (hasAny && !totals.complete ? ' (مؤقت: ' + totals.countedCount + ' من ' + totals.tankCount + ')' : '') + '</td>' +
+        '<td data-label="السعة">' + formatFuelNumber(totals.nominalL) + '</td>' +
+        '<td data-label="المتوفر">' + (hasAny ? formatFuelNumber(totals.availableL) : "—") + '</td>' +
+        '<td data-label="الفارغ">' + (hasAny ? formatFuelNumber(totals.emptyL) : "—") + '</td>' +
+        '<td data-label="الامتلاء">' + (hasAny ? formatFuelPercent(totals.percent) : "—") + '</td><td class="is-blank"></td><td class="is-blank"></td></tr></tfoot></table></div>' +
+        '<p class="fuel-muted">الكميات باللتر. الصرف معدل آخر أسبوع، وإن لم تكفِ القراءات فآخر شهر. مدة البويلرات محسوبة بعد استثناء المنطقة المحرّمة (1,350 لتر).</p>';
 }
 
 // ============================================================
@@ -7239,7 +7249,7 @@ function renderFuelReadingPanel(statesArg) {
         fuelSelectedTankId = FUEL_TANKS_DEFINITIONS[0] ? FUEL_TANKS_DEFINITIONS[0].id : null;
     }
 
-    select.innerHTML = states.map(function (st) {
+    select.innerHTML = states.filter(function (st) { return !st.def.alwaysFull; }).map(function (st) {
         return '<option value="' + st.id + '"' + (st.id === fuelSelectedTankId ? " selected" : "") + '>' +
             escapeHTML(fuelTankFullName(st.def)) + ' — ' + formatFuelNumber(st.nominalL) + ' لتر</option>';
     }).join("");
@@ -7247,15 +7257,25 @@ function renderFuelReadingPanel(statesArg) {
     renderFuelReadingForm();
 }
 
-function selectFuelTankForReading(tankId) {
-    fuelSelectedTankId = tankId;
-    const select = document.getElementById("fuelReadingTank");
-    if (select) select.value = tankId;
+function openFuelReading(tankId) {
+    if (!requireLoginForWrite(function () { openFuelReading(tankId); }, "fuel", "add")) return;
+    fuelSelectedTankId = tankId || fuelSelectedTankId;
+    renderFuelReadingPanel();
     const input = document.getElementById("fuelReadingValue");
     if (input) input.value = "";
-    renderFuelReadingForm();
-    const panel = document.getElementById("fuelReadingPanel");
-    if (panel && panel.scrollIntoView) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    updateFuelReadingPreview();
+    document.getElementById("fuelReadingOverlay").hidden = false;
+    document.addEventListener("keydown", fuelReadingEsc);
+    if (input) input.focus();
+}
+
+function closeFuelReading() {
+    document.getElementById("fuelReadingOverlay").hidden = true;
+    document.removeEventListener("keydown", fuelReadingEsc);
+}
+
+function fuelReadingEsc(e) {
+    if (e.key === "Escape") closeFuelReading();
 }
 
 function onFuelReadingTankChange() {
@@ -7284,11 +7304,7 @@ function renderFuelReadingForm() {
     const def = st.def;
     const needsConfig = !def.shape;
 
-    info.innerHTML =
-        '<div><b>' + escapeHTML(fuelTankFullName(def)) + '</b></div>' +
-        '<div>السعة الاسمية: ' + formatFuelLiters(def.nominalL) + '</div>' +
-        '<div>الشكل والأبعاد: ' + escapeHTML(fuelGeometryText(st)) + '</div>' +
-        '<div>طريقة القياس: ' + escapeHTML(fuelMethodText(st)) + '</div>';
+    info.innerHTML = fuelTankSVG(st, { key: "form" }) + '<p>' + escapeHTML(fuelGeometryText(st)) + '، السعة ' + formatFuelLiters(def.nominalL) + '</p>';
 
     // إعداد الأبعاد: فقط للخزانات التي لا أبعاد لها في الكود
     if (needsConfig) {
@@ -7310,7 +7326,7 @@ function renderFuelReadingForm() {
                 '<label id="fuelCfgHeightWrap">الارتفاع الداخلي (م)<input type="number" step="any" min="0" id="fuelCfgHeight" value="' + (cfg.heightM || "") + '"></label>' +
                 '<label id="fuelCfgDiameterWrap">القطر (م)<input type="number" step="any" min="0" id="fuelCfgDiameter" value="' + (cfg.diameterM || "") + '"></label>' +
             '</div>' +
-            '<button type="button" class="fuel-btn is-secondary" onclick="saveFuelTankConfig()">💾 حفظ الأبعاد</button>';
+            '<button type="button" class="fuel-btn is-secondary" onclick="saveFuelTankConfig()">حفظ الأبعاد</button>';
         onFuelConfigShapeChange();
     } else {
         cfgBox.hidden = true;
@@ -7353,13 +7369,13 @@ function renderFuelReadingForm() {
         '</div>' +
         '<p class="fuel-hint">' +
             (isTop
-                ? '⚠ هذه المسافة تُقاس من <b>أعلى</b> الخزان نزولاً إلى سطح الكاز، وليست ارتفاع الكاز من القاع. الحد المسموح: 0 – ' +
+                ? 'هذه المسافة تُقاس من <b>أعلى</b> الخزان نزولاً إلى سطح الكاز، وليست ارتفاع الكاز من القاع. الحد المسموح: 0 – ' +
                   (Math.round(FuelCalc.maxLevelM(st.geo) * 1000) / 10) + ' سم.'
-                : '⚠ هذا ارتفاع الكاز من <b>القاع</b> مباشرة (لا يُطرح من ارتفاع الخزان). الحد المسموح: 0 – ' +
+                : 'هذا ارتفاع الكاز من <b>القاع</b> مباشرة (لا يُطرح من ارتفاع الخزان). الحد المسموح: 0 – ' +
                   (Math.round(FuelCalc.maxLevelM(st.geo) * 1000) / 10) + ' سم.') +
         '</p>' +
         '<div id="fuelReadingPreview" class="fuel-preview"></div>' +
-        '<button type="button" id="fuelReadingSave" class="fuel-btn" onclick="saveFuelReading()">💾 حفظ القراءة</button>';
+        '<button type="button" id="fuelReadingSave" class="fuel-btn" onclick="saveFuelReading()">حفظ القراءة</button>';
 
     updateFuelReadingPreview();
 }
@@ -7383,6 +7399,21 @@ function updateFuelReadingPreview() {
     const saveBtn = document.getElementById("fuelReadingSave");
     if (!st || !box || !input || !unitEl) return null;
 
+    // الرسم يتبع القياس المكتوب، ويرجع لآخر قراءة محفوظة إن كان الحقل فارغاً
+    const live = input.value.trim() === "" ? null : FuelCalc.computeReading(st.geo, st.method, input.value, unitEl.value);
+    const level = document.querySelector("#fuelReadingInfo .fuel-svg");
+    if (level && (!live || live.ok)) {
+        const shown = live ? Object.assign({}, st, { status: "ok", levelM: live.levelM, percent: live.volumeL / st.nominalL * 100, overflowL: Math.max(0, live.volumeL - st.nominalL - 0.5) }) : st;
+        const box2 = document.createElement("div");
+        box2.innerHTML = fuelTankSVG(shown, { key: "form" });
+        const from = level.querySelector(".fuel-s-level").style.transform;
+        const next = box2.firstChild, moving = next.querySelector(".fuel-s-level"), to = moving.style.transform;
+        moving.style.transform = from;
+        level.replaceWith(next);
+        moving.getBoundingClientRect();
+        moving.style.transform = to;
+    }
+
     if (input.value.trim() === "") {
         box.className = "fuel-preview";
         box.innerHTML = '<span class="fuel-muted">أدخل القراءة لعرض الكمية المحسوبة قبل الحفظ.</span>';
@@ -7393,7 +7424,7 @@ function updateFuelReadingPreview() {
     const calc = FuelCalc.computeReading(st.geo, st.method, input.value, unitEl.value);
     if (!calc.ok) {
         box.className = "fuel-preview is-error";
-        box.textContent = "⛔ " + calc.error;
+        box.textContent = calc.error;
         if (saveBtn) saveBtn.disabled = true;
         return null;
     }
@@ -7411,7 +7442,7 @@ function updateFuelReadingPreview() {
             '<div><span>الكمية الفارغة</span><b>' + formatFuelLiters(empty) + '</b></div>' +
             '<div><span>نسبة الامتلاء</span><b>' + formatFuelPercent(percent) + '</b></div>' +
         '</div>' +
-        (over ? '<p class="fuel-card-warn">⛔ الكمية المحسوبة تتجاوز السعة الاسمية بمقدار ' + formatFuelNumber(calc.volumeL - nominal) + ' لتر — تحقق من القياس أو المعايرة قبل الحفظ.</p>' : '');
+        (over ? '<p class="fuel-card-warn">الكمية المحسوبة تتجاوز السعة الاسمية بمقدار ' + formatFuelNumber(calc.volumeL - nominal) + ' لتر. تحقق من القياس أو المعايرة قبل الحفظ.</p>' : '');
 
     if (saveBtn) saveBtn.disabled = false;
     return calc;
@@ -7466,6 +7497,7 @@ async function saveFuelTankConfig() {
 
         fuelDocs[def.id] = Object.assign({}, fuelDocs[def.id], { config: config });
         showMessage("تم حفظ أبعاد " + def.name);
+        renderFuelReadingPanel();
         renderFuelDashboard();
     } catch (error) {
         handleFuelSaveError(error, "حفظ الأبعاد");
@@ -7571,6 +7603,7 @@ async function saveFuelReading() {
         }
 
         input.value = "";
+        closeFuelReading();
         showMessage(historyOk
             ? "تم حفظ قراءة " + def.name + " بنجاح"
             : "تم حفظ القراءة لكن تعذر تسجيلها في سجل الحركات (تحقق من نشر قواعد Firestore)",
@@ -7607,7 +7640,7 @@ async function deleteFuelReading(readingId) {
         const fs = await import(FUEL_FIRESTORE_URL);
         await withFuelTimeout(fs.deleteDoc(fs.doc(db, FUEL_READINGS_COLLECTION, readingId)), FUEL_SAVE_TIMEOUT_MS);
         fuelHistory = fuelHistory.filter(function (h) { return h.id !== readingId; });
-        renderFuelHistory();
+        renderFuelDashboard();
         showMessage("تم حذف القراءة بنجاح", "success");
     } catch (error) {
         handleFuelSaveError(error, "حذف القراءة");
@@ -7638,7 +7671,8 @@ function renderFuelHistory() {
         return;
     }
 
-    const head = '<thead><tr><th>التاريخ والوقت</th><th>الخزان</th><th>القراءة المُدخلة</th><th>الكمية السابقة</th><th>الحركة</th><th>الكمية بعد القراءة</th><th>أدخلها</th><th>إجراءات</th></tr></thead>';
+    const canDelete = fuelCan("delete");
+    const head = '<thead><tr><th>التاريخ والوقت</th><th>الخزان</th><th>القراءة المُدخلة</th><th>الكمية السابقة</th><th>الحركة</th><th>الكمية بعد القراءة</th><th>أدخلها</th>' + (canDelete ? '<th></th>' : '') + '</tr></thead>';
 
     const body = rows.map(function (h) {
         const methodLabel = FuelCalc.METHODS[h.method] ? FuelCalc.METHODS[h.method].short : "";
@@ -7667,7 +7701,7 @@ function renderFuelHistory() {
             '<td data-label="الحركة">' + movement + '</td>' +
             '<td data-label="الكمية بعد القراءة"><b>' + (typeof h.volumeL === "number" ? formatFuelLiters(h.volumeL) : "—") + '</b></td>' +
             '<td data-label="أدخلها">' + escapeHTML(h.createdBy || "—") + '</td>' +
-            '<td data-label="إجراءات"><button type="button" class="fuel-del-btn" title="حذف هذه القراءة" onclick="deleteFuelReading(\'' + h.id + '\')">🗑️</button></td>' +
+            (canDelete ? '<td class="is-act"><button type="button" class="fuel-icon-btn is-danger" title="حذف هذه القراءة" aria-label="حذف هذه القراءة" onclick="deleteFuelReading(\'' + h.id + '\')">' + fuelIcon("trash") + '</button></td>' : '') +
         '</tr>';
     }).join("");
 
@@ -7746,6 +7780,28 @@ async function openFuelTankDetail(tankId) {
     renderFuelTankDetail(def, result.rows, result.failed);
 }
 
+// مخطط الكمية بعد كل قراءة، والمسافة الأفقية بين النقاط حسب الوقت الحقيقي
+function fuelLevelChart(rows, state) {
+    const pts = rows.map(function (h) { const t = FuelCalc.toDate(h.createdAt); return t && typeof h.volumeL === "number" ? { t: t, v: h.volumeL } : null; })
+        .filter(Boolean).slice(0, 40).reverse();
+    if (pts.length < 3) return "";
+    const W = window.innerWidth < 640 ? 350 : 820, H = 210, L = 58, R = 14, T = 12, B = 28;
+    const t0 = pts[0].t.getTime(), span = Math.max(1, pts[pts.length - 1].t.getTime() - t0);
+    const max = Math.max(state.nominalL, Math.max.apply(null, pts.map(function (p) { return p.v; })));
+    const X = function (p) { return L + (W - L - R) * (p.t.getTime() - t0) / span; };
+    const Y = function (v) { return H - B - (H - B - T) * v / max; };
+    const line = pts.map(function (p, i) { return (i ? "L" : "M") + X(p).toFixed(1) + " " + Y(p.v).toFixed(1); }).join("");
+    const grid = [0, .5, 1].map(function (k) {
+        return '<path class="fuel-c-grid" d="M' + L + ' ' + Y(max * k).toFixed(1) + 'H' + (W - R) + '"/><text x="' + (L - 8) + '" y="' + (Y(max * k) + 4).toFixed(1) + '" text-anchor="end">' + formatFuelNumber(max * k) + '</text>';
+    }).join("");
+    const short = function (d) { return d.getDate() + "/" + (d.getMonth() + 1); };
+    return '<h4 class="fuelx-h">الكمية بعد كل قراءة (لتر)</h4><div class="fuel-chart"><svg viewBox="0 0 ' + W + ' ' + H + '" direction="ltr" role="img" aria-label="الكمية في آخر ' + pts.length + ' قراءة">' + grid +
+        (state.deadL > 0 ? '<path class="fuel-c-dead" d="M' + L + ' ' + Y(state.deadL).toFixed(1) + 'H' + (W - R) + '"/>' : '') +
+        '<path class="fuel-c-area" d="' + line + 'V' + (H - B) + 'H' + L + 'z"/><path class="fuel-c-line" d="' + line + '"/>' +
+        pts.map(function (p) { return '<g class="fuel-c-pt"><circle class="hit" cx="' + X(p).toFixed(1) + '" cy="' + Y(p.v).toFixed(1) + '" r="13"/><circle cx="' + X(p).toFixed(1) + '" cy="' + Y(p.v).toFixed(1) + '" r="4"/><title>' + escapeHTML(formatFuelDateTime(p.t)) + ": " + formatFuelLiters(p.v) + '</title></g>'; }).join("") +
+        '<text x="' + L + '" y="' + (H - 8) + '">' + short(pts[0].t) + '</text><text x="' + (W - R) + '" y="' + (H - 8) + '" text-anchor="end">' + short(pts[pts.length - 1].t) + '</text></svg></div>';
+}
+
 function renderFuelTankDetail(def, rowsRaw, failed) {
     const body = document.getElementById("fuelxBody");
     if (!body) return;
@@ -7759,17 +7815,7 @@ function renderFuelTankDetail(def, rowsRaw, failed) {
         return (tb ? tb.getTime() : 0) - (ta ? ta.getTime() : 0);
     });
 
-    const consPoints = rows.map(function (h) { return { at: h.createdAt, volumeL: h.volumeL }; });
-    // الأيام المتبقية تُحسب من الكمية الصالحة للاستخدام (بعد استثناء المنطقة المحرّمة إن وُجدت)
-    const consVolume = ok ? state.usableL : null;
-    let cons = FuelCalc.computeConsumption(consPoints, consVolume, new Date(),
-        { windowDays: FUEL_CONSUMPTION_WINDOW_DAYS });
-    // لا قراءات كافية في آخر أسبوع -> نجرّب آخر شهر
-    if (cons.status === "insufficient") {
-        const month = FuelCalc.computeConsumption(consPoints, consVolume, new Date(),
-            { windowDays: FUEL_CONSUMPTION_FALLBACK_DAYS });
-        if (month.status !== "insufficient") cons = month;
-    }
+    const cons = fuelConsumptionFor(state, rows);
     const windowLabel = cons.windowDays === FUEL_CONSUMPTION_WINDOW_DAYS ? "آخر أسبوع" : "آخر شهر";
 
     // ---- بطاقات الأرقام الثلاث ----
@@ -7802,7 +7848,7 @@ function renderFuelTankDetail(def, rowsRaw, failed) {
                 '<span class="fuelx-tv">' + leftTxt + '</span><span class="fuelx-tn">' + escapeHTML(leftNote) + '</span></div>' +
         '</div>' +
         (state.deadL > 0
-            ? '<p class="fuelx-dead">⚠️ <b>منطقة محرّمة:</b> أول ' + formatFuelNumber(state.deadL) +
+            ? '<p class="fuelx-dead"><b>منطقة محرّمة:</b> أول ' + formatFuelNumber(state.deadL) +
               ' لتر من قاع الخزان تقع تحت أنبوب البويلر ولا تُسحب. لذلك تُحسب الأيام المتبقية من الكمية الصالحة للاستخدام فقط.</p>' : '') +
         (cons.suppliedL > 0
             ? '<p class="fuelx-muted">ملاحظة: الزيادات (حمولات واصلة، ' + formatFuelNumber(cons.suppliedL) + ' لتر) لا تُحسب صرفاً.</p>' : '');
@@ -7848,7 +7894,7 @@ function renderFuelTankDetail(def, rowsRaw, failed) {
             (rows.length >= FUEL_DETAIL_LIMIT ? '<p class="fuelx-muted">يعرض آخر ' + FUEL_DETAIL_LIMIT + ' حركة.</p>' : '');
     }
 
-    body.innerHTML = tiles + '<h4 class="fuelx-h">سجل الحركات</h4>' + table;
+    body.innerHTML = tiles + fuelLevelChart(rows, state) + '<h4 class="fuelx-h">سجل الحركات</h4>' + table;
 }
 
 // ============================================================
@@ -7858,7 +7904,7 @@ function renderFuelTankDetail(def, rowsRaw, failed) {
 function fillFuelSettingsForm() {
     const map = {
         fuelSetLow: "lowPercent", fuelSetHigh: "highPercent",
-        fuelSetStale: "staleDays", fuelSetGeom: "geometryDiffPercent"
+        fuelSetStale: "staleDays"
     };
     Object.keys(map).forEach(function (id) {
         const el = document.getElementById(id);
@@ -7877,7 +7923,7 @@ async function saveFuelSettings() {
     };
     const next = {
         lowPercent: read("fuelSetLow"), highPercent: read("fuelSetHigh"),
-        staleDays: read("fuelSetStale"), geometryDiffPercent: read("fuelSetGeom")
+        staleDays: read("fuelSetStale")
     };
 
     if (Object.keys(next).some(function (k) { return !isFinite(next[k]); })) {

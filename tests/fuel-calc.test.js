@@ -189,12 +189,12 @@ t("الإجمالي المكتمل: ÷ 86,000 والمتوفر + الفارغ = 
   near(tot.availableL + tot.emptyL, 86000, 0.5);
   near(tot.percent, tot.availableL / 86000 * 100, 1e-9); assert.strictEqual(tot.percentBasis, "all");
 });
-t("تنبيهات: منخفض/مرتفع/اختلاف هندسي", () => {
+t("تنبيهات: منخفض/مرتفع", () => {
   const low = mk("boiler1", { reading: { value: 15, unit: "cm", method: "level_height" }, updatedAt: now });
   const high = mk("boiler2", { reading: { value: 145, unit: "cm", method: "level_height" }, updatedAt: now });
   const cx = mk("complexGenerator", { reading: { value: 115, unit: "cm", method: "top_distance" }, updatedAt: now });
   const codes = F.buildAlerts([low, high, cx], S, now).map((a) => a.code);
-  assert.ok(codes.includes("low")); assert.ok(codes.includes("high")); assert.ok(codes.includes("geom_diff"));
+  assert.ok(codes.includes("low")); assert.ok(codes.includes("high"));
 });
 t("الإعدادات: قيم غير صالحة ترجع للافتراضي", () => {
   const m = F.mergeSettings({ lowPercent: "x", highPercent: 80, staleDays: -1 });

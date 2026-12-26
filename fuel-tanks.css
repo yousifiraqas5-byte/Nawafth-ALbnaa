@@ -1,0 +1,207 @@
+/* ============================================================
+   fuel-tanks.css — قسم خزانات الكاز
+   محصور داخل #fuelTanksPage ونوافذه (.fuelx-*) فلا يؤثر على بقية الأقسام.
+   نوافذ .fuelx-* مشتركة مع fuel-report.js و fuel-stats.js.
+   ============================================================ */
+
+#fuelTanksPage, .fuelx-overlay {
+  --f-green: #14724e; --f-deep: #0f3d29; --f-ink: #1c2822; --f-mut: #5d6b64; --f-line: #dde5e0;
+  --f-soft: #f3f7f5; --f-oil: #cf8a1c; --f-bad: #b3261e; --f-badbg: #fdecea; --f-warn: #8a5300; --f-warnbg: #fdf3e0; --f-steel: #566660;
+}
+#fuelTanksPage [hidden], .fuelx-overlay [hidden], .fuelx-overlay[hidden] { display: none !important; }
+
+.fuel-wrap { container-type: inline-size; max-width: 1240px; margin: 0 auto; padding: 14px 14px 24px; color: var(--f-ink); }
+.fuel-wrap h3 { font-size: 16px; font-weight: 800; }
+.fuel-wrap h3 small { font-size: 13px; font-weight: 500; color: var(--f-mut); margin-inline-start: 8px; }
+.fuel-ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.fuel-muted, .fuelx-muted { color: var(--f-mut); font-size: 13px; line-height: 1.7; }
+.fuel-wrap p.fuel-muted { margin-top: 10px; }
+.fuel-k { display: block; font-size: 13px; font-weight: 600; color: var(--f-mut); }
+
+/* ---- الرأس والتبويبات ---- */
+.fuel-head { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; }
+.fuel-head h2 { font-size: 24px; font-weight: 800; }
+.fuel-head p { color: var(--f-mut); font-size: 13px; margin-top: 4px; }
+.fuel-head-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.fuel-btn { min-height: 44px; padding: 0 18px; border: 1px solid var(--f-green); border-radius: 10px; background: var(--f-green); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: background-color .15s; }
+.fuel-btn:hover { background: #0f5d3f; }
+.fuel-btn:disabled { opacity: .45; cursor: not-allowed; }
+.fuel-btn.is-quiet, .fuel-btn.is-secondary { background: #fff; border-color: #c4d0ca; color: var(--f-ink); }
+.fuel-btn.is-quiet:hover, .fuel-btn.is-secondary:hover { background: var(--f-soft); border-color: var(--f-green); }
+
+.fuel-tabs { display: flex; gap: 4px; margin: 18px 0 16px; border-bottom: 1px solid #cfdad4; overflow-x: auto; scrollbar-width: none; }
+.fuel-tabs button { min-height: 46px; padding: 0 18px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--f-mut); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: color .15s, border-color .15s; }
+.fuel-tabs button:hover { color: var(--f-ink); }
+.fuel-tabs button[aria-selected="true"] { color: var(--f-green); border-bottom-color: var(--f-green); }
+.fuel-tabs button:focus-visible { outline-offset: -3px; }
+.fuel-view { animation: fuelIn .22s ease-out; }
+@keyframes fuelIn { from { opacity: 0; } }
+
+/* ---- الملخص ---- */
+.fuel-summary { background: var(--f-deep); color: #fff; border-radius: 18px; padding: 22px; display: grid; gap: 20px; }
+.fuel-summary .fuel-k, .fuel-facts dt { color: #b9d3c6; }
+.fuel-total-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 0 14px; }
+.fuel-total-v { font-size: 44px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.fuel-total-v small { font-size: 16px; font-weight: 600; margin-inline-start: 8px; color: #b9d3c6; }
+.fuel-total-p { font-size: 22px; font-weight: 800; }
+.fuel-prov { color: #ffc766; }
+.fuel-bar { display: flex; gap: 3px; }
+.fuel-bar-seg { position: relative; flex: 1 1 0; min-width: 20px; height: 34px; background: rgba(255,255,255,.13); border-radius: 5px; overflow: hidden; }
+.fuel-bar-seg i { position: absolute; inset-block: 0; inset-inline-start: 0; background: var(--f-oil); transition: width .5s ease-out; }
+.fuel-bar-seg.is-low i, .fuel-bar-seg.is-over i { background: #e2574c; }
+.fuel-bar-seg em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.55); }
+.fuel-facts { display: grid; gap: 12px; align-content: center; }
+.fuel-facts div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.fuel-facts dt { font-size: 14px; }
+.fuel-facts dd { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.fuel-facts small { font-size: 13px; font-weight: 500; color: #b9d3c6; }
+.fuel-facts .is-issue { color: #ffc766; } .fuel-facts .is-ok { color: #8fe0b4; }
+@container (min-width: 820px) {
+  .fuel-summary { grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 34px; padding: 26px 28px; }
+  .fuel-facts { border-inline-start: 1px solid rgba(255,255,255,.18); padding-inline-start: 30px; }
+}
+.fuel-banner { margin-top: 12px; padding: 11px 14px; border-radius: 10px; background: var(--f-warnbg); color: var(--f-warn); font-size: 14px; line-height: 1.7; }
+
+/* ---- التنبيهات ---- */
+.fuel-alert-list { list-style: none; margin-top: 14px; background: #fff; border: 1px solid var(--f-line); border-radius: 14px; overflow: hidden; }
+.fuel-alert { display: flex; align-items: center; gap: 10px; padding: 9px 14px; min-height: 50px; font-size: 14px; line-height: 1.6; }
+.fuel-alert + .fuel-alert { border-top: 1px solid var(--f-line); }
+.fuel-alert > span { flex: 1; }
+.fuel-alert.is-error .fuel-ico { color: var(--f-bad); } .fuel-alert.is-warn .fuel-ico { color: #b46c00; } .fuel-alert.is-info .fuel-ico { color: var(--f-green); }
+.fuel-alert.is-error { background: var(--f-badbg); }
+.fuel-alert button { flex: none; min-height: 40px; border: 0; background: none; color: var(--f-green); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+
+/* ---- بطاقات الخزانات ---- */
+.fuel-tanks-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 14px; margin-top: 14px; }
+.fuel-tank-card { background: #fff; border: 1px solid var(--f-line); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; }
+.fuel-tank-card > header { display: flex; align-items: flex-start; gap: 12px; }
+.fuel-tank-no { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 9px; background: #e6f1eb; color: var(--f-green); font-size: 17px; font-weight: 800; }
+.fuel-tank-id { flex: 1; min-width: 0; }
+.fuel-tank-name { border: 0; background: none; padding: 0; color: var(--f-ink); font: inherit; font-size: 16px; font-weight: 800; line-height: 1.5; text-align: start; cursor: pointer; }
+.fuel-tank-name:hover { color: var(--f-green); text-decoration: underline; text-underline-offset: 5px; }
+.fuel-tank-id p { font-size: 13px; color: var(--f-mut); margin-top: 2px; }
+.fuel-badges { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.fuel-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 7px; background: #edf1ef; color: #43514a; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.fuel-badge .fuel-ico { width: 14px; height: 14px; }
+.fuel-badge.is-good, .fuel-badge.is-full { background: #e2f2ea; color: #0f5d3f; }
+.fuel-badge.is-medium, .fuel-badge.is-stale { background: var(--f-warnbg); color: var(--f-warn); }
+.fuel-badge.is-low, .fuel-badge.is-over { background: var(--f-badbg); color: var(--f-bad); }
+
+.fuel-tank-figures { display: grid; grid-template-columns: 1.5fr 1fr .8fr; gap: 12px; align-items: end; padding-top: 14px; border-top: 1px solid var(--f-line); }
+.fuel-tank-figures b { display: block; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.4; }
+.fuel-tank-figures .is-main b { font-size: 27px; line-height: 1.25; }
+.fuel-tank-figures small { font-size: 13px; font-weight: 600; color: var(--f-mut); }
+.fuel-tank-card > footer { display: flex; flex-direction: row; gap: 8px; margin-top: auto; padding: 16px 0 0; background: none; }
+.fuel-tank-card > footer .fuel-btn { flex: 1; }
+.fuel-card-warn { margin-top: 12px; padding: 9px 12px; border-radius: 9px; background: var(--f-badbg); color: var(--f-bad); font-size: 13px; line-height: 1.7; }
+
+/* رسم الخزان */
+.fuel-svg { display: block; width: 100%; max-width: 420px; margin: 6px auto 10px; height: auto; overflow: visible; }
+.fuel-svg .fuel-s-shell { fill: #eaf0ed; }
+.fuel-svg .fuel-s-edge { fill: none; stroke: var(--f-steel); stroke-width: 2.5; stroke-linejoin: round; }
+.fuel-svg .fuel-s-seam { fill: none; stroke: var(--f-steel); stroke-opacity: .28; stroke-width: 1.2; }
+.fuel-svg .fuel-s-leg, .fuel-svg .fuel-s-top { fill: var(--f-steel); }
+.fuel-svg .fuel-s-ground { stroke: #c4d0ca; stroke-width: 2; }
+.fuel-svg .fuel-s-tick { fill: none; stroke: #8b9a93; stroke-width: 1.5; }
+.fuel-svg .fuel-s-fluid { fill: var(--f-oil); } .fuel-svg .fuel-s-surface { fill: #f0b857; }
+.fuel-svg.is-low .fuel-s-fluid, .fuel-svg.is-over .fuel-s-fluid { fill: #c8443a; }
+.fuel-svg.is-low .fuel-s-surface, .fuel-svg.is-over .fuel-s-surface { fill: #ea8279; }
+.fuel-svg .fuel-s-level { transition: transform .45s cubic-bezier(.3,.7,.3,1); }
+.fuel-svg .fuel-s-hatch { fill: rgba(28,40,34,.42); }
+.fuel-svg .fuel-s-dead { stroke: #1c2822; stroke-opacity: .6; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.fuel-svg .fuel-s-unknown { fill: #f3f7f5; stroke: #8b9a93; stroke-width: 2.5; stroke-dasharray: 8 6; }
+.fuel-svg text { font-size: 38px; fill: #8b9a93; }
+
+.fuel-reserve { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.fuel-mini { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--f-line); border-radius: 12px; background: var(--f-soft); color: var(--f-ink); font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
+.fuel-mini:hover { border-color: var(--f-green); }
+.fuel-mini .fuel-svg { width: 104px; margin: 0; flex: none; }
+.fuel-mini b { display: block; font-size: 15px; }
+
+/* ---- اللوحات والجداول والنماذج ---- */
+.fuel-panel { background: #fff; border: 1px solid var(--f-line); border-radius: 18px; padding: 18px; margin-top: 14px; }
+.fuel-view > .fuel-panel:first-child { margin-top: 0; }
+.fuel-panel > h3 { margin-bottom: 14px; }
+.fuel-panel > .fuel-btn { margin-top: 16px; }
+.fuel-panel .fuel-panel { background: var(--f-soft); margin: 14px 0; display: grid; gap: 14px; }
+.fuel-panel-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+
+.fuel-wrap :is(input, select), .fuel-form :is(input, select) { width: 100%; min-height: 46px; padding: 8px 12px; border: 1px solid #b9c7c0; border-radius: 10px; background: #fff; color: var(--f-ink); font: inherit; font-size: 16px; font-weight: 500; }
+.fuel-wrap label, .fuel-form label { display: grid; gap: 6px; align-content: end; font-size: 13.5px; font-weight: 700; color: var(--f-ink); }
+.fuel-inline { display: flex !important; align-items: center; gap: 10px; } .fuel-inline select { width: auto; min-width: 150px; }
+.fuel-form-grid, .fuel-dl-form-top, .fuel-dl-qty-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.fuel-dl-form-title { font-size: 16px; font-weight: 800; }
+.fuel-dl-total { font-size: 15px; } .fuel-dl-total strong { font-size: 22px; color: var(--f-green); }
+.fuel-dl-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.fuel-table-wrap, .fuel-dl-wrap, .fuelx-wrap { overflow-x: auto; border: 1px solid var(--f-line); border-radius: 12px; }
+:is(.fuel-table, .fuel-dl-table, .fuelx-table) { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; background: #fff; }
+:is(.fuel-table, .fuel-dl-table, .fuelx-table) th { background: #eaf1ed; color: #35443d; font-size: 13px; font-weight: 700; text-align: start; padding: 10px 12px; white-space: nowrap; }
+:is(.fuel-table, .fuel-dl-table, .fuelx-table) td { padding: 10px 12px; border-top: 1px solid var(--f-line); text-align: start; }
+:is(.fuel-table, .fuel-dl-table) tbody tr:hover td { background: var(--f-soft); }
+:is(.fuel-table, .fuel-dl-table) tfoot td { background: #eaf1ed; font-weight: 800; border-top: 2px solid #a9c5b7; }
+.fuel-table td small { display: block; font-size: 12.5px; font-weight: 500; color: var(--f-mut); }
+.fuel-dl-table { min-width: 860px; } .fuel-dl-table th[colspan] { text-align: center; }
+.fuel-dl-table th, .fuel-dl-table td { border-inline-start: 1px solid var(--f-line); }
+.fuel-dl-tankhead span { display: block; font-weight: 500; color: var(--f-mut); }
+.fuel-dl-total-cell { font-weight: 800; } .fuel-dl-driver, .fuel-dl-row-actions { white-space: nowrap; }
+.fuel-move { font-weight: 700; white-space: nowrap; color: var(--f-mut); }
+.fuel-move.is-up { color: #0f6b45; } .fuel-move.is-down, .fuel-down { color: var(--f-bad); }
+.fuel-icon-btn { width: 40px; height: 40px; display: inline-grid; place-items: center; border: 0; border-radius: 9px; background: none; color: var(--f-steel); cursor: pointer; }
+.fuel-icon-btn:hover { background: #e6f1eb; color: var(--f-green); } .fuel-icon-btn.is-danger:hover { background: var(--f-badbg); color: var(--f-bad); }
+
+/* ---- النوافذ (مشتركة مع التقرير والإحصائيات) ---- */
+.fuelx-overlay { position: fixed; inset: 0; z-index: 10000; background: rgba(12,32,22,.55); display: flex; align-items: flex-end; justify-content: center; direction: rtl; font-family: inherit; color: var(--f-ink); animation: fuelIn .18s ease-out; }
+.fuelx-modal { background: #fff; width: 100%; max-width: 920px; max-height: 92vh; max-height: 92dvh; display: flex; flex-direction: column; border-radius: 20px 20px 0 0; animation: fuelUp .25s ease-out; }
+.fuelx-modal.is-narrow { max-width: 480px; }
+@keyframes fuelUp { from { transform: translateY(24px); } }
+@media (min-width: 700px) { .fuelx-overlay { align-items: center; } .fuelx-modal { border-radius: 20px; } }
+.fuelx-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--f-line); }
+.fuelx-title { font-size: 18px; font-weight: 800; } .fuelx-sub { font-size: 13px; color: var(--f-mut); margin-top: 3px; }
+.fuelx-close { flex: none; width: 42px; height: 42px; border: 0; border-radius: 10px; background: #edf1ef; color: var(--f-ink); font-size: 16px; cursor: pointer; }
+.fuelx-body { padding: 18px 20px 22px; overflow-y: auto; }
+.fuelx-h { margin: 22px 0 10px; font-size: 16px; font-weight: 800; }
+.fuelx-tiles { display: grid; border: 1px solid var(--f-line); border-radius: 14px; overflow: hidden; }
+.fuelx-tile { padding: 14px 16px; display: grid; gap: 3px; align-content: start; } .fuelx-tile + .fuelx-tile { border-top: 1px solid var(--f-line); }
+@media (min-width: 640px) { .fuelx-tiles { grid-template-columns: repeat(3, 1fr); } .fuelx-tile + .fuelx-tile { border-top: 0; border-inline-start: 1px solid var(--f-line); } }
+.fuelx-tl { font-size: 13px; font-weight: 600; color: var(--f-mut); } .fuelx-tv { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.fuelx-tv small { font-size: 14px; font-weight: 600; color: var(--f-mut); } .fuelx-tn { font-size: 13px; color: var(--f-mut); line-height: 1.6; }
+.fuelx-dead { margin-top: 12px; padding: 11px 14px; border-radius: 10px; background: var(--f-warnbg); color: var(--f-warn); font-size: 13.5px; line-height: 1.8; }
+.fuelx-table td, .fuelx-table th { white-space: nowrap; }
+
+.fuel-chart svg { display: block; width: 100%; }
+.fuel-chart text { font-size: 12.5px; fill: var(--f-mut); }
+.fuel-c-grid { stroke: var(--f-line); } .fuel-c-dead { stroke: var(--f-ink); stroke-opacity: .5; stroke-dasharray: 5 4; }
+.fuel-c-area { fill: var(--f-oil); fill-opacity: .13; } .fuel-c-line { fill: none; stroke: var(--f-oil); stroke-width: 2; stroke-linejoin: round; }
+.fuel-c-pt circle { fill: var(--f-oil); stroke: #fff; stroke-width: 2; } .fuel-c-pt circle.hit { fill: transparent; stroke: none; } .fuel-c-pt:hover circle:not(.hit) { r: 6; }
+
+/* نافذة القراءة */
+.fuel-form, #fuelReadingEntry { display: grid; gap: 14px; }
+.fuel-reading-info { text-align: center; } .fuel-reading-info p { font-size: 13px; color: var(--f-mut); } .fuel-reading-info .fuel-svg { max-width: 300px; margin-top: 0; }
+.fuel-reading-row { display: flex; gap: 8px; } .fuel-reading-row .fuel-input { flex: 1; font-size: 22px; font-weight: 700; } .fuel-reading-row .fuel-unit { width: 90px; flex: none; }
+.fuel-hint { font-size: 13px; line-height: 1.7; color: var(--f-mut); } .fuel-hint b { color: var(--f-ink); }
+.fuel-config-box { padding: 14px; border-radius: 12px; background: var(--f-warnbg); display: grid; gap: 12px; }
+.fuel-preview { padding: 12px 14px; border-radius: 12px; background: var(--f-soft); font-size: 14px; }
+.fuel-preview.is-error { background: var(--f-badbg); color: var(--f-bad); font-weight: 700; }
+.fuel-preview-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .fuel-preview-grid span { display: block; font-size: 13px; color: var(--f-mut); } .fuel-preview-grid b { font-size: 17px; font-variant-numeric: tabular-nums; }
+
+/* ---- الهاتف ---- */
+@container (max-width: 640px) {
+  .fuel-head-acts { width: 100%; } .fuel-head-acts .fuel-btn { flex: 1; padding: 0 10px; white-space: nowrap; }
+  .fuel-tabs button { flex: 1; padding: 0 8px; }
+  .fuel-summary, .fuel-tank-card, .fuel-panel { padding: 16px; }
+  .fuel-total-v { font-size: 36px; }
+  .fuel-tank-figures { grid-template-columns: 1fr 1fr; } .fuel-tank-figures .is-main { grid-column: 1 / -1; }
+  .fuel-inline, .fuel-inline select { width: 100%; }
+  .fuel-table tr.is-reserve { display: none; }
+  .fuel-reserve { grid-template-columns: 1fr; }
+  .fuel-table-wrap { border: 0; border-radius: 0; }
+  .fuel-table thead, .fuel-table .is-blank { display: none; }
+  .fuel-table, .fuel-table :is(tbody, tfoot) { display: block; }
+  .fuel-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; padding: 14px 0; border-top: 1px solid var(--f-line); }
+  .fuel-table tbody tr:first-child { border-top: 0; padding-top: 0; }
+  .fuel-table td, .fuel-table tfoot td { display: block; border: 0; padding: 0; background: none !important; }
+  .fuel-table td::before { content: attr(data-label); display: block; font-size: 12.5px; font-weight: 500; color: var(--f-mut); }
+  .fuel-table .is-lead { grid-column: 1 / -1; } .fuel-table :is(.is-lead, .is-act)::before { content: none; }
+}

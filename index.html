@@ -73,6 +73,7 @@ content="default"
     href="fuel-report.css"
   >
 <link rel="stylesheet" href="fuel-stats.css">
+<link rel="stylesheet" href="fuel-tanks.css">
 <link rel="stylesheet" href="inventory-ui.css">
 <link rel="stylesheet" href="tasks-ui.css">
 <link rel="stylesheet" href="polish.css">
@@ -1899,233 +1900,9 @@ content="default"
       }
     }
 
-    /* ============================================================
-       خزانات الكاز (Fuel Tanks) — لوحة التحكم
-       كل القواعد محصورة داخل #fuelTanksPage حتى لا تؤثر على بقية الأقسام
-       ============================================================ */
-
-    #fuelTanksPage { container-type: inline-size; --fuel-green: #14724e; --fuel-text: #1f2937; --fuel-muted: #6b7280; --fuel-border: #e5e7eb; }
-
     /* "الأقسام الرئيسية" في الهيدر: ضغطة واحدة تعيد إلى القائمة الرئيسية */
     .header-welcome #headerHomeLink { cursor: pointer; }
     .header-welcome #headerHomeLink:focus-visible { outline: 2px solid rgba(255,255,255,.85); outline-offset: 3px; border-radius: 6px; }
-
-    #fuelTanksPage .fuel-muted { color: var(--fuel-muted); font-size: 13px; }
-    #fuelTanksPage .fuel-section { margin: 18px 4px 0; }
-    #fuelTanksPage .fuel-section-title { font-size: 17px; font-weight: 800; color: var(--fuel-text); margin: 0 0 10px; }
-
-    /* ---- بطاقات الملخص ---- */
-    #fuelTanksPage .fuel-summary-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-      margin: 14px 4px 0;
-    }
-    @container (min-width: 640px) { #fuelTanksPage .fuel-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-    @container (min-width: 1000px) { #fuelTanksPage .fuel-summary-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-
-    #fuelTanksPage .fuel-sum-card {
-      background: #fff; border: 1px solid var(--fuel-border); border-top: 4px solid var(--fuel-green);
-      border-radius: 14px; padding: 12px 12px 10px; display: flex; flex-direction: column; gap: 6px;
-      box-shadow: 0 2px 10px rgba(0,0,0,.05); min-width: 0;
-    }
-    #fuelTanksPage .fuel-sum-card.is-available { border-top-color: #0d9488; }
-    #fuelTanksPage .fuel-sum-card.is-empty { border-top-color: #b56a05; }
-    #fuelTanksPage .fuel-sum-card.is-capacity { border-top-color: #475569; }
-    #fuelTanksPage .fuel-sum-card.is-percent { border-top-color: #2554a6; }
-    #fuelTanksPage .fuel-sum-card.is-count { border-top-color: #7c3aed; }
-    #fuelTanksPage .fuel-sum-card.is-status.has-issue { border-top-color: #dc2626; }
-    #fuelTanksPage .fuel-sum-label { font-size: 12.5px; color: var(--fuel-muted); font-weight: 600; }
-    #fuelTanksPage .fuel-sum-value { font-size: 24px; font-weight: 800; color: var(--fuel-text); line-height: 1.15; overflow-wrap: anywhere; }
-    #fuelTanksPage .fuel-sum-value small { font-size: 12px; font-weight: 600; color: var(--fuel-muted); margin-inline-start: 4px; }
-    #fuelTanksPage .fuel-sum-value-sm { font-size: 16px; }
-    #fuelTanksPage .fuel-sum-sub { font-size: 12px; color: var(--fuel-muted); }
-    #fuelTanksPage .fuel-sum-card.has-issue .fuel-sum-sub { color: #b91c1c; font-weight: 700; }
-    #fuelTanksPage .fuel-sum-card.all-ok .fuel-sum-sub { color: #166534; font-weight: 700; }
-    #fuelTanksPage .fuel-prov { color: #b56a05; margin-inline-start: 2px; }
-    #fuelTanksPage .fuel-sum-bar { display: block; height: 8px; background: #eef2f7; border-radius: 6px; overflow: hidden; }
-    #fuelTanksPage .fuel-sum-bar > span { display: block; height: 100%; background: linear-gradient(90deg,#2554a6,#3b82f6); border-radius: 6px; transition: width .4s ease; }
-
-    /* ---- شريط التنبيه العام والتنبيهات ---- */
-    #fuelTanksPage .fuel-banner { margin: 12px 4px 0; padding: 10px 14px; border-radius: 12px; font-size: 13.5px; line-height: 1.6; }
-    #fuelTanksPage .fuel-banner[hidden] { display: none; }
-    #fuelTanksPage .fuel-banner.is-info { background: #e0f2fe; color: #075985; border: 1px solid #bae6fd; }
-    #fuelTanksPage .fuel-banner.is-warn { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
-    #fuelTanksPage .fuel-alerts[hidden] { display: none; }
-    #fuelTanksPage .fuel-alerts { margin: 16px 4px 0; }
-    #fuelTanksPage .fuel-alert-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-    #fuelTanksPage .fuel-alert { display: flex; gap: 8px; align-items: flex-start; padding: 8px 12px; border-radius: 10px; font-size: 13.5px; line-height: 1.55; }
-    #fuelTanksPage .fuel-alert.is-error { background: #fee2e2; color: #991b1b; }
-    #fuelTanksPage .fuel-alert.is-warn { background: #fef3c7; color: #92400e; }
-    #fuelTanksPage .fuel-alert.is-info { background: #e0f2fe; color: #075985; }
-
-    /* ---- بطاقات الخزانات ---- */
-    #fuelTanksPage .fuel-tanks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
-    #fuelTanksPage .fuel-tank-card {
-      background: #fff; border-radius: 18px; border: 1px solid var(--fuel-border); border-top: 4px solid #cbd5e1;
-      padding: 16px; box-shadow: 0 4px 16px rgba(0,0,0,.06); display: flex; flex-direction: column; gap: 12px; min-width: 0;
-    }
-    #fuelTanksPage .fuel-tank-card.is-low { border-top-color: #ef4444; }
-    #fuelTanksPage .fuel-tank-card.is-medium { border-top-color: #f59e0b; }
-    #fuelTanksPage .fuel-tank-card.is-good { border-top-color: #10b981; }
-    #fuelTanksPage .fuel-tank-card.is-full { border-top-color: #0d9488; }
-    #fuelTanksPage .fuel-tank-card.is-over { border-top-color: #dc2626; }
-    #fuelTanksPage .fuel-tank-card-header { display: flex; align-items: center; gap: 10px; }
-    #fuelTanksPage .fuel-tank-no {
-      width: 34px; height: 34px; border-radius: 50%; background: #e8f5ef; color: var(--fuel-green);
-      font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-    }
-    #fuelTanksPage .fuel-tank-header-text { flex: 1; min-width: 0; }
-    #fuelTanksPage .fuel-tank-name { font-size: 17px; font-weight: 800; color: var(--fuel-text); }
-    #fuelTanksPage .fuel-tank-note { font-size: 12.5px; color: var(--fuel-muted); margin-top: 1px; }
-    #fuelTanksPage .fuel-tank-capline { font-size: 13px; color: var(--fuel-muted); margin-top: 3px; }
-    #fuelTanksPage .fuel-tank-capline b { color: var(--fuel-text); font-weight: 800; }
-
-    #fuelTanksPage .fuel-badge { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; background: #f3f4f6; color: #374151; }
-    #fuelTanksPage .fuel-badge.is-low { background: #fee2e2; color: #991b1b; }
-    #fuelTanksPage .fuel-badge.is-medium { background: #fef3c7; color: #92400e; }
-    #fuelTanksPage .fuel-badge.is-good { background: #dcfce7; color: #166534; }
-    #fuelTanksPage .fuel-badge.is-full { background: #ccfbf1; color: #115e59; }
-    #fuelTanksPage .fuel-badge.is-over { background: #dc2626; color: #fff; }
-
-    #fuelTanksPage .fuel-tank-body { display: flex; align-items: center; gap: 14px; }
-    #fuelTanksPage .fuel-tank-visual { position: relative; width: 112px; flex-shrink: 0; text-align: center; }
-    #fuelTanksPage .fuel-svg { width: 112px; height: 112px; display: block; }
-    #fuelTanksPage .fuel-tank-percent { font-size: 15px; font-weight: 800; color: var(--fuel-text); margin-top: 2px; }
-    #fuelTanksPage .fuel-tank-figures { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-    #fuelTanksPage .fuel-figure { display: flex; flex-direction: column; }
-    #fuelTanksPage .fuel-figure-label { font-size: 12.5px; color: var(--fuel-muted); font-weight: 600; }
-    #fuelTanksPage .fuel-figure-value { font-size: 28px; font-weight: 800; color: #0f766e; line-height: 1.15; overflow-wrap: anywhere; }
-    #fuelTanksPage .fuel-figure-value.is-empty { color: #b56a05; }
-    #fuelTanksPage .fuel-figure-value small { font-size: 13px; font-weight: 600; color: var(--fuel-muted); }
-
-    #fuelTanksPage .fuel-tank-meta { margin: 0; display: flex; flex-direction: column; gap: 5px; border-top: 1px dashed var(--fuel-border); padding-top: 10px; }
-    #fuelTanksPage .fuel-tank-meta > div { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }
-    #fuelTanksPage .fuel-tank-meta dt { color: var(--fuel-muted); flex-shrink: 0; }
-    #fuelTanksPage .fuel-tank-meta dd { margin: 0; color: var(--fuel-text); font-weight: 600; text-align: end; min-width: 0; overflow-wrap: anywhere; }
-    #fuelTanksPage .fuel-card-warn { background: #fee2e2; color: #991b1b; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; line-height: 1.5; margin: 6px 0 0; }
-
-    /* ---- أزرار ونماذج ---- */
-    #fuelTanksPage .fuel-btn {
-      border: 0; border-radius: 12px; padding: 11px 16px; background: var(--fuel-green); color: #fff;
-      font: inherit; font-weight: 700; cursor: pointer; width: 100%;
-    }
-    #fuelTanksPage .fuel-btn:disabled { opacity: .45; cursor: not-allowed; }
-    #fuelTanksPage .fuel-btn.is-secondary { background: #475569; width: auto; margin-top: 10px; }
-    #fuelTanksPage .fuel-panel { background: #fff; border: 1px solid var(--fuel-border); border-radius: 16px; padding: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.04); display: flex; flex-direction: column; gap: 12px; }
-    #fuelTanksPage .fuel-panel label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; color: var(--fuel-text); }
-    #fuelTanksPage .fuel-panel select,
-    #fuelTanksPage .fuel-input {
-      font: inherit; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; min-width: 0; width: 100%; box-sizing: border-box;
-    }
-    #fuelTanksPage .fuel-panel input[type="number"] { font: inherit; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; width: 100%; box-sizing: border-box; }
-    #fuelTanksPage .fuel-reading-label { font-size: 14px; font-weight: 800; color: var(--fuel-text); }
-    #fuelTanksPage .fuel-reading-row { display: flex; gap: 8px; }
-    #fuelTanksPage .fuel-reading-row .fuel-input { flex: 1; font-size: 20px; font-weight: 700; }
-    #fuelTanksPage .fuel-unit { width: 84px !important; flex-shrink: 0; font-weight: 700; }
-    #fuelTanksPage .fuel-hint { font-size: 12.5px; color: #92400e; background: #fffbeb; border-radius: 10px; padding: 8px 10px; margin: 0; line-height: 1.6; }
-    #fuelTanksPage .fuel-info-box { background: #f8fafc; border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.8; color: var(--fuel-text); }
-    #fuelTanksPage .fuel-config-box { background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px; padding: 12px; }
-    #fuelTanksPage .fuel-config-box[hidden] { display: none; }
-    #fuelTanksPage .fuel-config-box h4 { margin: 0 0 10px; font-size: 14px; color: #92400e; }
-    #fuelTanksPage .fuel-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-    #fuelTanksPage .fuel-preview { border-radius: 12px; padding: 10px 12px; background: #f8fafc; font-size: 13px; }
-    #fuelTanksPage .fuel-preview.is-ok { background: #ecfdf5; border: 1px solid #a7f3d0; }
-    #fuelTanksPage .fuel-preview.is-warn { background: #fef2f2; border: 1px solid #fecaca; }
-    #fuelTanksPage .fuel-preview.is-error { background: #fee2e2; color: #991b1b; font-weight: 700; }
-    #fuelTanksPage .fuel-preview-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
-    #fuelTanksPage .fuel-preview-grid > div { display: flex; flex-direction: column; }
-    #fuelTanksPage .fuel-preview-grid span { font-size: 12px; color: var(--fuel-muted); }
-    #fuelTanksPage .fuel-preview-grid b { font-size: 16px; color: var(--fuel-text); }
-    #fuelTanksPage .fuel-settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-
-    /* ---- الجداول ---- */
-    #fuelTanksPage .fuel-table-wrap { overflow-x: auto; background: #fff; border: 1px solid var(--fuel-border); border-radius: 14px; }
-    #fuelTanksPage .fuel-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-    #fuelTanksPage .fuel-table th { background: #f1f5f9; color: #334155; font-weight: 800; text-align: start; padding: 10px 12px; white-space: nowrap; }
-    #fuelTanksPage .fuel-table td { padding: 9px 12px; border-top: 1px solid #eef2f7; color: var(--fuel-text); }
-    #fuelTanksPage .fuel-table tfoot td { background: #f0fdf4; font-weight: 800; border-top: 2px solid #86efac; }
-    #fuelTanksPage .fuel-move { font-weight: 700; white-space: nowrap; color: var(--fuel-muted); }
-    #fuelTanksPage .fuel-move.is-up { color: #166534; }
-    #fuelTanksPage .fuel-move.is-down { color: #b91c1c; }
-    #fuelTanksPage .fuel-move.is-first { color: #2554a6; }
-    #fuelTanksPage .fuel-up { color: #166534; font-weight: 700; }
-    #fuelTanksPage .fuel-down { color: #b91c1c; font-weight: 700; }
-    #fuelTanksPage .fuel-history-filter { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-    #fuelTanksPage .fuel-history-filter select { font: inherit; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; }
-
-    #fuelTanksPage .fuel-del-btn { background: none; border: 0; border-radius: 6px; padding: 4px 8px; color: #dc2626; font-size: 13px; font-weight: 700; cursor: pointer; transition: background-color .15s, color .15s; }
-    #fuelTanksPage .fuel-del-btn:hover { background: #fee2e2; color: #991b1b; }
-    #fuelTanksPage .fuel-del-btn:disabled { opacity: .45; cursor: not-allowed; }
-
-    #fuelTanksPage details.fuel-section > summary { cursor: pointer; font-size: 17px; font-weight: 800; color: var(--fuel-text); margin-bottom: 10px; }
-
-    /* ---- جدول توريد الكاز ---- */
-    #fuelTanksPage .fuel-dl-toggle { margin-inline-start: auto; align-self: center; border: 0; border-radius: 12px; padding: 9px 14px; background: var(--fuel-green); color: #fff; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
-    #fuelTanksPage .intro { flex-wrap: wrap; }
-    #fuelTanksPage .fuel-dl-form-title { margin: 0; font-size: 15px; color: var(--fuel-text); }
-    #fuelTanksPage .fuel-dl-form-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    #fuelTanksPage .fuel-dl-qty-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-    #fuelTanksPage .fuel-dl-form-top input, #fuelTanksPage .fuel-dl-qty-grid input { font: inherit; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; width: 100%; box-sizing: border-box; }
-    #fuelTanksPage .fuel-dl-total { font-size: 15px; font-weight: 700; color: var(--fuel-text); }
-    #fuelTanksPage .fuel-dl-total strong { color: var(--fuel-green); font-size: 18px; }
-    #fuelTanksPage .fuel-dl-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-    #fuelTanksPage .fuel-dl-actions .fuel-btn.is-secondary { margin-top: 0; }
-
-    /* نافذة تفاصيل الخزان (تُضاف إلى body لذلك لها بادئة مستقلة) */
-    .fuelx-overlay { position: fixed; inset: 0; z-index: 10000; background: rgba(15,23,42,.55); display: flex; align-items: flex-end; justify-content: center; direction: rtl; font-family: inherit; }
-    .fuelx-modal { background: #fff; width: 100%; max-width: 900px; max-height: 92vh; display: flex; flex-direction: column; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.25); }
-    @media (min-width: 700px) { .fuelx-overlay { align-items: center; } .fuelx-modal { border-radius: 16px; max-height: 88vh; } }
-    .fuelx-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 18px 12px; border-bottom: 1px solid #e5e7eb; }
-    .fuelx-title { font-size: 18px; font-weight: 800; color: #1f2937; }
-    .fuelx-sub { font-size: 13px; color: #6b7280; margin-top: 2px; }
-    .fuelx-close { border: 0; background: #f1f5f9; color: #334155; width: 36px; height: 36px; border-radius: 50%; font-size: 16px; cursor: pointer; flex: none; }
-    .fuelx-body { padding: 14px 18px 20px; overflow-y: auto; }
-    .fuelx-muted { color: #6b7280; font-size: 13px; }
-    .fuelx-h { margin: 18px 0 8px; font-size: 16px; font-weight: 800; color: #1f2937; }
-    .fuelx-tiles { display: grid; grid-template-columns: 1fr; gap: 10px; }
-    @media (min-width: 640px) { .fuelx-tiles { grid-template-columns: repeat(3, 1fr); } }
-    .fuelx-tile { background: #f8fafc; border: 1px solid #e5e7eb; border-top: 4px solid #14724e; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
-    .fuelx-tl { font-size: 13px; color: #6b7280; font-weight: 700; }
-    .fuelx-tv { font-size: 24px; font-weight: 800; color: #1f2937; }
-    .fuelx-tv small { font-size: 13px; font-weight: 600; color: #6b7280; }
-    .fuelx-tn { font-size: 12px; color: #6b7280; line-height: 1.5; }
-    .fuelx-dead { margin: 10px 0 0; padding: 10px 12px; background: #fff7ed; border: 1px solid #fdba74; border-right: 4px solid #ea580c; border-radius: 10px; color: #7c2d12; font-size: 13px; line-height: 1.7; }
-    .fuelx-wrap { overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 10px; }
-    .fuelx-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .fuelx-table th, .fuelx-table td { padding: 9px 10px; text-align: right; border-bottom: 1px solid #eef2f7; white-space: nowrap; }
-    .fuelx-table th { background: #f1f5f9; color: #334155; font-weight: 800; position: sticky; top: 0; }
-    .fuelx-overlay .fuel-move { font-weight: 700; }
-    .fuelx-overlay .fuel-move.is-up { color: #047857; }
-    .fuelx-overlay .fuel-move.is-down { color: #b91c1c; }
-    #fuelTanksPage .fuel-tank-name.is-link { cursor: pointer; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 4px; }
-    #fuelTanksPage .fuel-tank-name.is-link:hover, #fuelTanksPage .fuel-tank-name.is-link:focus-visible { color: var(--fuel-green); outline: none; }
-    #fuelTanksPage .fuel-name-hint { font-size: .85em; text-decoration: none; display: inline-block; }
-    #fuelTanksPage #fuelDlForm { margin-bottom: 14px; }
-    #fuelTanksPage .fuel-dl-wrap { overflow-x: auto; background: #fff; border: 1px solid var(--fuel-border); border-radius: 14px; }
-    #fuelTanksPage .fuel-dl-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13.5px; text-align: center; }
-    #fuelTanksPage .fuel-dl-table th, #fuelTanksPage .fuel-dl-table td { border: 1px solid #d5e3d3; padding: 8px 8px; }
-    #fuelTanksPage .fuel-dl-table thead th { background: #d9ead3; color: #1f2937; font-weight: 800; white-space: nowrap; }
-    #fuelTanksPage .fuel-dl-tankhead span { display: block; font-size: 12px; font-weight: 700; color: #14532d; }
-    #fuelTanksPage .fuel-dl-table tbody tr:nth-child(even) td { background: #fafcf9; }
-    #fuelTanksPage .fuel-dl-total-cell { background: #f1f5f9; font-weight: 700; }
-    #fuelTanksPage .fuel-dl-driver { white-space: nowrap; }
-    #fuelTanksPage .fuel-dl-table tfoot td { background: #f0fdf4; font-weight: 800; border-top: 2px solid #86efac; }
-    #fuelTanksPage .fuel-dl-row-actions { white-space: nowrap; }
-    #fuelTanksPage .fuel-dl-row-actions button { border: 0; background: transparent; cursor: pointer; font-size: 16px; padding: 2px 6px; }
-
-    /* ---- الهاتف: الجداول كبطاقات مكدّسة ---- */
-    @container (max-width: 640px) {
-      #fuelTanksPage .fuel-tanks-grid { grid-template-columns: minmax(0, 1fr); }
-      #fuelTanksPage .fuel-table thead { display: none; }
-      #fuelTanksPage .fuel-table, #fuelTanksPage .fuel-table tbody, #fuelTanksPage .fuel-table tfoot,
-      #fuelTanksPage .fuel-table tr, #fuelTanksPage .fuel-table td { display: block; width: 100%; box-sizing: border-box; }
-      #fuelTanksPage .fuel-table tr { border-top: 1px solid var(--fuel-border); padding: 6px 0; }
-      #fuelTanksPage .fuel-table td { border: 0; display: flex; justify-content: space-between; gap: 10px; padding: 4px 12px; }
-      #fuelTanksPage .fuel-table td::before { content: attr(data-label); color: var(--fuel-muted); font-weight: 600; flex-shrink: 0; }
-      #fuelTanksPage .fuel-figure-value { font-size: 24px; }
-    }
-
   </style>
 
 </head>
@@ -6235,93 +6012,76 @@ content="default"
 
 </div>
 
-<section class="intro">
+<div class="fuel-wrap">
 
-  <div class="intro-icon">🛢️</div>
-
+<header class="fuel-head">
   <div>
-
     <h2>خزانات الكاز</h2>
-
-    <p>الكاز المتوفر والفارغ في الخزانات السبعة، محسوبان هندسياً من آخر قراءة صحيحة</p>
-
+    <p id="fuelLastRead"></p>
   </div>
-
-  <button type="button" id="fuelDlToggle" class="fuel-dl-toggle" onclick="toggleFuelDeliveries()">📋 جدول التوريد</button>
-
-  <button type="button" id="fuelReportBtn" class="fuel-dl-toggle" onclick="openFuelReport()">📊 تقرير الصرف</button>
-
-  <button type="button" id="fuelStatsBtn" class="fuel-dl-toggle" onclick="openFuelStats()">📈 الإحصائيات</button>
-
-</section>
-
-<div id="fuelViewOnly" class="fuel-banner is-info" hidden></div>
-
-<div id="fuelDashboardView">
-
-<div id="fuelIncompleteBanner" class="fuel-banner is-warn" hidden></div>
-
-<section class="fuel-summary-grid" id="fuelSummary">
-  <!-- تُبنى بطاقات الملخص من script.js -->
-</section>
-
-<section class="fuel-alerts" id="fuelAlerts" hidden></section>
-
-<section class="fuel-section">
-  <h3 class="fuel-section-title">الخزانات</h3>
-  <div class="fuel-tanks-grid" id="fuelTanksGrid">
-    <!-- تُبنى بطاقات الخزانات السبعة ديناميكياً من script.js -->
+  <div class="fuel-head-acts">
+    <button type="button" class="fuel-btn" data-fuel-can="add" onclick="openFuelReading()">تحديث قراءة</button>
+    <button type="button" class="fuel-btn is-quiet" id="fuelReportBtn" onclick="openFuelReport()">تقرير الصرف</button>
+    <button type="button" class="fuel-btn is-quiet" id="fuelStatsBtn" onclick="openFuelStats()">الإحصائيات</button>
   </div>
-</section>
+</header>
 
-<details class="fuel-section" id="fuelInventoryBox">
-  <summary>جدول المخزون الإجمالي</summary>
-  <div id="fuelInventory"></div>
-</details>
+<div class="fuel-tabs" id="fuelTabs" role="tablist" aria-label="أقسام خزانات الكاز">
+  <button type="button" role="tab" data-tab="tanks" aria-selected="true" onclick="showFuelTab('tanks')">الخزانات</button>
+  <button type="button" role="tab" data-tab="moves" aria-selected="false" onclick="showFuelTab('moves')">الحركات</button>
+  <button type="button" role="tab" data-tab="deliveries" aria-selected="false" onclick="showFuelTab('deliveries')">التوريد</button>
+  <button type="button" role="tab" data-tab="settings" aria-selected="false" data-fuel-can="edit" onclick="showFuelTab('settings')">التنبيهات</button>
+</div>
 
-<section class="fuel-section" id="fuelReadingPanel">
-  <h3 class="fuel-section-title">تحديث قراءة</h3>
-  <div class="fuel-panel">
-    <label for="fuelReadingTank">الخزان
-      <select id="fuelReadingTank" onchange="onFuelReadingTankChange()"></select>
-    </label>
-    <div id="fuelReadingInfo" class="fuel-info-box"></div>
-    <div id="fuelConfigBox" class="fuel-config-box" hidden></div>
-    <div id="fuelReadingEntry"></div>
-  </div>
-</section>
+<div id="fuelView-tanks" class="fuel-view">
+  <section class="fuel-summary" id="fuelSummary"></section>
+  <p id="fuelIncompleteBanner" class="fuel-banner" hidden></p>
+  <section id="fuelAlerts" aria-label="التنبيهات" hidden></section>
+  <section class="fuel-tanks-grid" id="fuelTanksGrid" aria-label="الخزانات الرئيسية"></section>
+  <section class="fuel-panel">
+    <h3>الخزانات الصغيرة <small>ممتلئة دائماً ولا تحتاج قراءة</small></h3>
+    <div class="fuel-reserve" id="fuelReserve"></div>
+  </section>
+  <section class="fuel-panel">
+    <h3>المخزون والمدة المتبقية</h3>
+    <div id="fuelInventory"></div>
+  </section>
+</div>
 
-<details class="fuel-section" id="fuelHistoryBox">
-  <summary>سجل الحركات</summary>
-  <div class="fuel-history-filter">
-    <label for="fuelHistoryFilter" class="fuel-muted">الخزان:</label>
-    <select id="fuelHistoryFilter" onchange="renderFuelHistory()"></select>
-  </div>
-  <div id="fuelHistory"></div>
-</details>
-
-<details class="fuel-section" id="fuelSettingsBox">
-  <summary>إعدادات التنبيهات</summary>
-  <div class="fuel-panel">
-    <div class="fuel-settings-grid">
-      <label>تنبيه الانخفاض عند أقل من (%)<input type="number" id="fuelSetLow" min="0" max="100" step="1"></label>
-      <label>تنبيه قرب الامتلاء عند (%)<input type="number" id="fuelSetHigh" min="0" max="100" step="1"></label>
-      <label>تنبيه عدم التحديث بعد (يوم)<input type="number" id="fuelSetStale" min="0" step="1"></label>
+<div id="fuelView-moves" class="fuel-view" hidden>
+  <section class="fuel-panel">
+    <div class="fuel-panel-head">
+      <h3>سجل الحركات</h3>
+      <label class="fuel-inline" for="fuelHistoryFilter">الخزان
+        <select id="fuelHistoryFilter" onchange="renderFuelHistory()"></select>
+      </label>
     </div>
-    <button type="button" class="fuel-btn" onclick="saveFuelSettings()">💾 حفظ الإعدادات</button>
-  </div>
-</details>
+    <div id="fuelHistory"></div>
+  </section>
+</div>
 
-</div><!-- /fuelDashboardView -->
-
-<div id="fuelDeliveriesView" hidden>
-  <section class="fuel-section">
-    <h3 class="fuel-section-title">📋 جدول توريد الكاز</h3>
-    <p class="fuel-muted">كل صف حمولة واصلة (التاريخ، السائق، وتوزيعها على الخزانات). الكمية الواصلة تُحسب تلقائياً من مجموع الخزانات. هذا الجدول سجل توريد ولا يغيّر قراءات الخزانات.</p>
+<div id="fuelView-deliveries" class="fuel-view" hidden>
+  <section class="fuel-panel">
+    <h3>جدول توريد الكاز</h3>
+    <p class="fuel-muted">كل صف حمولة واصلة وتوزيعها على الخزانات. هذا الجدول سجل توريد ولا يغيّر قراءات الخزانات.</p>
     <div id="fuelDlForm"></div>
     <div id="fuelDlTable"></div>
   </section>
 </div>
+
+<div id="fuelView-settings" class="fuel-view" hidden>
+  <section class="fuel-panel">
+    <h3>حدود التنبيهات</h3>
+    <div class="fuel-form-grid">
+      <label>انخفاض الكاز عند أقل من (%)<input type="number" id="fuelSetLow" min="0" max="100" step="1"></label>
+      <label>قرب الامتلاء عند (%)<input type="number" id="fuelSetHigh" min="0" max="100" step="1"></label>
+      <label>قراءة قديمة بعد (يوم)<input type="number" id="fuelSetStale" min="0" step="1"></label>
+    </div>
+    <button type="button" class="fuel-btn" onclick="saveFuelSettings()">حفظ الحدود</button>
+  </section>
+</div>
+
+</div><!-- /fuel-wrap -->
 
   </main>
 
@@ -6335,6 +6095,24 @@ content="default"
 
   </footer>
 
+</div>
+
+<!-- نافذة تحديث قراءة خزان الكاز -->
+<div class="fuelx-overlay" id="fuelReadingOverlay" hidden onclick="if (event.target === this) closeFuelReading()">
+  <div class="fuelx-modal is-narrow" role="dialog" aria-modal="true" aria-labelledby="fuelReadingTitle">
+    <div class="fuelx-head">
+      <div class="fuelx-title" id="fuelReadingTitle">تحديث قراءة</div>
+      <button type="button" class="fuelx-close" aria-label="إغلاق" onclick="closeFuelReading()">✕</button>
+    </div>
+    <div class="fuelx-body fuel-form">
+      <label for="fuelReadingTank">الخزان
+        <select id="fuelReadingTank" onchange="onFuelReadingTankChange()"></select>
+      </label>
+      <div id="fuelReadingInfo" class="fuel-reading-info"></div>
+      <div id="fuelConfigBox" class="fuel-config-box" hidden></div>
+      <div id="fuelReadingEntry"></div>
+    </div>
+  </div>
 </div>
 
 <!-- =====================================================
@@ -6485,7 +6263,7 @@ FIREBASE
     // ملفات الأقسام الثانوية: تُحمَّل بعد script.js بالتوازي وتُنفَّذ بنفس الترتيب
     window.__lazyDone = false;
     window.__loadLazy = function () {
-      var list = ["oxygen-seed.js", "oxygen.js", "hospital-map-data.js", "hospital-map.js", "electricity-data.js", "electricity.js", "fuel-report.js", "fuel-stats.js", "water-seed.js", "water.js", "water-report.js", "tasks-ui.js", "ems.js", "medwaste-data.js", "medwaste-stats.js", "medwaste.js", "medwaste-entry.js"];
+      var list = ["oxygen-seed.js", "oxygen.js", "hospital-map-data.js", "hospital-map.js", "electricity-data.js", "electricity.js", "fuel-report.js", "fuel-stats.js", "fuel-deliveries.js", "water-seed.js", "water.js", "water-report.js", "tasks-ui.js", "ems.js", "medwaste-data.js", "medwaste-stats.js", "medwaste.js", "medwaste-entry.js"];
       var left = list.length;
       var done = function () {
         window.__lazyDone = true;
