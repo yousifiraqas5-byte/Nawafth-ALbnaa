@@ -6954,13 +6954,53 @@ async function openFuelTanks() {
 // ---------- حركة السائل عند فتح الصفحة ----------
 // كل خزان يمتلئ من الصفر إلى مستواه أول ما يظهر على الشاشة، مرة واحدة لكل فتح.
 // إعادة الرسم أثناء الحركة تُكملها من نفس اللحظة (تأخير سالب). بلا دعم أو مع «تقليل الحركة» يظهر المستوى مباشرة.
-const FUEL_FILL_MS = 2600;
+const FUEL_FILL_MS = 5600;
 let fuelFillStart = null; // { [tankId]: وقت البدء } ؛ null = بلا حركة
 let fuelFillObserver = null;
+let fuelWaves = {};   // { [tankId]: موجات عشوائية } تتجدد مع كل فتح
+let fuelWaveRaf = 0;
+
+// سطح السائل: مجموع موجات بأطوال وسرعات واتجاهات عشوائية، يعلو أول الامتلاء ثم يهدأ حتى يستوي
+function fuelWaveMake() {
+    const r = function (a, b) { return a + Math.random() * (b - a); };
+    const sign = function () { return Math.random() < .5 ? -1 : 1; };
+    return [[r(.9, 1.5), r(6, 9)], [r(.42, .68), r(4, 6)], [r(.22, .34), r(1.6, 2.8)], [r(.12, .18), r(.4, .9)]].map(function (v) {
+        return { k: 2 * Math.PI / v[0], a: v[1], s: sign() * r(3.4, 6.2), p: r(0, 6.28), b: r(.6, 1.5), q: r(0, 6.28) };
+    });
+}
+// t: ثوانٍ، e: شدة الموج 0..1. بلا موجات = سطح مستوٍ
+function fuelWavePath(x, w, y, h, waves, t, e) {
+    let d = "";
+    const N = waves ? 36 : 1;
+    for (let i = 0; i <= N; i++) {
+        const u = i / N;
+        let dy = 0;
+        if (waves) waves.forEach(function (m) { dy += m.a * (.65 + .35 * Math.sin(m.b * t + m.q)) * Math.sin(m.k * u + m.s * t + m.p); });
+        d += (i ? "L" : "M") + (x + w * u).toFixed(1) + " " + (y + dy * e).toFixed(2);
+    }
+    return { line: d, fill: d + "V" + h.toFixed(1) + "H" + x.toFixed(1) + "Z" };
+}
+function fuelWaveFrame() {
+    fuelWaveRaf = 0;
+    let busy = false;
+    document.querySelectorAll("#fuelTanksPage .fuel-svg.is-fill").forEach(function (el) {
+        const id = el.dataset.fill, at = fuelFillStart && fuelFillStart[id], g = el.querySelector(".fuel-s-level");
+        if (!at || !g || !g.dataset.wave) return;
+        const p = (Date.now() - at) / FUEL_FILL_MS, box = g.dataset.wave.split(",").map(Number);
+        const live = p < 1, e = live ? Math.min(1, p * 9) * Math.pow(1 - Math.max(0, p), .95) : 0;
+        const w = fuelWavePath(box[0], box[1], box[2], box[3], live ? (fuelWaves[id] = fuelWaves[id] || fuelWaveMake()) : null, p * FUEL_FILL_MS / 1000, e);
+        g.querySelector(".fuel-s-fluid").setAttribute("d", w.fill);
+        g.querySelector(".fuel-s-surface").setAttribute("d", w.line);
+        if (live) busy = true; else el.classList.remove("is-fill");
+    });
+    if (busy) fuelWaveRaf = requestAnimationFrame(fuelWaveFrame);
+}
+function startFuelWaves() { if (!fuelWaveRaf) fuelWaveRaf = requestAnimationFrame(fuelWaveFrame); }
 
 function fuelFillReset() {
     const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     fuelFillStart = still || !("IntersectionObserver" in window) ? null : {};
+    fuelWaves = {};
 }
 // { cls, style } لعنصر حسب مرحلته: ينتظر الظهور / يمتلئ / انتهى
 function fuelFillState(id) {
@@ -6973,6 +7013,7 @@ function fuelFillState(id) {
 function observeFuelFill() {
     if (fuelFillObserver) fuelFillObserver.disconnect();
     if (!fuelFillStart || !fuelTanksLoaded) return;
+    startFuelWaves();   // إعادة رسم أثناء الحركة: تكمل الموجات
     fuelFillObserver = new IntersectionObserver(function (entries) {
         entries.forEach(function (en) {
             if (!en.isIntersecting) return;
@@ -6980,6 +7021,7 @@ function observeFuelFill() {
             if (fuelFillStart) fuelFillStart[en.target.dataset.fill] = Date.now();
             en.target.classList.remove("is-wait");
             en.target.classList.add("is-fill");
+            startFuelWaves();
         });
     }, { threshold: 0.4 });
     document.querySelectorAll("#fuelTanksPage [data-fill].is-wait").forEach(function (el) { fuelFillObserver.observe(el); });
@@ -7206,6 +7248,7 @@ function fuelTankSVG(state, opts) {
     const rx = x + w + 14;
     let ticks = "";
     for (let i = 0; i <= 4; i++) ticks += 'M' + n(rx) + ' ' + n(bottom - h * i / 4) + 'h' + (i % 2 ? 5 : 9);
+    const flat = fuelWavePath(x - 10, w + 20, y, bottom + 20, null, 0, 0);
     const fill = opts.key || !(frac > 0) ? { cls: "", style: "" } : fuelFillState(state.id);
     const aria = state.status === "ok" ? "مستوى الكاز " + formatFuelPercent(state.percent) : "لا توجد قراءة";
 
@@ -7215,9 +7258,9 @@ function fuelTankSVG(state, opts) {
         '<path class="fuel-s-ground" d="M14 ' + GROUND + 'h292"/>' + base +
         '<path class="fuel-s-top" d="M' + n(x + w * .5 - 11) + ' ' + n(y - 7) + 'h22v8h-22zM' + n(x + w * .74) + ' ' + n(y - 12) + 'h4v13h-4z"/>' +
         '<g clip-path="url(#' + uid + ')"><path class="fuel-s-shell" d="' + shape + '"/>' +
-            '<g class="fuel-s-level" style="transform:translateY(' + n(h * (1 - frac)) + 'px)"><g class="fuel-s-slosh" style="transform-origin:' + n(x + w / 2) + 'px ' + n(y) + 'px">' +
-                (frac > 0 ? '<rect class="fuel-s-fluid" x="' + n(x - 10) + '" y="' + n(y) + '" width="' + n(w + 20) + '" height="' + n(h + 20) + '"/>' +
-                    '<rect class="fuel-s-surface" x="' + n(x - 10) + '" y="' + n(y) + '" width="' + n(w + 20) + '" height="3"/>' : '') + '</g></g>' +
+            '<g class="fuel-s-level" style="transform:translateY(' + n(h * (1 - frac)) + 'px)" data-wave="' + [n(x - 10), n(w + 20), n(y), n(bottom + 20)].join(",") + '">' +
+                (frac > 0 ? '<path class="fuel-s-fluid" d="' + flat.fill + '"/>' +
+                    '<path class="fuel-s-surface" d="' + flat.line + '"/>' : '') + '</g>' +
             '<path class="fuel-s-seam" d="' + seam + '"/>' +
             (deadH ? '<rect x="' + n(x) + '" y="' + n(bottom - deadH) + '" width="' + n(w) + '" height="' + n(deadH) + '" fill="url(#' + uid + '-d)"/>' +
                 '<path class="fuel-s-dead" d="M' + n(x) + ' ' + n(bottom - deadH) + 'h' + n(w) + '"/>' : '') +

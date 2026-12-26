@@ -104,17 +104,15 @@
 .fuel-svg .fuel-s-leg, .fuel-svg .fuel-s-top { fill: var(--f-steel); }
 .fuel-svg .fuel-s-ground { stroke: #c4d0ca; stroke-width: 2; }
 .fuel-svg .fuel-s-tick { fill: none; stroke: #8b9a93; stroke-width: 1.5; }
-.fuel-svg .fuel-s-fluid { fill: var(--f-oil); } .fuel-svg .fuel-s-surface { fill: #f0b857; }
+.fuel-svg .fuel-s-fluid { fill: var(--f-oil); } .fuel-svg .fuel-s-surface { fill: none; stroke: #f0b857; stroke-width: 3.5; }
 .fuel-svg.is-low .fuel-s-fluid, .fuel-svg.is-over .fuel-s-fluid { fill: #c8443a; }
-.fuel-svg.is-low .fuel-s-surface, .fuel-svg.is-over .fuel-s-surface { fill: #ea8279; }
+.fuel-svg.is-low .fuel-s-surface, .fuel-svg.is-over .fuel-s-surface { stroke: #ea8279; }
 .fuel-svg .fuel-s-level { transition: transform .45s cubic-bezier(.3,.7,.3,1); }
-/* فتح الصفحة: السائل يرتفع من الصفر إلى مستواه مع تموّج خفيف */
+/* فتح الصفحة: السائل يرتفع من الصفر إلى مستواه والأمواج العشوائية من script.js (fuelWaveFrame) */
 .fuel-svg.is-wait .fuel-s-level { transform: translateY(var(--fill-h)) !important; transition: none; }
-.fuel-svg.is-fill .fuel-s-level { animation: fuelFill 2.1s cubic-bezier(.25,.75,.3,1) var(--fill-delay, 0ms) backwards; transition: none; }
-.fuel-svg.is-fill .fuel-s-slosh { animation: fuelSlosh 2.6s ease-in-out var(--fill-delay, 0ms) both; }
-.fuel-bar.is-wait i { width: 0 !important; } .fuel-bar.is-fill i { animation: fuelBar 2.1s cubic-bezier(.25,.75,.3,1) var(--fill-delay, 0ms) backwards; }
+.fuel-svg.is-fill .fuel-s-level { animation: fuelFill 3.8s cubic-bezier(.3,.6,.3,1) var(--fill-delay, 0ms) backwards; transition: none; }
+.fuel-bar.is-wait i { width: 0 !important; } .fuel-bar.is-fill i { animation: fuelBar 3.8s cubic-bezier(.3,.6,.3,1) var(--fill-delay, 0ms) backwards; }
 @keyframes fuelFill { from { transform: translateY(var(--fill-h)); } }
-@keyframes fuelSlosh { 0%, 100% { transform: none; } 18% { transform: rotate(2.6deg); } 38% { transform: rotate(-2.2deg); } 57% { transform: rotate(1.4deg); } 74% { transform: rotate(-.8deg); } 88% { transform: rotate(.35deg); } }
 @keyframes fuelBar { from { width: 0; } }
 .fuel-svg .fuel-s-hatch { fill: rgba(28,40,34,.42); }
 .fuel-svg .fuel-s-dead { stroke: #1c2822; stroke-opacity: .6; stroke-width: 1.5; stroke-dasharray: 5 4; }
