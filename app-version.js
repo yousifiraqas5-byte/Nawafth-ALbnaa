@@ -1,8 +1,8 @@
 // رقم الإصدار وتاريخ آخر تحديث — يُحدَّث تلقائياً بالأمر: node tools/bump-version.js
 window.APP_VERSION = {
-  version: "1.1.172",
+  version: "1.1.173",
   date: "2026-12-27",
-  time: "02:31"
+  time: "02:33"
 };
 
 (function () {
@@ -37,6 +37,7 @@ window.APP_VERSION = {
     document.body.appendChild(b);
   }
   function check() {
+    if (typeof window.permIsAdmin !== "function" || !window.permIsAdmin()) return;   // التنبيه للمدير فقط
     if (document.visibilityState !== "visible" || Date.now() - last < 30000) return;
     last = Date.now();
     fetch("app-version.js?t=" + last, { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
@@ -46,5 +47,6 @@ window.APP_VERSION = {
   }
   document.addEventListener("visibilitychange", check);
   window.addEventListener("pageshow", check);
+  document.addEventListener("lazy-ready", function () { setTimeout(check, 4000); });   // بعد وصول الصلاحيات
   setInterval(check, 600000);
 })();
