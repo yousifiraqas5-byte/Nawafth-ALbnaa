@@ -1,8 +1,8 @@
 // رقم الإصدار وتاريخ آخر تحديث — يُحدَّث تلقائياً بالأمر: node tools/bump-version.js
 window.APP_VERSION = {
-  version: "1.1.173",
+  version: "1.1.174",
   date: "2026-12-27",
-  time: "02:33"
+  time: "02:34"
 };
 
 (function () {
@@ -25,6 +25,22 @@ window.APP_VERSION = {
 (function () {
   if (typeof fetch !== "function" || !/^https?:$/.test(location.protocol)) return;
   var last = 0;
+  function isAdmin() { return typeof window.permIsAdmin === "function" && window.permIsAdmin(); }
+  // رابط جديد حتى لا يرجع المتصفح الصفحة المخزونة
+  function reload() { location.replace(location.pathname + "?v=" + Date.now()); }
+  // زر «تحديث» أعلى الموقع: للمدير فقط، ويتبع تغيّر الحساب
+  function button() {
+    var host = document.getElementById("viewSwitch"), b = document.getElementById("appReloadBtn");
+    if (!isAdmin() || !host) { if (b) b.remove(); return; }
+    if (b) return;
+    b = document.createElement("div");
+    b.id = "appReloadBtn"; b.style.cssText = "flex-basis:100%;display:flex;justify-content:center";
+    b.innerHTML = '<a role="button" tabindex="0" style="display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 18px;border:1px solid rgba(255,255,255,.45);border-radius:999px;color:#fff;font-size:13.5px;font-weight:800;cursor:pointer;direction:rtl"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg><span>تحديث</span></a>';
+    var a = b.firstChild, go = function () { a.lastChild.textContent = "جارٍ التحديث…"; reload(); };
+    a.onclick = go; a.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+    host.appendChild(b);
+  }
+  setInterval(button, 1500);
   function num(v) { return Number(String(v).split(".").pop()) || 0; }
   function show(v) {
     if (document.getElementById("appUpdateBar")) return;
@@ -32,12 +48,11 @@ window.APP_VERSION = {
     b.id = "appUpdateBar"; b.type = "button";
     b.textContent = "نزل إصدار جديد (" + num(v) + ") — اضغط هنا للتحديث";
     b.style.cssText = "position:fixed;inset-inline:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:99999;min-height:50px;padding:10px 16px;border:0;border-radius:14px;background:#14724e;color:#fff;font:inherit;font-size:15px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.3);cursor:pointer;direction:rtl";
-    // رابط جديد حتى لا يرجع المتصفح الصفحة المخزونة
-    b.onclick = function () { location.replace(location.pathname + "?v=" + num(v)); };
+    b.onclick = reload;
     document.body.appendChild(b);
   }
   function check() {
-    if (typeof window.permIsAdmin !== "function" || !window.permIsAdmin()) return;   // التنبيه للمدير فقط
+    if (!isAdmin()) return;   // التنبيه للمدير فقط
     if (document.visibilityState !== "visible" || Date.now() - last < 30000) return;
     last = Date.now();
     fetch("app-version.js?t=" + last, { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
