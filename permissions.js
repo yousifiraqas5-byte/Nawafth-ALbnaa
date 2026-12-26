@@ -81,11 +81,13 @@
 
     // ---------- «شوف الموقع مثله»: المدير العام يشاهد الموقع بصلاحيات حساب آخر (مشاهدة فقط) ----------
     // لا يدخل بحساب الشخص ولا يحتاج كلمة سره: تُحمَّل صلاحياته للواجهة، والكتابة مقفلة في firestore-readonly.js.
+    // المتاح لهم: المدير العام، ومن منحه المدير viewAs وكان يفتح شاشة الصلاحيات أصلاً (مدير مساعد أو مشاهد)
+    function mayViewAs(owner, p) { return !!owner || (!!p && p.viewAs === true && p.disabled !== true && (p.fullAdmin === true || p.viewPerms === true)); }
     function viewAsId() { try { return sessionStorage.getItem("viewAs") || ""; } catch (e) { return ""; } }
     window.permViewAsEmail = function () { return state.viewAs ? state.viewAs.email : ""; };
     window.permsViewAs = function (uid) {
         var u = userById(uid);
-        if (!state.isOwner || state.viewAs || !u || PermCalc.isAdminEmail(u.email)) return;
+        if (!mayViewAs(state.isOwner, state.perms) || state.viewAs || !u || uid === state.uid || PermCalc.isAdminEmail(u.email)) return;
         if (!(window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports("importmap"))) { msg("المتصفح قديم. حدّثه حتى يشتغل وضع المشاهدة.", "error"); return; }
         try { sessionStorage.setItem("viewAs", uid); } catch (e) { msg("المتصفح يمنع التخزين، ما يشتغل وضع المشاهدة.", "error"); return; }
         location.reload();
@@ -97,9 +99,9 @@
         b.innerHTML = "<span>👁️ تشوف الموقع مثل <b>" + esc(state.viewAs.name) + "</b>" + (state.disabled ? " (الحساب معطّل)" : "") + "، للمشاهدة فقط</span>" + '<button type="button" onclick="permsViewAsExit()">رجوع لحسابي</button>';
         document.body.appendChild(b); document.body.classList.add("has-viewas");
     }
-    // true إذا بدأ وضع المشاهدة. أي خلل (ليس المدير، أو الكتابة غير مقفلة، أو الحساب غير موجود) = خروج منه
-    async function startViewAs(fs, database, id) {
-        if (!state.isOwner || !window.__fsReadonly) return false;
+    // true إذا بدأ وضع المشاهدة. أي خلل (غير مسموح له، أو الكتابة غير مقفلة، أو الحساب غير موجود) = خروج منه
+    async function startViewAs(fs, database, id, mine) {
+        if (!mayViewAs(state.isOwner, mine) || !window.__fsReadonly) return false;
         var r = await Promise.all([fs.getDoc(fs.doc(database, "permissions", id)), fs.getDoc(fs.doc(database, "users", id))]);
         var p = r[0].exists() ? r[0].data() : null, u = r[1].exists() ? r[1].data() : null, email = String((u && u.email) || (p && p.email) || "");
         if ((!p && !u) || PermCalc.isAdminEmail(email)) return false;
@@ -200,7 +202,7 @@
 
             if (user && asId) {
                 var started = false;
-                try { started = await startViewAs(fs, database, asId); } catch (e) { console.warn("وضع المشاهدة:", e); }
+                try { var own = await pPerms; started = await startViewAs(fs, database, asId, own.exists() ? own.data() : null); } catch (e) { console.warn("وضع المشاهدة:", e); }
                 if (!started) { window.permsViewAsExit(); return; }
             } else if (user) {
                 // صلاحيات هذا المستخدم (مرتبطة بـ uid)
@@ -455,7 +457,8 @@
                 '<td data-label="إجراءات" class="perms-acts">' +
                   '<button type="button" class="perms-btn is-sm" onclick="permsEditUser(\'' + esc(u.id) + '\',\'sections\')">✏️ الصلاحيات</button>' +
                   '<button type="button" class="perms-btn is-sm is-secondary" onclick="permsEditUser(\'' + esc(u.id) + '\',\'notifs\')">🔔 الإشعارات</button>' +
-                  ((!admin && state.isOwner) ? '<button type="button" class="perms-btn is-sm is-secondary" title="تشوف الموقع بصلاحياته، للمشاهدة فقط" onclick="permsViewAs(\'' + esc(u.id) + '\')">👁️ شوف الموقع مثله</button>' : "") +
+                  ((!admin && u.id !== state.uid && !state.viewAs && mayViewAs(state.isOwner, state.perms)) ? '<button type="button" class="perms-btn is-sm is-secondary is-viewas" title="تشوف الموقع بصلاحياته، للمشاهدة فقط" onclick="permsViewAs(\'' + esc(u.id) + '\')">👁️ شوف الموقع مثله</button>' : "") +
+                  ((!admin && state.isOwner) ? '<button type="button" class="perms-btn is-sm is-secondary" title="يكدر يشوف الموقع بصلاحيات باقي الحسابات، للمشاهدة فقط" onclick="permsToggleViewAs(\'' + esc(u.id) + '\')">' + ((state.permsByUid[u.id] || {}).viewAs === true ? "🚫 إلغاء مشاهدة الحسابات" : "🔓 اسمحله يشوف الحسابات") + "</button>" : "") +
                   ((!admin && state.isOwner) ? '<button type="button" class="perms-btn is-sm is-secondary" title="يعمل كالمدير تماماً عدا تعديل المدير العام" onclick="permsToggleFullAdmin(\'' + esc(u.id) + '\')">' + (r.id === "subadmin" ? "👑 إلغاء المدير المساعد" : "👑 صلاحيات كاملة") + "</button>" : "") +
                   (admin ? "" : '<button type="button" class="perms-btn is-sm ' + (off ? "" : "is-danger") + '" onclick="permsToggleDisabled(\'' + esc(u.id) + '\')">' + (off ? "✔️ تفعيل الحساب" : "⛔ تعطيل") + "</button>") +
                 "</td></tr>";
@@ -678,6 +681,16 @@
         writePerms(uid, u.email, sections, (on ? "تم سحب صلاحيات المدير المساعد من " : "تم منح صلاحيات المدير المساعد لـ ") + (u.email || "المستخدم"), undefined, undefined, undefined, undefined, undefined, undefined, undefined, !on);
     };
 
+    // السماح لحساب باستخدام «شوف الموقع مثله» (المدير العام فقط يمنحه)
+    window.permsToggleViewAs = function (uid) {
+        var u = userById(uid); if (!u || !state.isOwner || PermCalc.isAdminEmail(u.email)) return;
+        var old = state.permsByUid[uid] || {}, on = old.viewAs === true, who = old.appName || u.email || "المستخدم";
+        if (!window.confirm(on ? "إلغاء «شوف الموقع مثله» من " + who + "؟" + (old.fullAdmin === true ? "" : "\nتبقى عنده مشاهدة شاشة الصلاحيات، وتشيلها من صلاحياته.")
+            : "السماح لـ " + who + " يشوف الموقع بصلاحيات باقي الحسابات؟\nللمشاهدة فقط، بلا أي حفظ." + (old.fullAdmin === true || old.viewPerms === true ? "" : "\nوتنفتحله شاشة الصلاحيات للقراءة فقط."))) return;
+        var sections = old.sections && typeof old.sections === "object" ? old.sections : {};
+        writePerms(uid, u.email, sections, (on ? "تم إلغاء مشاهدة الحسابات من " : "صار يكدر يشوف الحسابات: ") + who, undefined, undefined, !on && old.fullAdmin !== true ? true : undefined, undefined, undefined, undefined, undefined, undefined, !on);
+    };
+
     window.permsView = function (v) { state.view = v; state.savedMsg = ""; render(); };
 
     function render() {
@@ -693,7 +706,7 @@
     // المشاهد (غير المدير): يرى القوائم فقط. الكتابة ممنوعة أيضاً من قواعد Firestore.
     function applyReadOnly(box) {
         Array.prototype.forEach.call(box.querySelectorAll("input:not(#permsSearch), select:not(.perms-pick), textarea"), function (el) { el.disabled = true; });
-        Array.prototype.forEach.call(box.querySelectorAll("button.perms-btn"), function (b) { b.style.display = "none"; });
+        Array.prototype.forEach.call(box.querySelectorAll("button.perms-btn:not(.is-viewas)"), function (b) { b.style.display = "none"; });
         Array.prototype.forEach.call(box.querySelectorAll(".perms-actions, .perms-roles, .perms-bulk"), function (b) { b.style.display = "none"; });
         var s = box.querySelector(".perms-tabs"); if (s && !box.querySelector(".perms-ro-note")) s.insertAdjacentHTML("beforebegin", '<p class="perms-muted perms-ro-note">وضع المشاهدة فقط: لا يمكنك تعديل الصلاحيات.</p>');
     }
@@ -720,7 +733,7 @@
         if (state.draft && state.draft[section]) { state.draft[section][action] = !!checked; refreshCount(state.draft); }
     };
 
-    async function writePerms(uid, email, sections, okText, appName, mwOnly, viewPerms, notifyFrom, notifPerms, notifMutedNew, disabledNew, fullAdminNew) {
+    async function writePerms(uid, email, sections, okText, appName, mwOnly, viewPerms, notifyFrom, notifPerms, notifMutedNew, disabledNew, fullAdminNew, viewAsNew) {
         var database = db();
         if (!database || !state.isAdmin) return;
         try {
@@ -734,11 +747,12 @@
             var nMuted = Array.isArray(notifMutedNew) ? notifMutedNew : (Array.isArray(oldP.notifMuted) ? oldP.notifMuted : []);
             var nDisabled = disabledNew === undefined ? oldP.disabled === true : !!disabledNew;
             var nFull = fullAdminNew === undefined ? oldP.fullAdmin === true : !!fullAdminNew;
+            var nViewAs = viewAsNew === undefined ? oldP.viewAs === true : !!viewAsNew;
             await fs.setDoc(fs.doc(database, "permissions", uid), {
-                uid: uid, email: email || "", sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms, notifyFrom: notifyFrom, notifyOthers: false, notifPerms: nPerms, notifMuted: nMuted, disabled: nDisabled, fullAdmin: nFull,
+                viewAs: nViewAs, uid: uid, email: email || "", sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms, notifyFrom: notifyFrom, notifyOthers: false, notifPerms: nPerms, notifMuted: nMuted, disabled: nDisabled, fullAdmin: nFull,
                 updatedAt: fs.serverTimestamp(), updatedBy: state.email || ""
             });
-            state.permsByUid[uid] = { uid: uid, email: email, sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms, notifyFrom: notifyFrom, notifyOthers: false, notifPerms: nPerms, notifMuted: nMuted, disabled: nDisabled, fullAdmin: nFull };
+            state.permsByUid[uid] = { viewAs: nViewAs, uid: uid, email: email, sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms, notifyFrom: notifyFrom, notifyOthers: false, notifPerms: nPerms, notifMuted: nMuted, disabled: nDisabled, fullAdmin: nFull };
             if (uid === state.uid) { state.perms = state.permsByUid[uid]; try { if (typeof updateHeaderAuthUI === "function") updateHeaderAuthUI(); } catch (e) {} }
             state.draft = PermCalc.normalize(state.permsByUid[uid]);
             flash(okText);
