@@ -67,10 +67,20 @@
     root.WithdrawCalc = Calc;
 
     // ---------- الواجهة ----------
+    // حركات مجهّزة من كروب «مخزن تسليم مواد» (2026-12-26): تُحفظ مرة واحدة بضغطة ممن له صلاحية الإضافة.
+    // المعرّفات ثابتة فلا تتكرر لو ضُغط الزر من جهازين. الوحدة «عدد» لأنها غير مذكورة بالرسائل.
+    var PENDING = [
+        { id: "wa-20261226-1", date: "2026-12-26", receiver: "", dest: "", note: "وصل 20، وتم استلام 4 من أصل 20", items: [["بولبرن عربة", 4]] },
+        { id: "wa-20261226-2", date: "2026-12-26", receiver: "بو امجد كهربائي", dest: "الاستشارية (ابو ليث)", note: "", items: [["أكياس نفايات 70×90 أسود", 9], ["أكياس نفايات 70×90 أصفر", 5], ["وصل مسح", 2]] },
+        { id: "wa-20261226-3", date: "2026-12-26", receiver: "بو امجد كهربائي", dest: "المطبخ", note: "", items: [["زاهي طوري", 1]] },
+        { id: "wa-20261226-4", date: "2026-12-26", receiver: "بو امجد كهربائي", dest: "المحرقة", note: "", items: [["كفوف L أزرق", 1]] }
+    ].map(function (p) { return { id: p.id, data: { kind: "take", date: p.date, receiver: p.receiver, dest: p.dest, ref: "", note: p.note, items: p.items.map(function (i) { return { name: i[0], qty: i[1], unit: "عدد" }; }) } }; });
+    var PENDING_KEY = "wdPending:20261226";
+
     var FS_URL = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js", COL = "company_withdrawals", SEC = "withdrawals", LIMIT = 1000;
     var MONTHS = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];
     var DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
-    var UNITS = ["قطعة", "متر", "كغم", "لتر", "علبة", "كارتون", "رول", "كيس", "سيت", "طن"];
+    var UNITS = ["قطعة", "متر", "كغم", "لتر", "علبة", "كارتون", "رول", "كيس", "سيت", "طن", "عدد"];
     var ICON = {
         prev: "m9 5 7 7-7 7", next: "m15 5-7 7 7 7", print: "M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z", edit: "M4 20h4L19 9l-4-4L4 16z",
         trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5", x: "M6 6l12 12M18 6 6 18"
@@ -123,7 +133,7 @@
             '<section class="wd-hero" id="wdHero"></section>' +
             '<div class="wd-tools"><div class="wd-tabs" role="tablist"><button type="button" role="tab" data-t="" onclick="wdTab(\'\')">الكل</button><button type="button" role="tab" data-t="take" onclick="wdTab(\'take\')">سحب</button><button type="button" role="tab" data-t="give" onclick="wdTab(\'give\')">تسليم</button><button type="button" role="tab" data-t="items" onclick="wdTab(\'items\')">المواد</button></div>' +
             '<div class="wd-pick"><button type="button" class="wd-icon" aria-label="الشهر السابق" onclick="wdStep(-1)">' + svg("prev") + '</button><select id="wdMonth" aria-label="الفترة" onchange="wdMonthPick(this.value)"></select><button type="button" class="wd-icon" aria-label="الشهر التالي" onclick="wdStep(1)">' + svg("next") + "</button></div>" +
-            '<input type="search" id="wdSearch" aria-label="بحث" placeholder="ابحث عن مادة أو اسم أو جهة" oninput="wdSearch(this.value)"></div><div id="wdBody"></div>';
+            '<input type="search" id="wdSearch" aria-label="بحث" placeholder="ابحث عن مادة أو اسم أو جهة" oninput="wdSearch(this.value)"></div><div id="wdPending"></div><div id="wdBody"></div>';
     }
 
     function draw() {
@@ -138,6 +148,11 @@
             "<div><dt>تسليم بنفس الفترة</dt><dd class=\"is-n\">" + gives + "</dd></div>" +
             "<div><dt>مواد باقية بدون تسليم</dt><dd class=\"is-n\">" + open + "</dd></div>" +
             "<div><dt>آخر حركة</dt><dd>" + (last ? (isGive(last) ? "تسليم " : "سحب ") + dmy(last.date) + "<small>" + esc(last.receiver) + "</small>" : "—") + "</dd></div></dl>";
+
+        var closed = false; try { closed = !!localStorage.getItem(PENDING_KEY); } catch (e) {}
+        var show = st.loaded && !st.failed && !closed && can("add") && !rows.some(function (r) { return PENDING.some(function (p) { return p.id === r.id; }); });
+        $("wdPending").innerHTML = !show ? "" : '<section class="wd-pending"><div><h3>' + PENDING.length + " حركات سحب جاهزة من كروب «مخزن تسليم مواد»</h3><ul>" +
+            PENDING.map(function (p) { return "<li>" + esc(summary(p.data)) + (p.data.dest ? "، إلى " + esc(p.data.dest) : "") + "</li>"; }).join("") + '</ul></div><div class="wd-acts"><button type="button" class="wd-btn" id="wdPendBtn" onclick="wdPendingAdd()">إضافة للسجل</button><button type="button" class="wd-btn is-quiet" onclick="wdPendingSkip()">تجاهل</button></div></section>';
 
         var body = $("wdBody");
         if (!st.loaded) { body.innerHTML = '<p class="wd-empty">جارٍ التحميل…</p>'; return; }
@@ -170,6 +185,25 @@
                 x.moves.map(function (m) { return "<li><span>" + (m.give ? "تسليم " : "سحب ") + dmy(m.date) + "، " + esc(m.receiver) + (m.dest ? "، " + esc(m.dest) : "") + "</span><b>" + (m.give ? "−" : "+") + fmt(m.qty) + " <small>" + esc(x.unit) + "</small></b></li>"; }).join("") + "</ul></details>";
         }).join("") + '</div><p class="wd-empty is-note">المسحوب والمسلّم للفترة المختارة، والباقي محسوب من كل الفترات.</p>';
     }
+
+    function pendingDone() { try { localStorage.setItem(PENDING_KEY, "1"); } catch (e) {} }
+    root.wdPendingSkip = function () { if (root.confirm("تتجاهل هاي الحركات وما تنضاف؟")) { pendingDone(); draw(); } };
+    root.wdPendingAdd = async function () {
+        if (saving || !guard(function () { root.wdPendingAdd(); }, "add")) return;
+        saving = true; $("wdPendBtn").disabled = true;
+        try {
+            var fs = await import(FS_URL), batch = fs.writeBatch(root.firebaseDb), added = PENDING.map(function (p) {
+                var d = Object.assign({}, p.data, { receiver: p.data.receiver || me(), createdBy: me() });
+                batch.set(fs.doc(root.firebaseDb, COL, p.id), Object.assign({}, d, { createdAt: fs.serverTimestamp() }));
+                return Object.assign({ id: p.id, createdAt: new Date() }, d);
+            });
+            await batch.commit();
+            rows = rows.concat(added); st.month = added[0].date.slice(0, 7); pendingDone();
+            log("add", "إضافة " + added.length + " حركات سحب من كروب مخزن تسليم مواد");
+            msg("تمت إضافة " + added.length + " حركات سحب");
+        } catch (x) { console.error("withdrawals pending", x); msg(why(x), "error"); }
+        saving = false; draw();
+    };
 
     root.wdTab = function (t) { st.tab = t; st.kind = t === "items" ? "" : t; draw(); };
     root.wdSearch = function (q) { st.q = q; draw(); };
