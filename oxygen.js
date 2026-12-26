@@ -141,6 +141,7 @@
         if (b.dataset.held) { delete b.dataset.held; return; }   // انتهى ضغط مستمر
         stepBy(Number(b.dataset.dir));
     });
+    window.oxygenToggleBar = function () { state.showBar = !state.showBar; render(); };
     window.oxygenDraftSave = function () { if (draft !== null) window.oxygenAdd(draft); };
     window.oxygenDraftReset = function () { var cur = sorted()[0]; if (cur) showDraft(cur.liters); };
 
@@ -165,11 +166,12 @@
             '<div class="oxg-pair"><div>' + (cur && window.OxygenGauge ? window.OxygenGauge.html(cur.liters) : "") +
             '<div class="ox-step">' + (cur ? stepBtn(-1) : "") + '<div class="ox-big"><b id="oxNowLit">' + (cur ? fmt(cur.liters) : "—") + '</b><span>لتر</span></div>' + (cur ? stepBtn(1) : "") + '</div>' +
             '<div class="ox-draft" id="oxDraft" hidden><button type="button" class="ox-btn" onclick="oxygenDraftSave()">حفظ كقراءة جديدة</button> <button type="button" class="ox-btn is-secondary" onclick="oxygenDraftReset()">رجوع للمسجلة</button></div>' +
-            '<small>' + (cur ? "بتاريخ " + fd(cur.date) + (window.OxygenCalc.timeOf(cur.ts) ? " " + window.OxygenCalc.timeOf(cur.ts) : "") : "لا توجد قراءات بعد") + '</small></div>' + (cur ? barBox(rows) : "") + '</div></div>' + cardsHtml() +
+            '<small>' + (cur ? "بتاريخ " + fd(cur.date) + (window.OxygenCalc.timeOf(cur.ts) ? " " + window.OxygenCalc.timeOf(cur.ts) : "") : "لا توجد قراءات بعد") + '</small></div>' + (cur && state.showBar ? barBox(rows) : "") + '</div></div>' + cardsHtml() +
             '<div style="margin-bottom:6px"><button type="button" class="ox-btn" onclick="oxygenAdd()">＋ إضافة قراءة</button> <button type="button" class="ox-btn is-fill" onclick="oxygenAddRefill()">＋ إضافة كمية (تعبئة)</button> <button type="button" class="ox-btn is-secondary" onclick="oxygenReport()">📄 تصدير تقرير PDF</button> ' +
             (rows.length > 1 ? '<button type="button" class="ox-btn is-secondary" onclick="oxygenToggleStats()">📊 ' + (state.showStats ? "إخفاء الإحصائيات" : "الإحصائيات") + '</button>' : "") +
             (rows.length > 1 ? ' <button type="button" class="ox-btn is-secondary" onclick="oxygenToggleFills()">📅 ' + (state.showFills ? "إخفاء التعبئة لكل شهر" : "التعبئة لكل شهر") + '</button>' : "") +
             (rows.length > 1 ? ' <button type="button" class="ox-btn is-secondary" onclick="oxygenToggleUse()">📆 ' + (state.showUse ? "إخفاء الاستهلاك الشهري" : "الاستهلاك الشهري") + '</button>' : "") +
+            (cur ? ' <button type="button" class="ox-btn is-secondary" onclick="oxygenToggleBar()">⏱ ' + (state.showBar ? "إخفاء كيج الضغط" : "كيج الضغط") + '</button>' : "") +
             (!rows.length && window.OXYGEN_SEED ? ' <button type="button" class="ox-btn is-secondary" onclick="oxygenImport()">استيراد القراءات السابقة (' + window.OXYGEN_SEED.length + ')</button>' : "") + '</div>';
         if (state.showStats) html += statsHtml(rows);
         if (state.showFills) html += monthlyHtml();
