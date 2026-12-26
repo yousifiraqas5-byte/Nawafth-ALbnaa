@@ -19,6 +19,10 @@
     }
     function msg(m, type) { if (typeof showMessage === "function") showMessage(m, type || "success"); }
     function guard(fn, action) { return typeof requireLoginForWrite === "function" ? requireLoginForWrite(fn, "oxygen", action || "add") : true; }
+    // حساب ممنوح «عرض» فقط بالأوكسجين: يشوف الكيج وسجل الحركات وبس
+    function viewOnly() {
+        try { return typeof window.permCan === "function" && typeof currentUser !== "undefined" && !!currentUser && !["add", "edit", "delete"].some(function (a) { return window.permCan("oxygen", a); }); } catch (e) { return false; }
+    }
     function userName() {
         try { if (typeof currentUser !== "undefined" && currentUser) return (window.permDisplayName && window.permDisplayName()) || currentUser.displayName || currentUser.email || "مستخدم"; } catch (e) {}
         return "مستخدم";
@@ -161,23 +165,23 @@
                 (state.error ? '<button type="button" class="ox-btn is-secondary" onclick="openOxygen()">إعادة المحاولة</button>' : "");
             return;
         }
-        var rows = sorted(), cur = rows[0]; draft = null;
+        var rows = sorted(), cur = rows[0], ro = viewOnly(); draft = null;
         var html = '<div class="ox-now"><small>آخر قراءة للأوكسجين السائل</small>' +
             '<div class="oxg-pair"><div>' + (cur && window.OxygenGauge ? window.OxygenGauge.html(cur.liters) : "") +
-            '<div class="ox-step">' + (cur ? stepBtn(-1) : "") + '<div class="ox-big"><b id="oxNowLit">' + (cur ? fmt(cur.liters) : "—") + '</b><span>لتر</span></div>' + (cur ? stepBtn(1) : "") + '</div>' +
+            '<div class="ox-step">' + (cur && !ro ? stepBtn(-1) : "") + '<div class="ox-big"><b id="oxNowLit">' + (cur ? fmt(cur.liters) : "—") + '</b><span>لتر</span></div>' + (cur && !ro ? stepBtn(1) : "") + '</div>' +
             '<div class="ox-draft" id="oxDraft" hidden><button type="button" class="ox-btn" onclick="oxygenDraftSave()">حفظ كقراءة جديدة</button> <button type="button" class="ox-btn is-secondary" onclick="oxygenDraftReset()">رجوع للمسجلة</button></div>' +
-            '<small>' + (cur ? "بتاريخ " + fd(cur.date) + (window.OxygenCalc.timeOf(cur.ts) ? " " + window.OxygenCalc.timeOf(cur.ts) : "") : "لا توجد قراءات بعد") + '</small></div>' + (cur && state.showBar ? barBox(rows) : "") + '</div></div>' + cardsHtml() +
+            '<small>' + (cur ? "بتاريخ " + fd(cur.date) + (window.OxygenCalc.timeOf(cur.ts) ? " " + window.OxygenCalc.timeOf(cur.ts) : "") : "لا توجد قراءات بعد") + '</small></div>' + (cur && !ro && state.showBar ? barBox(rows) : "") + '</div></div>';
+        if (!ro) html += cardsHtml() +
             '<div style="margin-bottom:6px"><button type="button" class="ox-btn" onclick="oxygenAdd()">＋ إضافة قراءة</button> <button type="button" class="ox-btn is-fill" onclick="oxygenAddRefill()">＋ إضافة كمية (تعبئة)</button> <button type="button" class="ox-btn is-secondary" onclick="oxygenReport()">📄 تصدير تقرير PDF</button> ' +
             (rows.length > 1 ? '<button type="button" class="ox-btn is-secondary" onclick="oxygenToggleStats()">📊 ' + (state.showStats ? "إخفاء الإحصائيات" : "الإحصائيات") + '</button>' : "") +
             (rows.length > 1 ? ' <button type="button" class="ox-btn is-secondary" onclick="oxygenToggleFills()">📅 ' + (state.showFills ? "إخفاء التعبئة لكل شهر" : "التعبئة لكل شهر") + '</button>' : "") +
             (rows.length > 1 ? ' <button type="button" class="ox-btn is-secondary" onclick="oxygenToggleUse()">📆 ' + (state.showUse ? "إخفاء الاستهلاك الشهري" : "الاستهلاك الشهري") + '</button>' : "") +
             (cur ? ' <button type="button" class="ox-btn is-secondary" onclick="oxygenToggleBar()">⏱ ' + (state.showBar ? "إخفاء كيج الضغط" : "كيج الضغط") + '</button>' : "") +
             (!rows.length && window.OXYGEN_SEED ? ' <button type="button" class="ox-btn is-secondary" onclick="oxygenImport()">استيراد القراءات السابقة (' + window.OXYGEN_SEED.length + ')</button>' : "") + '</div>';
-        if (state.showStats) html += statsHtml(rows);
-        if (state.showFills) html += monthlyHtml();
-        if (state.showUse) html += monthlyUseHtml();
-        html += autoRangeHtml();
-        html += '<details class="ox-monthly"' + ((state.from || state.to) ? " open" : "") + '><summary style="font-size:13px;font-weight:600">حساب فترة يدوية بين تاريخين (اختياري)</summary>' +
+        if (!ro && state.showStats) html += statsHtml(rows);
+        if (!ro && state.showFills) html += monthlyHtml();
+        if (!ro && state.showUse) html += monthlyUseHtml();
+        if (!ro) html += autoRangeHtml() + '<details class="ox-monthly"' + ((state.from || state.to) ? " open" : "") + '><summary style="font-size:13px;font-weight:600">حساب فترة يدوية بين تاريخين (اختياري)</summary>' +
             '<div class="ox-range"><label>من <input type="date" id="oxFrom" value="' + esc(state.from) + '"></label>' +
             '<label>إلى <input type="date" id="oxTo" value="' + esc(state.to) + '"></label>' +
             '<button type="button" class="ox-btn" onclick="oxygenRange()">احسب</button></div>' + rangeResult(state.from, state.to) + '</details>';
@@ -187,7 +191,7 @@
         var qd = q.replace(/-/g, "/");
         if (q) refs = refs.filter(function (r) { return String(r.date).indexOf(q) >= 0 || fd(r.date).indexOf(qd) >= 0 || String(r.by || "").toLowerCase().indexOf(q) >= 0; });
         var fl = state.logFilter;
-        html += '<h3 class="ox-h">السجل</h3><div class="ox-filter"><select id="oxFilter" onchange="oxygenSetFilter(this.value)">' +
+        html += '<h3 class="ox-h">' + (ro ? "سجل الحركات" : "السجل") + '</h3><div class="ox-filter"><select id="oxFilter" onchange="oxygenSetFilter(this.value)">' +
             ['all|جميع العمليات', 'readings|القراءات فقط', 'refills|عمليات التعبئة فقط'].map(function (o) { var p = o.split("|"); return '<option value="' + p[0] + '"' + (fl === p[0] ? " selected" : "") + ">" + p[1] + "</option>"; }).join("") +
             '</select><input type="search" id="oxSearch" placeholder="بحث في التعبئات: تاريخ أو اسم المُدخِل" value="' + esc(state.q) + '" oninput="oxygenSetSearch(this.value)"></div>';
         if (fl !== "readings") {
@@ -201,7 +205,7 @@
                     html += "<tr><td>" + esc(fd(r.date)) + (tm ? " <small>" + tm + "</small>" : "") + (who ? '<small class="ox-by">' + esc(who) + "</small>" : "") + '</td><td><b class="ox-up">تعبئة +' + fmt(r.refillLiters) + '</b> لتر<small class="ox-by">الصافي: ' + fmt(Number(r.refillLiters) - w) + ' لتر · ' + esc(det.label) + '</small>' +
                         (det.readings ? '<small class="ox-by">قبل التنفيس ' + fmt(det.readings.before) + ' · بعد التنفيس ' + fmt(det.readings.after) + ' · بعد الملء ' + fmt(det.readings.full) + (Number(r.ventLiters) > 0 ? ' · تنفيس ' + fmt(r.ventLiters) : "") + '</small>' : "") + '</td><td class="ox-wastec">الهدر: ' +
                         fmt(w) + " لتر</td><td>" + esc(r.notes || "") +
-                        '</td><td><button type="button" class="ox-btn is-del" onclick="oxygenDelete(\'' + esc(r.id) + '\')">حذف</button></td></tr>';
+                        '</td><td>' + (ro ? "" : '<button type="button" class="ox-btn is-del" onclick="oxygenDelete(\'' + esc(r.id) + '\')">حذف</button>') + '</td></tr>';
                 });
                 html += "</tbody></table></div>";
             }
@@ -223,7 +227,7 @@
                 var who = r.by && String(r.by).indexOf("@") < 0 ? String(r.by) : "";   // اسم المسجِّل (لا يُعرض البريد الإلكتروني)
                 var rtm = window.OxygenCalc.timeOf(r.ts);
                 html += "<tr><td>" + esc(fd(r.date)) + (rtm ? " <small>" + rtm + "</small>" : "") + (who ? '<small class="ox-by">' + esc(who) + "</small>" : "") + "</td><td><b>" + fmt(r.liters) + "</b>" + (typeof r.bar === "number" ? '<small class="ox-by">' + r.bar + " بار</small>" : "") + "</td><td>" + diff + 
-                    "</td><td>" + esc(r.notes || "") + '</td><td><button type="button" class="ox-btn is-del" onclick="oxygenDelete(\'' + esc(r.id) + '\')">حذف</button></td></tr>';
+                    "</td><td>" + esc(r.notes || "") + '</td><td>' + (ro ? "" : '<button type="button" class="ox-btn is-del" onclick="oxygenDelete(\'' + esc(r.id) + '\')">حذف</button>') + '</td></tr>';
             });
             html += "</tbody></table></div>";
         }
