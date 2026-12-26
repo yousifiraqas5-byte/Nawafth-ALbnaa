@@ -142,6 +142,7 @@
 :is(.fuel-table, .fuel-dl-table) tbody tr:hover td { background: var(--f-soft); }
 :is(.fuel-table, .fuel-dl-table) tfoot td { background: #eaf1ed; font-weight: 800; border-top: 2px solid #a9c5b7; }
 .fuel-table td small { display: block; font-size: 12.5px; font-weight: 500; color: var(--f-mut); }
+.fuel-dl-more { display: none; }
 .fuel-dl-table { min-width: 860px; } .fuel-dl-table th[colspan] { text-align: center; }
 .fuel-dl-table th, .fuel-dl-table td { border-inline-start: 1px solid var(--f-line); }
 .fuel-dl-tankhead span { display: block; font-weight: 500; color: var(--f-mut); }
@@ -204,4 +205,31 @@
   .fuel-table td, .fuel-table tfoot td { display: block; border: 0; padding: 0; background: none !important; }
   .fuel-table td::before { content: attr(data-label); display: block; font-size: 12.5px; font-weight: 500; color: var(--f-mut); }
   .fuel-table .is-lead { grid-column: 1 / -1; } .fuel-table :is(.is-lead, .is-act)::before { content: none; }
+
+  /* جدول التوريد: كل حمولة سطر (تاريخ + كمية)، والضغط عليه يُظهر الخزانات المستلمة والسائق */
+  .fuel-dl-qty-grid, .fuel-dl-form-top { grid-template-columns: 1fr 1fr; gap: 12px 10px; }
+  .fuel-dl-qty-grid label { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; } .fuel-dl-qty-grid label:last-child { grid-column: 1 / -1; }
+  .fuel-dl-qty-grid label .fuel-muted { display: block; font-size: 12px; font-weight: 500; line-height: 1.5; }
+  .fuel-dl-form-top label { min-width: 0; } .fuel-dl-form-top input, .fuel-dl-qty-grid input { width: 100%; min-width: 0; }
+  #fuelDlForm .fuel-panel { padding: 14px 12px; } .fuel-dl-actions .fuel-btn { flex: 1; }
+  .fuel-dl-wrap { border: 0; border-radius: 0; overflow: visible; }
+  .fuel-dl-table { min-width: 0; background: none; } .fuel-dl-table, .fuel-dl-table :is(tbody, tfoot) { display: block; }
+  .fuel-dl-table thead, .fuel-dl-table .is-blank { display: none; }
+  .fuel-dl-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 10px 12px; margin-bottom: 6px; border: 1px solid var(--f-line); border-radius: 12px; background: #fff; cursor: pointer; }
+  .fuel-dl-table tr:not(.is-open)::before, .fuel-dl-table tr:not(.is-open) :is(.fuel-dl-q, .fuel-dl-driver, .fuel-dl-row-actions) { display: none; }
+  .fuel-dl-table tr.is-open { border-color: #a9c5b7; }
+  .fuel-dl-table tr::before { content: ""; order: 2; flex: 0 0 100%; height: 0; }
+  .fuel-dl-table td, .fuel-dl-table tfoot td { order: 1; border: 0; padding: 0; background: none !important; }
+  .fuel-dl-table .fuel-dl-no { min-width: 24px; padding: 2px 6px; border-radius: 7px; background: var(--f-soft) !important; color: var(--f-mut); font-size: 12px; text-align: center; }
+  .fuel-dl-table .fuel-dl-date { font-size: 15px; font-weight: 700; }
+  .fuel-dl-table .fuel-dl-total-cell { margin-inline-start: auto; font-size: 17px; color: var(--f-green); white-space: nowrap; }
+  .fuel-dl-more { display: inline-grid; place-items: center; width: 32px; height: 32px; margin-inline-start: 4px; border: 0; background: none; color: var(--f-steel); vertical-align: middle; cursor: pointer; }
+  .fuel-dl-more::before { content: ""; width: 8px; height: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+  .is-open .fuel-dl-more::before { transform: translateY(2px) rotate(225deg); }
+  .fuel-dl-table .fuel-dl-q { order: 3; padding: 3px 9px; border-radius: 8px; background: var(--f-soft) !important; font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .fuel-dl-table .fuel-dl-q::before { content: attr(data-label) ": "; font-weight: 500; color: var(--f-mut); }
+  .fuel-dl-table .fuel-dl-driver { order: 4; flex: 1 1 55%; font-size: 12.5px; color: var(--f-mut); white-space: normal; }
+  .fuel-dl-table .fuel-dl-driver:not(:empty)::before { content: "السائق: "; }
+  .fuel-dl-table .fuel-dl-row-actions { order: 5; margin-inline-start: auto; }
+  .fuel-dl-table tfoot tr { background: #eaf1ed; border-color: #a9c5b7; } .fuel-dl-table tfoot .fuel-dl-q { background: #fff !important; }
 }

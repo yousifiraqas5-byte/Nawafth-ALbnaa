@@ -71,7 +71,8 @@ function buildFuelDlForm() {
     const box = document.getElementById("fuelDlForm");
     if (!box || box.childElementCount) return;
     const inputs = fuelDlColumns().map(function (def) {
-        return '<label>' + escapeHTML(fuelTankFullName(def)) + ' <span class="fuel-muted">(' + formatFuelNumber(def.nominalL) + ')</span>' +
+        const note = fuelTankFullName(def).replace(def.name, "").replace(/^[\s—-]+/, "");
+        return '<label><span>' + escapeHTML(def.name) + ' <span class="fuel-muted">' + (note ? escapeHTML(note) + ' · ' : '') + formatFuelNumber(def.nominalL) + ' لتر</span></span>' +
             '<input type="text" inputmode="decimal" autocomplete="off" id="fuelDlQty_' + def.id + '" placeholder="0" oninput="updateFuelDlTotal()">' +
             '</label>';
     }).join("");
@@ -310,6 +311,15 @@ function fuelDlSortedRows() {
     });
 }
 
+// على الموبايل: الصف يعرض التاريخ والكمية فقط، والضغط عليه يُظهر الخزانات والسائق والأزرار (على الحاسبة الجدول كامل)
+const FUEL_DL_MORE = '<button type="button" class="fuel-dl-more" aria-expanded="false" aria-label="تفاصيل الخزانات"></button>';
+function toggleFuelDlRow(event, tr) {
+    if (event.target.closest(".fuel-icon-btn")) return;
+    const open = tr.classList.toggle("is-open");
+    const btn = tr.querySelector(".fuel-dl-more");
+    if (btn) btn.setAttribute("aria-expanded", String(open));
+}
+
 function renderFuelDeliveries() {
     const box = document.getElementById("fuelDlTable");
     if (!box || !window.FuelCalc) return;
@@ -354,12 +364,12 @@ function renderFuelDeliveries() {
         const cells = cols.map(function (d) {
             const v = r.tanks && typeof r.tanks[d.id] === "number" ? r.tanks[d.id] : 0;
             if (v > 0) colTotals[d.id] = (colTotals[d.id] || 0) + v;
-            return '<td>' + (v > 0 ? formatFuelNumber(v) : '') + '</td>';
+            return '<td class="fuel-dl-q' + (v > 0 ? '' : ' is-blank') + '" data-label="' + escapeHTML(d.name) + '">' + (v > 0 ? formatFuelNumber(v) : '') + '</td>';
         }).join("");
-        return '<tr>' +
-            '<td>' + (i + 1) + '</td>' +
-            '<td>' + fuelDlDateText(r.date) + '</td>' +
-            '<td class="fuel-dl-total-cell">' + formatFuelNumber(total) + '</td>' +
+        return '<tr onclick="toggleFuelDlRow(event, this)">' +
+            '<td class="fuel-dl-no">' + (i + 1) + '</td>' +
+            '<td class="fuel-dl-date">' + fuelDlDateText(r.date) + '</td>' +
+            '<td class="fuel-dl-total-cell">' + formatFuelNumber(total) + FUEL_DL_MORE + '</td>' +
             cells +
             '<td class="fuel-dl-driver">' + escapeHTML(r.driver || "") + '</td>' +
             (canEdit
@@ -372,9 +382,9 @@ function renderFuelDeliveries() {
     }).join("");
 
     const foot = rows.length
-        ? '<tr><td colspan="2">المجموع</td><td>' + formatFuelNumber(grand) + '</td>' +
-            cols.map(function (d) { return '<td>' + (colTotals[d.id] ? formatFuelNumber(colTotals[d.id]) : '') + '</td>'; }).join("") +
-            '<td></td>' + (canEdit ? '<td></td>' : '') + '</tr>'
+        ? '<tr onclick="toggleFuelDlRow(event, this)"><td colspan="2" class="fuel-dl-date">المجموع</td><td class="fuel-dl-total-cell">' + formatFuelNumber(grand) + FUEL_DL_MORE + '</td>' +
+            cols.map(function (d) { return '<td class="fuel-dl-q' + (colTotals[d.id] ? '' : ' is-blank') + '" data-label="' + escapeHTML(d.name) + '">' + (colTotals[d.id] ? formatFuelNumber(colTotals[d.id]) : '') + '</td>'; }).join("") +
+            '<td class="is-blank"></td>' + (canEdit ? '<td class="is-blank"></td>' : '') + '</tr>'
         : '';
 
     box.innerHTML = rows.length
