@@ -16,4 +16,7 @@ const m = (id, kind, date, qty, t) => ({ id, kind, date, createdAt: t, items: [{
 const run = [m("w0", "take", "2026-12-01", 1, 1), m("w2", "take", "2026-12-26", 3, 9), m("w1", "take", "2026-12-26", 4, 5), m("d1", "in", "2026-12-26", 20, 7), m("d2", "in", "2026-12-27", 5, 10)];
 assert.deepEqual(C.afterMap(run), { "d1|0": 19, "w1|0": 15, "w2|0": 12, "d2|0": 17 });
 assert.deepEqual(C.byDay(run).map(d => d.rows.map(r => r.id).join()), ["d2", "d1,w1,w2", "w0"]); assert.equal(Object.values(C.leftMap(run))[0], 17);
+const other = { id: "z", kind: "take", date: "2026-12-26", createdAt: 1, items: [{ name: "كفوف", qty: 1, unit: "عدد" }] };
+assert.equal(C.byDay(run.concat(other))[1].rows.map(r => r.id).join(), "d1,w1,w2,z");
+assert.equal(C.byDay([m("a", "in", "2026-12-26", 5, 1), m("b", "in", "2026-12-26", 5, 2), other, m("w", "take", "2026-12-26", 7, 3)])[0].rows.map(r => r.id).join(), "a,b,w,z");
 console.log("withdrawals: ok");

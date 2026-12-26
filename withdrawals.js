@@ -62,7 +62,7 @@
         byItem(rows.filter(function (r) { return r.id !== exceptId; })).forEach(function (x) { if (x.left !== null) out[x.key] = x.left; });
         return out;
     }
-    // حركات كل يوم مع بعضها: اليوم الأحدث أولاً، وداخل اليوم بالتسلسل: الإيداع ثم السحب، والأقدم تسجيلاً أولاً
+    // حركات كل يوم مع بعضها: اليوم الأحدث أولاً، وداخل اليوم: الإيداع وتحته سحوبات مادته، ثم باقي السحوبات، والأقدم تسجيلاً أولاً
     function byDay(rows) {
         var out = [];
         sortRows(rows).forEach(function (r) {
@@ -70,7 +70,19 @@
             if (!d || d.date !== r.date) out.push(d = { date: r.date, rows: [] });
             d.rows.unshift(r);
         });
-        out.forEach(function (d) { d.rows = d.rows.filter(isIn).concat(d.rows.filter(function (r) { return !isIn(r); })); });
+        out.forEach(function (d) {
+            var ins = d.rows.filter(isIn), outs = d.rows.filter(function (r) { return !isIn(r); }), list = [];
+            function shares(a, b) { return a.items.some(function (i) { return b.items.some(function (j) { return itemKey(i) === itemKey(j); }); }); }
+            // كل سحب يجي مباشرة بعد آخر إيداع لمادته بنفس اليوم، والباقي بعدها
+            ins.forEach(function (g, n) {
+                list.push(g);
+                outs = outs.filter(function (r) {
+                    if (!shares(r, g) || ins.slice(n + 1).some(function (x) { return shares(r, x); })) return true;
+                    list.push(r); return false;
+                });
+            });
+            d.rows = list.concat(outs);
+        });
         return out;
     }
     // رصيد كل مادة بعد كل حركة: { "id|ترتيب المادة": الرصيد }. قبل أول إيداع ما إلها رصيد.
