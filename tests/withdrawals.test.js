@@ -19,4 +19,8 @@ assert.deepEqual(C.byDay(run).map(d => d.rows.map(r => r.id).join()), ["d2", "d1
 const other = { id: "z", kind: "take", date: "2026-12-26", createdAt: 1, items: [{ name: "كفوف", qty: 1, unit: "عدد" }] };
 assert.equal(C.byDay(run.concat(other))[1].rows.map(r => r.id).join(), "d1,w1,w2,z");
 assert.equal(C.byDay([m("a", "in", "2026-12-26", 5, 1), m("b", "in", "2026-12-26", 5, 2), other, m("w", "take", "2026-12-26", 7, 3)])[0].rows.map(r => r.id).join(), "a,b,w,z");
+const tm = (id, kind, time, name) => ({ id, kind, date: "2026-12-26", time, items: [{ name, qty: 1, unit: "عدد" }] });
+assert.equal(C.byDay([tm("c", "take", "13:04", "دهن"), tm("a", "in", "12:08", "بولبرن"), tm("n", "take", "", "س"), tm("x", "take", "12:08", "كفوف"), tm("b", "take", "12:08", "بولبرن"), tm("d", "in", "12:40", "رول")])[0].rows.map(r => r.id).join(), "a,b,x,d,c,n");
+assert.deepEqual([C.time12("00:05"), C.time12("12:08"), C.time12("13:04"), C.time12("")], ["12:05 ص", "12:08 م", "1:04 م", ""]);
+assert.equal(C.timeOf({ id: "q", date: "2026-12-26", createdAt: new Date(2026, 11, 26, 9, 5) }), "09:05"); assert.equal(C.timeOf({ id: "q", date: "2026-12-25", createdAt: new Date(2026, 11, 26, 9, 5) }), "");
 console.log("withdrawals: ok");
