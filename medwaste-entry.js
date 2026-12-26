@@ -13,6 +13,7 @@
 
     function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
     function msg(m, t) { if (typeof showMessage === "function") showMessage(m, t || "success"); }
+    function cleanDept(p) { return window.MWStats && window.MWStats.cleanDept ? window.MWStats.cleanDept(p) : String(p || "").trim(); }
     function todayISO() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
     function guard(fn, action) { return typeof requireLoginForWrite === "function" ? requireLoginForWrite(fn, "medwaste", action || "add") : true; }
     function userName() {
@@ -56,7 +57,7 @@
             snap.forEach(function (doc) {
                 var v = doc.data();
                 if (!v || !v.d || !v.rows) return;
-                out.push({ d: v.d, by: v.updatedBy || "", sb: v.shiftBy || {}, rows: v.rows.map(function (r) { return [r.s || "", r.p || "", r.a === undefined ? "" : r.a, r.b === undefined ? "" : r.b, r.w === undefined ? "" : r.w]; }) });
+                out.push({ d: v.d, by: v.updatedBy || "", sb: v.shiftBy || {}, rows: v.rows.map(function (r) { return [r.s || "", cleanDept(r.p), r.a === undefined ? "" : r.a, r.b === undefined ? "" : r.b, r.w === undefined ? "" : r.w]; }) });
             });
             out.sort(function (x, y2) { return x.d < y2.d ? -1 : 1; });
             return out;
@@ -175,7 +176,7 @@
             ["", "ص", "م"].forEach(function (k) {
                 var first = true;
                 groups[k].forEach(function (r) {
-                    var p = String(r[1]).trim(), a = r[2], b = r[3], w = r[4];
+                    var p = cleanDept(r[1]), a = r[2], b = r[3], w = r[4];
                     if (a === "" && b === "" && w === "") return; // صف بلا أرقام لا يُحفظ
                     if (!p) { bad = true; return; }
                     if ([a, b, w].some(function (x) { return x !== "" && !(Number(x) >= 0); })) { bad = true; return; }

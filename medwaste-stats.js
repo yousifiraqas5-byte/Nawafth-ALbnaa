@@ -20,9 +20,22 @@
     function n0(n) { return Number(n) || 0; }
     function fmt(n) { return String(r2(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
 
+    // الاسم المعتمد للقسم: يوحّد الهمزات و«ال» التعريف والكتابة الناقصة (أستشارية، ولادة، الانع...)
+    // الكتابة الناقصة تُكمَّل فقط إذا طابقت بداية قسم واحد لا غير؛ وأي اسم آخر يبقى كما كُتب
+    var KNOWN = ["الطوارئ", "العمليات", "الردهات", "المختبر", "الاستشارية", "الولادة", "الانعاش", "الخدج", "النواظير", "صالة الولادة", "العناية المركزة"];
+    function deptKey(t) { return t.replace(/[أإآ]/g, "ا").replace(/ه$/, "ة").replace(/^ال/, ""); }
+    function cleanDept(name) {
+        var s = String(name || "").replace(/\s+/g, " ").trim(), k = deptKey(s);
+        if (!k) return s;
+        var same = KNOWN.filter(function (d) { return deptKey(d) === k; });
+        if (same.length) return same[0];
+        var part = KNOWN.filter(function (d) { return deptKey(d).indexOf(k) === 0; });
+        return part.length === 1 ? part[0] : s;
+    }
+
     // توحيد أسماء الأقسام المتشابهة
     function dept(name) {
-        var s = String(name || "").trim();
+        var s = cleanDept(name);
         if (!s) return "";
         if (s.indexOf("الردهات") === 0) return "الردهات";
         if (s.indexOf("المختبر") === 0) return "المختبر";
@@ -186,5 +199,5 @@
         return out + "</div>";
     }
 
-    window.MWStats = { compute: compute, dash: dash, html: html, dept: dept };
+    window.MWStats = { compute: compute, dash: dash, html: html, dept: dept, cleanDept: cleanDept };
 })();
