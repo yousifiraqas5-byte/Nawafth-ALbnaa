@@ -130,7 +130,7 @@
     var FS_URL = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js", COL = "company_withdrawals", SEC = "withdrawals", LIMIT = 1000;
     var MONTHS = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];
     var DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
-    var UNITS = ["قطعة", "متر", "كغم", "لتر", "علبة", "كارتون", "رول", "كيس", "سيت", "طن", "عدد"];
+    var UNITS = ["قطعة", "متر", "كغم", "لتر", "علبة", "كارتون", "رول", "كيس", "باكيت", "سيت", "طن", "عدد"];
     var ICON = {
         prev: "m9 5 7 7-7 7", next: "m15 5-7 7 7 7", print: "M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z", edit: "M4 20h4L19 9l-4-4L4 16z",
         trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5", x: "M6 6l12 12M18 6 6 18"
@@ -204,6 +204,10 @@
         { id: "wa-20261226-7", receiver: "حسن حبيب", dest: "", time: "13:04", items: [{ name: "فرشة سيم", qty: 1, unit: "عدد" }, { name: "دهن", qty: 7, unit: "لتر" }, { name: "فلتر دهن", qty: 1, unit: "عدد" }] }
     ] }, { mark: "seed-20261226-c", list: [
         { id: "wa-20261226-8", receiver: "", dest: "", time: "13:14", note: "سلّمها بو امجد كهربائي", items: [{ name: "أكياس نفايات 70×90 أسود", qty: 25, unit: "عدد" }, { name: "أكياس نفايات 70×90 أصفر", qty: 20, unit: "عدد" }, { name: "أكياس نفايات 145×125 أسود", qty: 1, unit: "عدد" }] }
+    // رسالة 1:23 تكرار لرسالة 1:14 مع اسم المستلم: تكمّل نفس الحركة ولا تنضاف مرتين
+    ] }, { mark: "seed-20261226-d", patch: { id: "wa-20261226-8", data: { receiver: "احمد الفورمن" } }, list: [
+        { id: "wa-20261226-9", receiver: "محمد ابراهيم", dest: "المطبخ", store: "مخزن المقيم", time: "13:25", note: "سلّمها بو امجد كهربائي", items: [{ name: "كمامات", qty: 1, unit: "باكيت" }, { name: "كفوف M أسود", qty: 1, unit: "باكيت" }] },
+        { id: "wa-20261226-10", receiver: "شدهان", dest: "إدارة مقر المستشفى", store: "مخزن المقيم", time: "13:27", note: "سلّمها بو امجد كهربائي", items: [{ name: "أكياس نفايات 70×90 أسود", qty: 2, unit: "عدد" }] }
     ] }];
     async function addGroups(out, fs) {
         if (me() !== "مهندس يوسف" || !can("add")) return;
@@ -217,8 +221,11 @@
                     var d = Object.assign({ kind: "take", date: "2026-12-26", ref: "", note: "", createdBy: me() }, g, { createdAt: new Date(now + n) }); delete d.id;
                     b.set(fs.doc(db, COL, g.id), d); return Object.assign({ id: g.id }, d);
                 });
+                var old = G.patch && out.filter(function (r) { return r.id === G.patch.id && !r.receiver; })[0];
+                if (old) b.update(fs.doc(db, COL, old.id), G.patch.data);
                 b.set(mark, { done: true });
                 await b.commit();
+                if (old) Object.assign(old, G.patch.data);
                 Array.prototype.push.apply(out, add);
             } catch (e) { console.warn("withdrawals group", e); msg("ما انضافت حركات الكروب. " + why(e), "error"); }
         }
@@ -261,7 +268,7 @@
         body.innerHTML = st.tab === "items" ? itemsHtml(byItem(period, st.q), leftMap(rows)) : listHtml(filterRows(rows, st));
     }
     // مخازن الموقع + الكرفان؛ وأي اسم ينكتب ينضاف للاختيارات. آخر مخزن استعمله نفس الجهاز ينحط وحده
-    var STORES = ["كرفان 6م", "حاوية رقم 1", "حاوية رقم 2", "حاوية رقم 3", "حاوية رقم 4", "حاوية رقم 5", "حاوية رقم 6", "القاعة", "مخزن بناية 6"], STORE_KEY = "wdStore";
+    var STORES = ["مخزن المقيم", "كرفان 6م", "حاوية رقم 1", "حاوية رقم 2", "حاوية رقم 3", "حاوية رقم 4", "حاوية رقم 5", "حاوية رقم 6", "القاعة", "مخزن بناية 6"], STORE_KEY = "wdStore";
     function lastStore() { try { return localStorage.getItem(STORE_KEY) || ""; } catch (e) { return ""; } }
     function kindName(r) { return isIn(r) ? "إيداع" : "سحب"; }
     function emptyHtml() {
