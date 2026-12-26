@@ -41,6 +41,7 @@
 .c-left { font-weight: 700; color: #0f5d3f; } .c-left.is-bad { color: var(--w-bad); } .is-none { color: #8a5300; font-weight: 600; } .c-note { font-size: 13.5px; color: var(--w-mut); }
 .wd-ops { display: flex; justify-content: flex-end; } .wd-ops .wd-icon { width: 34px; height: 34px; } .wd-ops svg { width: 18px; height: 18px; }
 
+.wd-h { margin: 20px 0 10px; font-size: 17px; font-weight: 800; } .wd-sub { margin: 14px 2px 8px; font-size: 13.5px; line-height: 1.7; color: var(--w-mut); }
 .wd-panel { background: #fff; border: 1px solid var(--w-line); border-radius: 16px; overflow: hidden; }
 .wd-panel details + details { border-top: 1px solid var(--w-line); }
 .wd-cols, .wd-panel summary { display: grid; grid-template-columns: minmax(180px, 1.5fr) 80px 90px 90px 130px minmax(170px, 1fr); gap: 12px; align-items: center; padding: 3px 14px; }

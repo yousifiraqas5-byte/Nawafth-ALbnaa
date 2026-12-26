@@ -278,8 +278,8 @@
     function start(store, back, fn) {
         showPage("withdrawalsPage");
         st.store = store; st.q = ""; st.kind = "";
-        // المخزن يفتح على مواده لكل الفترات، والسجل العام على حركات الشهر
-        st.month = store ? "" : today().slice(0, 7); st.tab = store ? "items" : ""; st.all = !!store;
+        // المخزن: مواده الموجودة فوق وحركاته تحتها بنفس الصفحة، لكل الفترات. السجل العام: حركات الشهر
+        st.month = store ? "" : today().slice(0, 7); st.tab = ""; st.all = false;
         var b = document.querySelector("#withdrawalsPage .navigation button");
         if (b) { b.textContent = "→ " + back; b.setAttribute("onclick", fn + "()"); }
         mount(); draw(); load();
@@ -297,12 +297,12 @@
     function mount() {
         $("withdrawalsContent").innerHTML =
             '<header class="wd-head"><div><h2>' + esc(st.store || "سحب مواد") + '</h2><p>' + (st.store ? "مواد هذا المخزن وكل ما دخله وطلع منه" : "السجل العام لكل المخازن: شنو دخل، وشنو طلع ومنو استلمه") + '</p></div><div class="wd-acts">' +
-            (can("add") ? '<button type="button" class="wd-btn" onclick="wdForm(\'take\')">تسجيل سحب</button><button type="button" class="wd-btn is-in" onclick="wdForm(\'in\')">تسجيل إيداع</button>' : "") +
+            (can("add") ? '<button type="button" class="wd-btn" onclick="wdForm(\'take\')">تسجيل سحب</button><button type="button" class="wd-btn is-in" onclick="wdForm(\'in\')">' + (st.store ? "إضافة مواد" : "تسجيل إيداع") + '</button>' : "") +
             '<button type="button" class="wd-btn is-quiet" onclick="wdPrint()">طباعة كشف</button><button type="button" class="wd-btn is-quiet" onclick="wdExcel()">Excel</button></div></header>' +
-            '<section class="wd-hero" id="wdHero"></section>' +
-            '<div class="wd-tools"><div class="wd-tabs" role="tablist"><button type="button" role="tab" data-t="" onclick="wdTab(\'\')">الكل</button><button type="button" role="tab" data-t="take" onclick="wdTab(\'take\')">سحب</button><button type="button" role="tab" data-t="in" onclick="wdTab(\'in\')">إيداع</button><button type="button" role="tab" data-t="items" onclick="wdTab(\'items\')">المواد</button></div>' +
+            '<section class="wd-hero" id="wdHero"></section>' + (st.store ? '<h3 class="wd-h">المواد الموجودة</h3><div id="wdStock"></div><h3 class="wd-h">حركة المواد: السحب والإضافة</h3>' : "") +
+            '<div class="wd-tools"><div class="wd-tabs" role="tablist"><button type="button" role="tab" data-t="" onclick="wdTab(\'\')">الكل</button><button type="button" role="tab" data-t="take" onclick="wdTab(\'take\')">سحب</button><button type="button" role="tab" data-t="in" onclick="wdTab(\'in\')">' + (st.store ? "إضافة" : "إيداع") + '</button>' + (st.store ? "" : '<button type="button" role="tab" data-t="items" onclick="wdTab(\'items\')">المواد</button>') + '</div>' +
             '<div class="wd-pick"><button type="button" class="wd-icon" aria-label="الشهر السابق" onclick="wdStep(-1)">' + svg("prev") + '</button><select id="wdMonth" aria-label="الفترة" onchange="wdMonthPick(this.value)"></select><button type="button" class="wd-icon" aria-label="الشهر التالي" onclick="wdStep(1)">' + svg("next") + "</button></div>" +
-            '<input type="search" id="wdSearch" aria-label="بحث" placeholder="ابحث عن مادة أو اسم أو جهة أو مخزن" oninput="wdSearch(this.value)"></div><div id="wdBody"></div>';
+            '<input type="search" id="wdSearch" aria-label="بحث" placeholder="ابحث عن مادة أو اسم أو جهة' + (st.store ? "" : " أو مخزن") + '" oninput="wdSearch(this.value)"></div><div id="wdBody"></div>';
     }
 
     function draw() {
@@ -314,21 +314,23 @@
         var mine = view(), period = filterRows(mine, { month: st.month }), ins = period.filter(isIn).length, all = byItem(mine), last = sortRows(mine)[0];
         var open = all.filter(function (x) { return x.left > 0; }).length;
         $("wdHero").innerHTML = '<div class="wd-total"><span>السحب في ' + esc(monthName(st.month)) + "</span><b>" + (st.loaded ? period.length - ins : "—") + "</b></div><dl>" +
-            "<div><dt>الإيداع بنفس الفترة</dt><dd class=\"is-n\">" + ins + "</dd></div>" +
+            "<div><dt>" + (st.store ? "الإضافة" : "الإيداع") + " بنفس الفترة</dt><dd class=\"is-n\">" + ins + "</dd></div>" +
             "<div><dt>مواد لها رصيد</dt><dd class=\"is-n\">" + open + "</dd></div>" +
             "<div><dt>آخر حركة</dt><dd>" + (last ? kindName(last) + " " + dmy(last.date) + "<small>" + esc(last.receiver) + "</small>" : "—") + "</dd></div></dl>";
 
         var body = $("wdBody");
+        if (st.store && (!st.loaded || st.failed)) $("wdStock").innerHTML = "";
         if (!st.loaded) { body.innerHTML = '<p class="wd-empty">جارٍ التحميل…</p>'; return; }
         if (st.failed) { body.innerHTML = '<p class="wd-empty">تعذر تحميل الحركات. تأكد من الاتصال ومن نشر قواعد Firestore، ثم افتح القسم مرة ثانية.</p>'; return; }
+        if (st.store) $("wdStock").innerHTML = stockHtml(all, leftMap(mine));
         body.innerHTML = st.tab === "items" ? itemsHtml(byItem(period, st.q), leftMap(mine)) : listHtml(filterRows(mine, st));
     }
     // مخازن الموقع + الكرفان؛ وأي اسم ينكتب ينضاف للاختيارات. آخر مخزن استعمله نفس الجهاز ينحط وحده
     var STORES = ["مخزن المقيم", "مخزن كرفان 6 متر", "حاوية رقم 1", "حاوية رقم 2", "حاوية رقم 3", "حاوية رقم 4", "حاوية رقم 5", "حاوية رقم 6", "القاعة", "مخزن بناية 6"], STORE_KEY = "wdStore";
     function lastStore() { try { return localStorage.getItem(STORE_KEY) || ""; } catch (e) { return ""; } }
-    function kindName(r) { return isIn(r) ? "إيداع" : "سحب"; }
+    function kindName(r) { return isIn(r) ? (st.store ? "إضافة" : "إيداع") : "سحب"; }
     function emptyHtml() {
-        return '<div class="wd-empty"><p>' + (st.q ? "ماكو نتيجة لهذا البحث." : "ماكو " + (st.kind === "in" ? "إيداع مسجل" : st.kind === "take" ? "سحب مسجل" : "حركات مسجلة") + (st.month ? " بـ" + monthName(st.month) + "." : " بعد.")) + "</p>" +
+        return '<div class="wd-empty"><p>' + (st.q ? "ماكو نتيجة لهذا البحث." : "ماكو " + (st.kind === "in" ? kindName({ kind: "in" }) + " مسجل" : st.kind === "take" ? "سحب مسجل" : "حركات مسجلة") + (st.month ? " بـ" + monthName(st.month) + "." : " بعد.")) + "</p>" +
             (!st.q && can("add") ? '<button type="button" class="wd-btn" onclick="wdForm(\'' + (st.kind || "take") + '\')">' + (st.kind === "in" ? "تسجيل إيداع" : "تسجيل سحب") + '</button>' : "") + "</div>";
     }
     // سطر واحد لكل مادة. بيانات الحركة (المستلم، الجهة، الأزرار) على أول سطر منها فقط.
@@ -337,7 +339,7 @@
         return '<tbody class="wd-move is-' + (isIn(r) ? "in" : "out") + '">' + r.items.map(function (i, k) {
             var n = after[r.id + "|" + k], first = !k;
             return "<tr><td class=\"c-kind\">" + (first ? '<span class="wd-kind">' + kindName(r) + "</span>" + (timeOf(r) ? "<time>" + time12(timeOf(r)) + "</time>" : "") : "") + '</td><td class="c-name">' + esc(i.name) + '</td><td class="c-qty"><b>' + (isIn(r) ? "+" : "−") + fmt(i.qty) + "</b> " + esc(i.unit) +
-                '</td><td class="c-left' + (n < 0 ? " is-bad" : "") + '">' + (n === undefined ? "" : fmt(n)) + '</td><td class="c-store">' + (first ? esc(r.store || "") : "") + '</td><td class="c-who">' + (!first ? "" : r.receiver ? esc(r.receiver) : '<span class="is-none">غير محدد</span>') +
+                '</td><td class="c-left' + (n < 0 ? " is-bad" : "") + '">' + (n === undefined ? "" : fmt(n)) + '</td><td class="c-store">' + (first && !st.store ? esc(r.store || "") : "") + '</td><td class="c-who">' + (!first ? "" : r.receiver ? esc(r.receiver) : '<span class="is-none">غير محدد</span>') +
                 '</td><td class="c-dest">' + (first ? esc(r.dest || "") : "") + '</td><td class="c-note">' + (first ? esc([r.ref ? "وصل " + r.ref : "", r.note].filter(Boolean).join("، ")) : "") + '</td><td class="c-ops">' +
                 (first ? '<div class="wd-ops">' + act("print", "طباعة الوصل", "wdSlip") + (can("edit") && !r.old ? act("edit", "تعديل", "wdEdit") : "") + ((r.old ? !root.permCan || root.permCan("storage", "delete") : can("delete")) ? act("trash", "حذف", "wdDelete", "is-danger") : "") + "</div>" : "") + "</td></tr>";
         }).join("") + "</tbody>";
@@ -347,7 +349,7 @@
         var after = afterMap(view());
         return '<div class="wd-panel wd-scroll"><table class="wd-table"><thead><tr><th>النوع</th><th>المادة</th><th>الكمية</th><th>الرصيد بعدها</th><th>المخزن</th><th>المستلم</th><th>الجهة</th><th>ملاحظة</th><th></th></tr></thead>' + byDay(list).map(function (d) {
             var ins = d.rows.filter(isIn).length, outs = d.rows.length - ins;
-            return '<tbody class="wd-day"><tr><th colspan="9" scope="rowgroup"><b>' + dayName(d.date) + " " + dmy(d.date) + "</b><span>" + [ins ? ins + " إيداع" : "", outs ? outs + " سحب" : ""].filter(Boolean).join("، ") + "</span></th></tr></tbody>" + d.rows.slice().reverse().map(function (r) { return moveHtml(r, after); })   // الأحدث وقتاً فوق
+            return '<tbody class="wd-day"><tr><th colspan="9" scope="rowgroup"><b>' + dayName(d.date) + " " + dmy(d.date) + "</b><span>" + [ins ? ins + " " + kindName({ kind: "in" }) : "", outs ? outs + " سحب" : ""].filter(Boolean).join("، ") + "</span></th></tr></tbody>" + d.rows.slice().reverse().map(function (r) { return moveHtml(r, after); })   // الأحدث وقتاً فوق
                .join("");
         }).join("") + "</table></div>" + (rows.length >= LIMIT ? '<p class="wd-empty">يعرض آخر ' + LIMIT + " حركة.</p>" : "");
     }
@@ -356,16 +358,24 @@
         return n < 0 ? '<b class="is-bad">' + fmt(-n) + " سحب زيادة</b>" : "<b>" + fmt(n) + "</b>";
     }
     // سطر لكل مادة؛ الضغط عليه يفتح حركاتها وأزرار السحب والإيداع
-    function itemsHtml(items, left) {
+    // مواد المخزن: اللي إلها رصيد أولاً، وبعدها اللي انسحبت وما مسجل شكد موجود منها
+    function stockHtml(items, left) {
+        var has = items.filter(function (x) { return left[x.key] !== undefined; }), none = items.filter(function (x) { return left[x.key] === undefined; });
+        if (!items.length) return '<div class="wd-panel"><p class="wd-empty">ماكو مواد مسجلة بهذا المخزن.' + (can("add") ? " اضغط «إضافة مواد» واكتب الموجود بيه." : "") + "</p></div>";
+        return (has.length ? itemsHtml(has, left, true) : "") +
+            (none.length ? '<p class="wd-sub">انسحبت من المخزن وما مسجل شكد موجود منها. افتح المادة واضغط «إضافة رصيد».</p>' + itemsHtml(none, left, true) : "");
+    }
+    // stock: قائمة صفحة المخزن (كل المواد ظاهرة وبلا ملاحظات الفترة)
+    function itemsHtml(items, left, stock) {
         if (!items.length) return emptyHtml();
         var num = function (l, n, c) { return '<b class="' + (n ? c : "is-zero") + '" data-l="' + l + '">' + (n ? fmt(n) : "0") + "</b>"; };
         // بالموبايل: المواد بلا رصيد مخفية إلا بالزر أو البحث (withdrawals.css)
         var none = items.filter(function (x) { return left[x.key] === undefined; }).length;
-        return '<div class="wd-panel wd-items' + (st.all || st.q ? " is-all" : "") + '"><div class="wd-cols" aria-hidden="true"><span>المادة</span><span>الوحدة</span><span>الإيداع</span><span>السحب</span><span>الرصيد الآن</span><span>آخر حركة</span></div>' + items.map(function (x) {
+        return '<div class="wd-panel wd-items' + (stock || st.all || st.q ? " is-all" : "") + '"><div class="wd-cols" aria-hidden="true"><span>المادة</span><span>الوحدة</span><span>الإيداع</span><span>السحب</span><span>الرصيد الآن</span><span>آخر حركة</span></div>' + items.map(function (x) {
             var z = x.moves.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; })[0];
             return "<details" + (left[x.key] === undefined ? ' class="is-none-left"' : "") + "><summary><span>" + esc(x.name) + "</span><small>" + esc(x.unit) + "</small>" + num("إيداع", x.ins, "is-ins") + num("سحب", x.outs, "is-outs") + '<i data-l="الرصيد">' + leftHtml(left[x.key]) + "</i><em>" + (z ? dmy(z.date) + (z.receiver ? "، " + esc(z.receiver) : "") : "") + "</em></summary><ul>" +
-                x.moves.map(function (m) { return "<li><span>" + (m.in ? "إيداع " : "سحب ") + dmy(m.date) + (m.time ? " " + time12(m.time) : "") + (m.receiver ? "، استلمها " + esc(m.receiver) : "") + (m.dest ? "، " + esc(m.dest) : "") + (m.note ? "، " + esc(m.note) : "") + "</span><b>" + (m.in ? "+" : "−") + fmt(m.qty) + " <small>" + esc(x.unit) + "</small></b></li>"; }).join("") + "</ul>" + (can("add") ? '<p class="wd-itemacts" data-key="' + esc(x.key) + '"><button type="button" class="wd-btn" onclick="wdForm(\'take\',null,this.parentNode.dataset.key)">سحب من هاي المادة</button><button type="button" class="wd-btn is-in" onclick="wdForm(\'in\',null,this.parentNode.dataset.key)">' + (left[x.key] === undefined ? "إضافة رصيد" : "إيداع") + "</button></p>" : "") + "</details>";
-        }).join("") + (none === items.length ? '<p class="wd-empty wd-nobal">ماكو مادة إلها رصيد بهاي الفترة.</p>' : "") + "</div>" + (none && !st.q ? '<button type="button" class="wd-btn is-quiet wd-more" onclick="wdAll()">' + (st.all ? "إخفاء المواد بلا رصيد" : "عرض المواد بلا رصيد (" + none + ")") + "</button>" : "") + '<p class="wd-empty is-note">الإيداع والسحب للفترة المختارة، والرصيد محسوب من كل الفترات.</p>';
+                x.moves.map(function (m) { return "<li><span>" + kindName({ kind: m.in ? "in" : "take" }) + " " + dmy(m.date) + (m.time ? " " + time12(m.time) : "") + (m.receiver ? "، استلمها " + esc(m.receiver) : "") + (m.dest ? "، " + esc(m.dest) : "") + (m.note ? "، " + esc(m.note) : "") + "</span><b>" + (m.in ? "+" : "−") + fmt(m.qty) + " <small>" + esc(x.unit) + "</small></b></li>"; }).join("") + "</ul>" + (can("add") ? '<p class="wd-itemacts" data-key="' + esc(x.key) + '"><button type="button" class="wd-btn" onclick="wdForm(\'take\',null,this.parentNode.dataset.key)">سحب من هاي المادة</button><button type="button" class="wd-btn is-in" onclick="wdForm(\'in\',null,this.parentNode.dataset.key)">' + (left[x.key] === undefined ? "إضافة رصيد" : st.store ? "إضافة" : "إيداع") + "</button></p>" : "") + "</details>";
+        }).join("") + (stock ? "</div>" : (none === items.length ? '<p class="wd-empty wd-nobal">ماكو مادة إلها رصيد بهاي الفترة.</p>' : "") + "</div>" + (none && !st.q ? '<button type="button" class="wd-btn is-quiet wd-more" onclick="wdAll()">' + (st.all ? "إخفاء المواد بلا رصيد" : "عرض المواد بلا رصيد (" + none + ")") + "</button>" : "") + '<p class="wd-empty is-note">الإيداع والسحب للفترة المختارة، والرصيد محسوب من كل الفترات.</p>');
     }
 
     root.wdTab = function (t) { st.tab = t; st.kind = t === "items" ? "" : t; draw(); };
