@@ -24,3 +24,9 @@ assert.equal(C.byDay([tm("c", "take", "13:04", "دهن"), tm("a", "in", "12:08",
 assert.deepEqual([C.time12("00:05"), C.time12("12:08"), C.time12("13:04"), C.time12("")], ["12:05 ص", "12:08 م", "1:04 م", ""]);
 assert.equal(C.timeOf({ id: "q", date: "2026-12-26", createdAt: new Date(2026, 11, 26, 9, 5) }), "09:05"); assert.equal(C.timeOf({ id: "q", date: "2026-12-25", createdAt: new Date(2026, 11, 26, 9, 5) }), "");
 console.log("withdrawals: ok");
+// صفحة المخزن: حركات مخزنه فقط، والحركات القديمة (materials) تدخل بنفس الشكل
+const so = [{ id: "1", store: "مخزن المقيم" }, { id: "2", store: "القاعة" }, { id: "3" }];
+assert.deepEqual(C.ofStore(so, "مخزن  المقيم").map(r => r.id), ["1"]); assert.equal(C.ofStore(so, "").length, 3);
+const old = C.fromMaterial("x", { item: " دهن ", unit: "لتر", quantity: "7", actionType: "withdraw", actionDate: "2026-10-01", notes: "س" }, "القاعة");
+assert.deepEqual([old.id, old.kind, old.date, old.store, old.items[0]], ["m:x", "take", "2026-10-01", "القاعة", { name: "دهن", qty: 7, unit: "لتر" }]);
+assert.equal(C.fromMaterial("x", { quantity: "0", actionDate: "2026-10-01" }, "القاعة"), null); assert.equal(C.fromMaterial("x", { quantity: 1 }, "القاعة"), null);

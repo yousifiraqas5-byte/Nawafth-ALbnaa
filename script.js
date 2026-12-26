@@ -1393,6 +1393,8 @@ function formatPurchaseDate(
 // ============================================================
 
 function openWarehouse(locationKey) {
+    // صفحة المخزن الموحّدة (withdrawals.js): مواده وحركاته بتفاصيلها. القديمة تبقى لمن لا يملك صلاحية «سحب مواد»
+    if (locationKey !== "kitchen" && typeof window.wdOpenStore === "function" && window.wdOpenStore(locationKey)) return;
     showInventory(locationKey);
 }
 
