@@ -62,18 +62,33 @@
         byItem(rows.filter(function (r) { return r.id !== exceptId; })).forEach(function (x) { if (x.left !== null) out[x.key] = x.left; });
         return out;
     }
-    // حركات كل يوم مع بعضها: الأحدث أولاً، وداخل اليوم الإيداع قبل السحب
+    // حركات كل يوم مع بعضها: اليوم الأحدث أولاً، وداخل اليوم بالتسلسل: الإيداع ثم السحب، والأقدم تسجيلاً أولاً
     function byDay(rows) {
         var out = [];
         sortRows(rows).forEach(function (r) {
             var d = out[out.length - 1];
             if (!d || d.date !== r.date) out.push(d = { date: r.date, rows: [] });
-            d.rows.push(r);
+            d.rows.unshift(r);
         });
         out.forEach(function (d) { d.rows = d.rows.filter(isIn).concat(d.rows.filter(function (r) { return !isIn(r); })); });
         return out;
     }
-    var Calc = { norm: norm, parseQty: parseQty, filterRows: filterRows, byItem: byItem, leftMap: leftMap, itemKey: itemKey, byDay: byDay };
+    // رصيد كل مادة بعد كل حركة: { "id|ترتيب المادة": الرصيد }. قبل أول إيداع ما إلها رصيد.
+    function afterMap(rows) {
+        var sum = {}, has = {}, out = {};
+        byDay(rows).reverse().forEach(function (d) {
+            d.rows.forEach(function (r) {
+                r.items.forEach(function (i, n) {
+                    var k = itemKey(i);
+                    if (isIn(r)) has[k] = true;
+                    sum[k] = r3((sum[k] || 0) + (isIn(r) ? i.qty : -i.qty));
+                    if (has[k]) out[r.id + "|" + n] = sum[k];
+                });
+            });
+        });
+        return out;
+    }
+    var Calc = { norm: norm, parseQty: parseQty, filterRows: filterRows, byItem: byItem, leftMap: leftMap, itemKey: itemKey, byDay: byDay, afterMap: afterMap };
     if (typeof module === "object" && module.exports) { module.exports = Calc; return; }
     root.WithdrawCalc = Calc;
 
@@ -197,10 +212,10 @@
             (!st.q && can("add") ? '<button type="button" class="wd-btn" onclick="wdForm(\'' + (st.kind || "take") + '\')">' + (st.kind === "in" ? "تسجيل إيداع" : "تسجيل سحب") + '</button>' : "") + "</div>";
     }
     // سطر واحد لكل مادة. بيانات الحركة (المستلم، الجهة، الأزرار) على أول سطر منها فقط.
-    function moveHtml(r, left) {
+    function moveHtml(r, after) {
         var act = function (n, label, fn, cls) { return '<button type="button" class="wd-icon ' + (cls || "") + '" title="' + label + '" aria-label="' + label + '" onclick="' + fn + "('" + esc(r.id) + "')\">" + svg(n) + "</button>"; };
         return '<tbody class="wd-move is-' + (isIn(r) ? "in" : "out") + '">' + r.items.map(function (i, k) {
-            var n = left[itemKey(i)], first = !k;
+            var n = after[r.id + "|" + k], first = !k;
             return "<tr><td class=\"c-kind\">" + (first ? '<span class="wd-kind">' + kindName(r) + "</span>" : "") + '</td><td class="c-name">' + esc(i.name) + '</td><td class="c-qty"><b>' + (isIn(r) ? "+" : "−") + fmt(i.qty) + "</b> " + esc(i.unit) +
                 '</td><td class="c-left' + (n < 0 ? " is-bad" : "") + '">' + (n === undefined ? "" : fmt(n)) + '</td><td class="c-who">' + (!first ? "" : r.receiver ? esc(r.receiver) : '<span class="is-none">غير محدد</span>') +
                 '</td><td class="c-dest">' + (first ? esc(r.dest || "") : "") + '</td><td class="c-note">' + (first ? esc([r.ref ? "وصل " + r.ref : "", r.note].filter(Boolean).join("، ")) : "") + '</td><td class="c-ops">' +
@@ -209,10 +224,10 @@
     }
     function listHtml(list) {
         if (!list.length) return emptyHtml();
-        var left = leftMap(rows);
-        return '<div class="wd-panel wd-scroll"><table class="wd-table"><thead><tr><th>النوع</th><th>المادة</th><th>الكمية</th><th>الرصيد</th><th>المستلم</th><th>الجهة</th><th>ملاحظة</th><th></th></tr></thead>' + byDay(list).map(function (d) {
+        var after = afterMap(rows);
+        return '<div class="wd-panel wd-scroll"><table class="wd-table"><thead><tr><th>النوع</th><th>المادة</th><th>الكمية</th><th>الرصيد بعدها</th><th>المستلم</th><th>الجهة</th><th>ملاحظة</th><th></th></tr></thead>' + byDay(list).map(function (d) {
             var ins = d.rows.filter(isIn).length, outs = d.rows.length - ins;
-            return '<tbody class="wd-day"><tr><th colspan="8" scope="rowgroup"><b>' + dayName(d.date) + " " + dmy(d.date) + "</b><span>" + [ins ? ins + " إيداع" : "", outs ? outs + " سحب" : ""].filter(Boolean).join("، ") + "</span></th></tr></tbody>" + d.rows.map(function (r) { return moveHtml(r, left); }).join("");
+            return '<tbody class="wd-day"><tr><th colspan="8" scope="rowgroup"><b>' + dayName(d.date) + " " + dmy(d.date) + "</b><span>" + [ins ? ins + " إيداع" : "", outs ? outs + " سحب" : ""].filter(Boolean).join("، ") + "</span></th></tr></tbody>" + d.rows.map(function (r) { return moveHtml(r, after); }).join("");
         }).join("") + "</table></div>" + (rows.length >= LIMIT ? '<p class="wd-empty">يعرض آخر ' + LIMIT + " حركة.</p>" : "");
     }
     function leftHtml(n) {

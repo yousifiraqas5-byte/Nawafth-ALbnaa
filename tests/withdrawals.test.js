@@ -11,4 +11,9 @@ const it = C.byItem(rows), f = it.find(x => x.name.includes("زيت")); assert.d
 const k = C.itemKey({ name: "فلتر زيت", unit: "قطعة" }); assert.deepEqual(C.leftMap(rows), { [k]: 4 }); assert.equal(C.leftMap(rows, "a")[k], 6); assert.deepEqual(C.leftMap(rows, "g"), {});
 assert.deepEqual(C.filterRows(rows, { kind: "in" }).map(r => r.id), ["g"]); assert.equal(C.filterRows(rows, { kind: "take" }).length, 3);
 assert.deepEqual(C.byDay(rows).map(d => d.rows.map(r => r.id).join()), ["g,b", "a", "c"]);
+// الرصيد بعد كل حركة: قبل الإيداع فارغ، وآخر رصيد يساوي الرصيد الحالي
+const m = (id, kind, date, qty, t) => ({ id, kind, date, createdAt: t, items: [{ name: "بولبرن", qty, unit: "عدد" }] });
+const run = [m("w0", "take", "2026-12-01", 1, 1), m("w2", "take", "2026-12-26", 3, 9), m("w1", "take", "2026-12-26", 4, 5), m("d1", "in", "2026-12-26", 20, 7), m("d2", "in", "2026-12-27", 5, 10)];
+assert.deepEqual(C.afterMap(run), { "d1|0": 19, "w1|0": 15, "w2|0": 12, "d2|0": 17 });
+assert.deepEqual(C.byDay(run).map(d => d.rows.map(r => r.id).join()), ["d2", "d1,w1,w2", "w0"]); assert.equal(Object.values(C.leftMap(run))[0], 17);
 console.log("withdrawals: ok");
