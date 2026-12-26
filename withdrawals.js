@@ -305,14 +305,17 @@
     function itemsHtml(items, left) {
         if (!items.length) return emptyHtml();
         var num = function (l, n, c) { return '<b class="' + (n ? c : "is-zero") + '" data-l="' + l + '">' + (n ? fmt(n) : "0") + "</b>"; };
-        return '<div class="wd-panel wd-items"><div class="wd-cols" aria-hidden="true"><span>المادة</span><span>الوحدة</span><span>الإيداع</span><span>السحب</span><span>الرصيد الآن</span><span>آخر حركة</span></div>' + items.map(function (x) {
+        // بالموبايل: المواد بلا رصيد مخفية إلا بالزر أو البحث (withdrawals.css)
+        var none = items.filter(function (x) { return left[x.key] === undefined; }).length;
+        return '<div class="wd-panel wd-items' + (st.all || st.q ? " is-all" : "") + '"><div class="wd-cols" aria-hidden="true"><span>المادة</span><span>الوحدة</span><span>الإيداع</span><span>السحب</span><span>الرصيد الآن</span><span>آخر حركة</span></div>' + items.map(function (x) {
             var z = x.moves.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; })[0];
-            return "<details><summary><span>" + esc(x.name) + "</span><small>" + esc(x.unit) + "</small>" + num("إيداع", x.ins, "is-ins") + num("سحب", x.outs, "is-outs") + '<i data-l="الرصيد">' + leftHtml(left[x.key]) + "</i><em>" + (z ? dmy(z.date) + (z.receiver ? "، " + esc(z.receiver) : "") : "") + "</em></summary><ul>" +
+            return "<details" + (left[x.key] === undefined ? ' class="is-none-left"' : "") + "><summary><span>" + esc(x.name) + "</span><small>" + esc(x.unit) + "</small>" + num("إيداع", x.ins, "is-ins") + num("سحب", x.outs, "is-outs") + '<i data-l="الرصيد">' + leftHtml(left[x.key]) + "</i><em>" + (z ? dmy(z.date) + (z.receiver ? "، " + esc(z.receiver) : "") : "") + "</em></summary><ul>" +
                 x.moves.map(function (m) { return "<li><span>" + (m.in ? "إيداع " : "سحب ") + dmy(m.date) + (m.receiver ? "، استلمها " + esc(m.receiver) : "") + (m.dest ? "، " + esc(m.dest) : "") + "</span><b>" + (m.in ? "+" : "−") + fmt(m.qty) + " <small>" + esc(x.unit) + "</small></b></li>"; }).join("") + "</ul>" + (can("add") ? '<p class="wd-itemacts" data-key="' + esc(x.key) + '"><button type="button" class="wd-btn" onclick="wdForm(\'take\',null,this.parentNode.dataset.key)">سحب من هاي المادة</button><button type="button" class="wd-btn is-in" onclick="wdForm(\'in\',null,this.parentNode.dataset.key)">' + (left[x.key] === undefined ? "إضافة رصيد" : "إيداع") + "</button></p>" : "") + "</details>";
-        }).join("") + '</div><p class="wd-empty is-note">الإيداع والسحب للفترة المختارة، والرصيد محسوب من كل الفترات.</p>';
+        }).join("") + (none === items.length ? '<p class="wd-empty wd-nobal">ماكو مادة إلها رصيد بهاي الفترة.</p>' : "") + "</div>" + (none && !st.q ? '<button type="button" class="wd-btn is-quiet wd-more" onclick="wdAll()">' + (st.all ? "إخفاء المواد بلا رصيد" : "عرض المواد بلا رصيد (" + none + ")") + "</button>" : "") + '<p class="wd-empty is-note">الإيداع والسحب للفترة المختارة، والرصيد محسوب من كل الفترات.</p>';
     }
 
     root.wdTab = function (t) { st.tab = t; st.kind = t === "items" ? "" : t; draw(); };
+    root.wdAll = function () { st.all = !st.all; draw(); };
     root.wdSearch = function (q) { st.q = q; draw(); };
     root.wdMonthPick = function (m) { st.month = m; draw(); };
     root.wdStep = function (d) {
