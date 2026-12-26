@@ -79,9 +79,17 @@
         return !state.isAdmin && !!(state.perms && state.perms.mwCurrentOnly === true);
     };
 
+    var OWNER_NAME = "مهندس يوسف"; // اسم المدير العام إن لم يحدد لنفسه اسماً من شاشة الصلاحيات
     window.permDisplayName = function () {
         var n = state.perms && typeof state.perms.appName === "string" ? state.perms.appName.trim() : "";
-        return n;
+        return n || (PermCalc.isAdminEmail(state.email) ? OWNER_NAME : "");
+    };
+
+    // اسم للعرض بدل البريد في السجلات القديمة: المدير باسمه، وغيره الجزء الأول من بريده
+    window.permPersonName = function (v) {
+        v = String(v == null ? "" : v).trim();
+        if (v.indexOf("@") < 1) return v;
+        return PermCalc.isAdminEmail(v) ? OWNER_NAME : v.split("@")[0];
     };
 
     window.permCheckWrite = function (section, action) {

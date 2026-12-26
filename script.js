@@ -7700,7 +7700,7 @@ function renderFuelHistory() {
             '<td data-label="الكمية السابقة">' + (typeof h.prevVolumeL === "number" ? formatFuelLiters(h.prevVolumeL) : '<span class="fuel-muted">—</span>') + '</td>' +
             '<td data-label="الحركة">' + movement + '</td>' +
             '<td data-label="الكمية بعد القراءة"><b>' + (typeof h.volumeL === "number" ? formatFuelLiters(h.volumeL) : "—") + '</b></td>' +
-            '<td data-label="أدخلها">' + escapeHTML(h.createdBy || "—") + '</td>' +
+            '<td data-label="أدخلها">' + escapeHTML((window.permPersonName ? permPersonName(h.createdBy) : h.createdBy) || "—") + '</td>' +
             (canDelete ? '<td class="is-act"><button type="button" class="fuel-icon-btn is-danger" title="حذف هذه القراءة" aria-label="حذف هذه القراءة" onclick="deleteFuelReading(\'' + h.id + '\')">' + fuelIcon("trash") + '</button></td>' : '') +
         '</tr>';
     }).join("");
@@ -7887,7 +7887,7 @@ function renderFuelTankDetail(def, rowsRaw, failed) {
                 '<td data-label="الحركة">' + move + '</td>' +
                 '<td data-label="الصرف اليومي">' + rate + '</td>' +
                 '<td data-label="الكمية بعد القراءة"><b>' + (typeof h.volumeL === "number" ? formatFuelLiters(h.volumeL) : "—") + '</b></td>' +
-                '<td data-label="أدخلها">' + escapeHTML(h.createdBy || "—") + '</td>' +
+                '<td data-label="أدخلها">' + escapeHTML((window.permPersonName ? permPersonName(h.createdBy) : h.createdBy) || "—") + '</td>' +
             '</tr>';
         }).join("");
         table = '<div class="fuelx-wrap"><table class="fuelx-table">' + head + '<tbody>' + trs + '</tbody></table></div>' +

@@ -152,7 +152,7 @@
             return "<tr><td>" + (i + 1) + "</td><td>" + fmtDate(o.date) + "</td><td>" + fmtTime(o.date) + "</td><td>" +
                 esc(tankLabel(o.tankId, o.tankName)) + "</td><td>" + fmtQty(o.qty) + "</td><td>" +
                 (o.prevL === null ? "—" : fmtQty(o.prevL)) + "</td><td>" + (o.volumeL === null ? "—" : fmtQty(o.volumeL)) + "</td><td>" +
-                esc(o.by || "—") + "</td></tr>";
+                esc((window.permPersonName ? permPersonName(o.by) : o.by) || "—") + "</td></tr>";
         }).join("");
 
         return head +
@@ -240,7 +240,7 @@
             var ops = [["#", "التاريخ", "الوقت", "الخزان / البويلر", "الكمية المصروفة (لتر)", "الكمية قبل (لتر)", "الكمية بعد (لتر)", "سجّلها"]];
             r.ops.forEach(function (o, i) {
                 ops.push([i + 1, fmtDate(o.date), fmtTime(o.date), tankLabel(o.tankId, o.tankName), o.qty,
-                    o.prevL === null ? "" : o.prevL, o.volumeL === null ? "" : o.volumeL, o.by || ""]);
+                    o.prevL === null ? "" : o.prevL, o.volumeL === null ? "" : o.volumeL, (window.permPersonName ? permPersonName(o.by) : o.by) || ""]);
             });
             sheet("التفاصيل", ops, [5, 12, 10, 36, 20, 16, 16, 24]);
             XLSX.writeFile(wb, "fuel-dispatch-report_" + r.fromKey + "_" + r.toKey + ".xlsx");

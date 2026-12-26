@@ -1,10 +1,10 @@
 /* ============================================================
- * withdrawals.js — «سحب مواد» ضمن المخازن: المواد المسحوبة من الشركة للموقع
+ * withdrawals.js — «سحب مواد» ضمن المخازن: إيداع المواد وسحبها ومنو استلمها
  * المجموعة في Firestore: company_withdrawals — وثيقة لكل حركة (وصل):
- *   { kind: "take" سحب من الشركة | "give" تسليم لشخص أو جهة,
- *     date: "YYYY-MM-DD", receiver (الساحب أو المستلم), dest, ref, note, items: [{ name, qty, unit }],
+ *   { kind: "in" إيداع (دخلت للمخزن) | "take" سحب (طلعت لشخص أو جهة؛ القيمة القديمة "give" تُعامل كسحب),
+ *     date: "YYYY-MM-DD", receiver (الشخص المستلم), dest, ref, note, items: [{ name, qty, unit }],
  *     createdBy, createdAt, updatedBy, updatedAt }
- * الباقي من كل مادة = المسحوب − المسلَّم (كل الفترات). سجل مستقل: لا يغيّر أرصدة المخازن.
+ * رصيد المادة = الإيداع − السحب (كل الفترات)، ويظهر فقط لمادة لها إيداع. سجل مستقل: لا يغيّر أرصدة المخازن.
  * الدوال النقية في WithdrawCalc:  node tests/withdrawals.test.js
  * ============================================================ */
 (function (root) {
@@ -28,54 +28,63 @@
         function ms(r) { var c = r.createdAt; return !c ? 0 : typeof c.toMillis === "function" ? c.toMillis() : +new Date(c); }
         return rows.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : ms(b) - ms(a); });
     }
-    function isGive(r) { return r.kind === "give"; }
-    // f: { month: "YYYY-MM" أو "" للكل, kind: "take" | "give" | "", q: نص البحث }
+    function isIn(r) { return r.kind === "in"; }
+    // f: { month: "YYYY-MM" أو "" للكل, kind: "in" | "take" | "", q: نص البحث }
     function filterRows(rows, f) {
         var q = norm(f.q);
         return sortRows(rows.filter(function (r) {
             if (f.month && r.date.slice(0, 7) !== f.month) return false;
-            if (f.kind && isGive(r) !== (f.kind === "give")) return false;
+            if (f.kind && isIn(r) !== (f.kind === "in")) return false;
             return !q || norm([r.receiver, r.dest, r.ref, r.note].concat(r.items.map(function (i) { return i.name; })).join(" ")).indexOf(q) !== -1;
         }));
     }
     function r3(n) { return Math.round(n * 1000) / 1000; }
     function itemKey(i) { return norm(i.name) + "|" + norm(i.unit); }
-    // لكل مادة: المسحوب والمسلَّم والباقي. المادة بوحدتين مختلفتين تبقى سطرين لأن الكميات لا تُجمع.
+    // لكل مادة: الإيداع والسحب والرصيد. المادة بوحدتين مختلفتين تبقى سطرين لأن الكميات لا تُجمع.
     function byItem(rows, q) {
         var map = {}; q = norm(q);
         sortRows(rows).forEach(function (r) {
             r.items.forEach(function (i) {
-                var k = itemKey(i), g = isGive(r);
-                var x = map[k] || (map[k] = { key: k, name: i.name, unit: i.unit, taken: 0, given: 0, left: 0, last: r.date, moves: [] });
-                if (g) x.given = r3(x.given + i.qty); else x.taken = r3(x.taken + i.qty);
-                x.left = r3(x.taken - x.given);
-                x.moves.push({ give: g, date: r.date, qty: i.qty, receiver: r.receiver, dest: r.dest });
+                var k = itemKey(i), g = isIn(r);
+                var x = map[k] || (map[k] = { key: k, name: i.name, unit: i.unit, ins: 0, outs: 0, left: null, last: r.date, moves: [] });
+                if (g) x.ins = r3(x.ins + i.qty); else x.outs = r3(x.outs + i.qty);
+                x.left = x.ins ? r3(x.ins - x.outs) : null;
+                x.moves.push({ in: g, date: r.date, qty: i.qty, receiver: r.receiver, dest: r.dest });
             });
         });
         return Object.keys(map).map(function (k) { return map[k]; })
             .filter(function (x) { return !q || norm(x.name).indexOf(q) !== -1; })
             .sort(function (a, b) { return a.last < b.last ? 1 : a.last > b.last ? -1 : b.moves.length - a.moves.length; });
     }
-    // الباقي الحالي لكل مادة، مع استثناء حركة قيد التعديل
+    // الرصيد الحالي لكل مادة لها إيداع، مع استثناء حركة قيد التعديل
     function leftMap(rows, exceptId) {
         var out = {};
-        byItem(rows.filter(function (r) { return r.id !== exceptId; })).forEach(function (x) { out[x.key] = x.left; });
+        byItem(rows.filter(function (r) { return r.id !== exceptId; })).forEach(function (x) { if (x.left !== null) out[x.key] = x.left; });
         return out;
     }
-    var Calc = { norm: norm, parseQty: parseQty, filterRows: filterRows, byItem: byItem, leftMap: leftMap, itemKey: itemKey };
+    // حركات كل يوم مع بعضها: الأحدث أولاً، وداخل اليوم الإيداع قبل السحب
+    function byDay(rows) {
+        var out = [];
+        sortRows(rows).forEach(function (r) {
+            var d = out[out.length - 1];
+            if (!d || d.date !== r.date) out.push(d = { date: r.date, rows: [] });
+            d.rows.push(r);
+        });
+        out.forEach(function (d) { d.rows = d.rows.filter(isIn).concat(d.rows.filter(function (r) { return !isIn(r); })); });
+        return out;
+    }
+    var Calc = { norm: norm, parseQty: parseQty, filterRows: filterRows, byItem: byItem, leftMap: leftMap, itemKey: itemKey, byDay: byDay };
     if (typeof module === "object" && module.exports) { module.exports = Calc; return; }
     root.WithdrawCalc = Calc;
 
     // ---------- الواجهة ----------
-    // حركات مجهّزة من كروب «مخزن تسليم مواد» (2026-12-26): تُحفظ مرة واحدة بضغطة ممن له صلاحية الإضافة.
-    // المعرّفات ثابتة فلا تتكرر لو ضُغط الزر من جهازين. الوحدة «عدد» لأنها غير مذكورة بالرسائل.
-    var PENDING = [
-        { id: "wa-20261226-1", date: "2026-12-26", receiver: "", dest: "", note: "وصل 20، وتم استلام 4 من أصل 20", items: [["بولبرن عربة", 4]] },
-        { id: "wa-20261226-2", date: "2026-12-26", receiver: "بو امجد كهربائي", dest: "الاستشارية (ابو ليث)", note: "", items: [["أكياس نفايات 70×90 أسود", 9], ["أكياس نفايات 70×90 أصفر", 5], ["وصل مسح", 2]] },
-        { id: "wa-20261226-3", date: "2026-12-26", receiver: "بو امجد كهربائي", dest: "المطبخ", note: "", items: [["زاهي طوري", 1]] },
-        { id: "wa-20261226-4", date: "2026-12-26", receiver: "بو امجد كهربائي", dest: "المحرقة", note: "", items: [["كفوف L أزرق", 1]] }
-    ].map(function (p) { return { id: p.id, data: { kind: "take", date: p.date, receiver: p.receiver, dest: p.dest, ref: "", note: p.note, items: p.items.map(function (i) { return { name: i[0], qty: i[1], unit: "عدد" }; }) } }; });
-    var PENDING_KEY = "wdPending:20261226";
+    // الحركات المضافة من كروب «مخزن تسليم مواد» حُفظت كلها سحباً وبلا تحديد المستلم؛ تُصحَّح مرة واحدة هنا.
+    var FIX = {
+        "wa-20261226-1": { kind: "in" },
+        "wa-20261226-2": { receiver: "ابو ليث", dest: "الاستشارية", note: "سلّمها بو امجد كهربائي" },
+        "wa-20261226-3": { receiver: "", note: "سلّمها بو امجد كهربائي" },
+        "wa-20261226-4": { receiver: "", note: "سلّمها بو امجد كهربائي" }
+    };
 
     var FS_URL = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js", COL = "company_withdrawals", SEC = "withdrawals", LIMIT = 1000;
     var MONTHS = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];
@@ -85,7 +94,7 @@
         prev: "m9 5 7 7-7 7", next: "m15 5-7 7 7 7", print: "M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z", edit: "M4 20h4L19 9l-4-4L4 16z",
         trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5", x: "M6 6l12 12M18 6 6 18"
     };
-    var formKind = "take", leftNow = {};
+    var formKind = "take", leftNow = {}, outsNow = {};
     var rows = [], st = { month: "", q: "", tab: "", kind: "", loaded: false, failed: false }, editing = null, saving = false;
 
     function $(id) { return document.getElementById(id); }
@@ -100,7 +109,8 @@
     function monthName(k) { return k ? MONTHS[+k.slice(5) - 1] + " " + k.slice(0, 4) : "كل الفترات"; }
     function can(a) { return typeof root.permCan === "function" ? root.permCan(SEC, a) : true; }
     function guard(fn, a) { return requireLoginForWrite(fn, SEC, a); }
-    function me() { return (root.permDisplayName && root.permDisplayName()) || (typeof currentUser !== "undefined" && currentUser && (currentUser.displayName || currentUser.email)) || ""; }
+    function person(v) { return typeof root.permPersonName === "function" ? root.permPersonName(v) : String(v || ""); }
+    function me() { return person((root.permDisplayName && root.permDisplayName()) || (typeof currentUser !== "undefined" && currentUser && (currentUser.displayName || currentUser.email)) || ""); }
     function log(a, t) { try { root.ActivityLog.log(SEC, a, t); } catch (e) {} }
     function uniq(list) { var seen = {}; return list.filter(function (x) { var k = norm(x); return k && !seen[k] && (seen[k] = 1); }); }
     function summary(r) { return r.items.map(function (i) { return i.name + " " + fmt(i.qty) + " " + i.unit; }).join("، "); }
@@ -111,7 +121,16 @@
             var fs = await import(FS_URL);
             var snap = await fs.getDocs(fs.query(fs.collection(root.firebaseDb, COL), fs.orderBy("date", "desc"), fs.limit(LIMIT)));
             var out = [];
-            snap.forEach(function (d) { var v = d.data(); if (v && v.date && Array.isArray(v.items)) out.push(Object.assign({}, v, { id: d.id })); });
+            snap.forEach(function (d) {
+                var v = d.data(), fix = FIX[d.id];
+                if (!v || !v.date || !Array.isArray(v.items)) return;
+                if (fix && !v.fixed && (!v.updatedBy || fix.kind)) {
+                    v = Object.assign({}, v, fix);
+                    if (can("edit")) fs.updateDoc(fs.doc(root.firebaseDb, COL, d.id), Object.assign({ fixed: true }, fix)).catch(function (e) { console.warn("withdrawals fix", e); });
+                }
+                // الأسماء فقط: لا يظهر البريد
+                out.push(Object.assign({}, v, { id: d.id, receiver: person(v.receiver), createdBy: person(v.createdBy), updatedBy: person(v.updatedBy) }));
+            });
             rows = out; st.failed = false;
         } catch (e) { console.error("withdrawals load", e); st.failed = true; }
         st.loaded = true;
@@ -127,13 +146,13 @@
     // الإطار الثابت يُبنى مرة عند الفتح، فلا يضيع البحث عند تحديث النتائج
     function mount() {
         $("withdrawalsContent").innerHTML =
-            '<header class="wd-head"><div><h2>سحب مواد</h2><p>شنو انسحب من الشركة، ولمن تسلّم، وشكد باقي</p></div><div class="wd-acts">' +
-            (can("add") ? '<button type="button" class="wd-btn" onclick="wdForm(\'take\')">تسجيل سحب</button><button type="button" class="wd-btn is-give" onclick="wdForm(\'give\')">تسجيل تسليم</button>' : "") +
+            '<header class="wd-head"><div><h2>سحب مواد</h2><p>المواد اللي دخلت للمخزن، واللي طلعت ومنو استلمها</p></div><div class="wd-acts">' +
+            (can("add") ? '<button type="button" class="wd-btn" onclick="wdForm(\'take\')">تسجيل سحب</button><button type="button" class="wd-btn is-in" onclick="wdForm(\'in\')">تسجيل إيداع</button>' : "") +
             '<button type="button" class="wd-btn is-quiet" onclick="wdPrint()">طباعة كشف</button><button type="button" class="wd-btn is-quiet" onclick="wdExcel()">Excel</button></div></header>' +
             '<section class="wd-hero" id="wdHero"></section>' +
-            '<div class="wd-tools"><div class="wd-tabs" role="tablist"><button type="button" role="tab" data-t="" onclick="wdTab(\'\')">الكل</button><button type="button" role="tab" data-t="take" onclick="wdTab(\'take\')">سحب</button><button type="button" role="tab" data-t="give" onclick="wdTab(\'give\')">تسليم</button><button type="button" role="tab" data-t="items" onclick="wdTab(\'items\')">المواد</button></div>' +
+            '<div class="wd-tools"><div class="wd-tabs" role="tablist"><button type="button" role="tab" data-t="" onclick="wdTab(\'\')">الكل</button><button type="button" role="tab" data-t="take" onclick="wdTab(\'take\')">سحب</button><button type="button" role="tab" data-t="in" onclick="wdTab(\'in\')">إيداع</button><button type="button" role="tab" data-t="items" onclick="wdTab(\'items\')">المواد</button></div>' +
             '<div class="wd-pick"><button type="button" class="wd-icon" aria-label="الشهر السابق" onclick="wdStep(-1)">' + svg("prev") + '</button><select id="wdMonth" aria-label="الفترة" onchange="wdMonthPick(this.value)"></select><button type="button" class="wd-icon" aria-label="الشهر التالي" onclick="wdStep(1)">' + svg("next") + "</button></div>" +
-            '<input type="search" id="wdSearch" aria-label="بحث" placeholder="ابحث عن مادة أو اسم أو جهة" oninput="wdSearch(this.value)"></div><div id="wdPending"></div><div id="wdBody"></div>';
+            '<input type="search" id="wdSearch" aria-label="بحث" placeholder="ابحث عن مادة أو اسم أو جهة" oninput="wdSearch(this.value)"></div><div id="wdBody"></div>';
     }
 
     function draw() {
@@ -142,68 +161,49 @@
         $("wdMonth").innerHTML = '<option value="">كل الفترات</option>' + months.map(function (m) { return '<option value="' + m + '"' + (m === st.month ? " selected" : "") + ">" + monthName(m) + "</option>"; }).join("");
         document.querySelectorAll("#withdrawalsPage [data-t]").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.t === st.tab); });
 
-        var period = filterRows(rows, { month: st.month }), gives = period.filter(isGive).length, all = byItem(rows), last = sortRows(rows)[0];
+        var period = filterRows(rows, { month: st.month }), ins = period.filter(isIn).length, all = byItem(rows), last = sortRows(rows)[0];
         var open = all.filter(function (x) { return x.left > 0; }).length;
-        $("wdHero").innerHTML = '<div class="wd-total"><span>السحب في ' + esc(monthName(st.month)) + "</span><b>" + (st.loaded ? period.length - gives : "—") + "</b></div><dl>" +
-            "<div><dt>تسليم بنفس الفترة</dt><dd class=\"is-n\">" + gives + "</dd></div>" +
-            "<div><dt>مواد باقية بدون تسليم</dt><dd class=\"is-n\">" + open + "</dd></div>" +
-            "<div><dt>آخر حركة</dt><dd>" + (last ? (isGive(last) ? "تسليم " : "سحب ") + dmy(last.date) + "<small>" + esc(last.receiver) + "</small>" : "—") + "</dd></div></dl>";
-
-        var closed = false; try { closed = !!localStorage.getItem(PENDING_KEY); } catch (e) {}
-        var show = st.loaded && !st.failed && !closed && can("add") && !rows.some(function (r) { return PENDING.some(function (p) { return p.id === r.id; }); });
-        $("wdPending").innerHTML = !show ? "" : '<section class="wd-pending"><div><h3>' + PENDING.length + " حركات سحب جاهزة من كروب «مخزن تسليم مواد»</h3><ul>" +
-            PENDING.map(function (p) { return "<li>" + esc(summary(p.data)) + (p.data.dest ? "، إلى " + esc(p.data.dest) : "") + "</li>"; }).join("") + '</ul></div><div class="wd-acts"><button type="button" class="wd-btn" id="wdPendBtn" onclick="wdPendingAdd()">إضافة للسجل</button><button type="button" class="wd-btn is-quiet" onclick="wdPendingSkip()">تجاهل</button></div></section>';
+        $("wdHero").innerHTML = '<div class="wd-total"><span>السحب في ' + esc(monthName(st.month)) + "</span><b>" + (st.loaded ? period.length - ins : "—") + "</b></div><dl>" +
+            "<div><dt>الإيداع بنفس الفترة</dt><dd class=\"is-n\">" + ins + "</dd></div>" +
+            "<div><dt>مواد لها رصيد</dt><dd class=\"is-n\">" + open + "</dd></div>" +
+            "<div><dt>آخر حركة</dt><dd>" + (last ? kindName(last) + " " + dmy(last.date) + "<small>" + esc(last.receiver) + "</small>" : "—") + "</dd></div></dl>";
 
         var body = $("wdBody");
         if (!st.loaded) { body.innerHTML = '<p class="wd-empty">جارٍ التحميل…</p>'; return; }
-        if (st.failed) { body.innerHTML = '<p class="wd-empty">تعذر تحميل السحبات. تأكد من الاتصال ومن نشر قواعد Firestore، ثم افتح القسم مرة ثانية.</p>'; return; }
+        if (st.failed) { body.innerHTML = '<p class="wd-empty">تعذر تحميل الحركات. تأكد من الاتصال ومن نشر قواعد Firestore، ثم افتح القسم مرة ثانية.</p>'; return; }
         body.innerHTML = st.tab === "items" ? itemsHtml(byItem(period, st.q), leftMap(rows)) : listHtml(filterRows(rows, st));
     }
+    function kindName(r) { return isIn(r) ? "إيداع" : "سحب"; }
     function emptyHtml() {
-        return '<div class="wd-empty"><p>' + (st.q ? "ماكو نتيجة لهذا البحث." : "ماكو " + (st.kind === "give" ? "تسليم مسجل" : st.kind === "take" ? "سحب مسجل" : "حركات مسجلة") + (st.month ? " بـ" + monthName(st.month) + "." : " بعد.")) + "</p>" +
-            (!st.q && can("add") ? '<button type="button" class="wd-btn" onclick="wdForm(\'' + (st.kind || "take") + '\')">' + (st.kind === "give" ? "تسجيل تسليم" : "تسجيل سحب") + '</button>' : "") + "</div>";
+        return '<div class="wd-empty"><p>' + (st.q ? "ماكو نتيجة لهذا البحث." : "ماكو " + (st.kind === "in" ? "إيداع مسجل" : st.kind === "take" ? "سحب مسجل" : "حركات مسجلة") + (st.month ? " بـ" + monthName(st.month) + "." : " بعد.")) + "</p>" +
+            (!st.q && can("add") ? '<button type="button" class="wd-btn" onclick="wdForm(\'' + (st.kind || "take") + '\')">' + (st.kind === "in" ? "تسجيل إيداع" : "تسجيل سحب") + '</button>' : "") + "</div>";
+    }
+    function moveHtml(r) {
+        var act = function (n, label, fn, cls) { return '<button type="button" class="wd-icon ' + (cls || "") + '" title="' + label + '" aria-label="' + label + '" onclick="' + fn + "('" + esc(r.id) + "')\">" + svg(n) + "</button>"; };
+        return '<section class="wd-move is-' + (isIn(r) ? "in" : "out") + '"><header><span class="wd-kind">' + kindName(r) + '</span><dl><div><dt>المستلم</dt><dd' + (r.receiver ? ">" + esc(r.receiver) : ' class="is-none">غير محدد') + "</dd></div>" +
+            (r.dest ? "<div><dt>" + (isIn(r) ? "المصدر" : "الجهة") + "</dt><dd>" + esc(r.dest) + "</dd></div>" : "") + (r.ref ? "<div><dt>رقم الوصل</dt><dd>" + esc(r.ref) + "</dd></div>" : "") + '</dl><div class="wd-ops">' +
+            act("print", "طباعة الوصل", "wdSlip") + (can("edit") ? act("edit", "تعديل", "wdEdit") : "") + (can("delete") ? act("trash", "حذف", "wdDelete", "is-danger") : "") + "</div></header>" +
+            "<ul>" + r.items.map(function (i) { return "<li><span>" + esc(i.name) + "</span><b>" + (isIn(r) ? "+" : "−") + fmt(i.qty) + " <small>" + esc(i.unit) + "</small></b></li>"; }).join("") + "</ul>" + (r.note ? '<p class="wd-note">' + esc(r.note) + "</p>" : "") + "</section>";
     }
     function listHtml(list) {
         if (!list.length) return emptyHtml();
-        var left = leftMap(rows);
-        return '<div class="wd-list">' + list.map(function (r) {
-            var act = function (n, label, fn, cls) { return '<button type="button" class="wd-icon ' + (cls || "") + '" title="' + label + '" aria-label="' + label + '" onclick="' + fn + "('" + esc(r.id) + "')\">" + svg(n) + "</button>"; };
-            var give = isGive(r), rest = !give && r.items.some(function (i) { return left[itemKey(i)] > 0; });
-            return '<article class="wd-card' + (give ? " is-give" : "") + '"><time datetime="' + esc(r.date) + '"><b>' + (+r.date.slice(8)) + "</b>" + MONTHS[+r.date.slice(5, 7) - 1] + "<small>" + dayName(r.date) + '</small></time><div class="wd-main"><header><div><h3><span class="wd-kind">' + (give ? "تسليم" : "سحب") + "</span>" + esc(r.receiver) + "</h3><p>" +
-                [r.dest, r.ref ? "وصل رقم " + r.ref : ""].filter(Boolean).map(esc).join("، ") + '</p></div><div class="wd-ops">' + (rest && can("add") ? '<button type="button" class="wd-link" onclick="wdGive(\'' + esc(r.id) + '\')">تسليم هاي المواد</button>' : "") + act("print", "طباعة الوصل", "wdSlip") + (can("edit") ? act("edit", "تعديل", "wdEdit") : "") + (can("delete") ? act("trash", "حذف", "wdDelete", "is-danger") : "") + "</div></header>" +
-                '<ul>' + r.items.map(function (i) { return "<li><span>" + esc(i.name) + "</span><b>" + fmt(i.qty) + " <small>" + esc(i.unit) + "</small></b></li>"; }).join("") + "</ul>" +
-                (r.note ? '<p class="wd-note">' + esc(r.note) + "</p>" : "") + '<p class="wd-by">سجّلها ' + esc(r.createdBy || "—") + (r.updatedBy ? "، وعدّلها " + esc(r.updatedBy) : "") + "</p></div></article>";
+        return '<div class="wd-list">' + byDay(list).map(function (d) {
+            var ins = d.rows.filter(isIn).length, outs = d.rows.length - ins, by = uniq(d.rows.map(function (r) { return r.createdBy; }).concat(d.rows.map(function (r) { return r.updatedBy; })));
+            return '<article class="wd-card"><time datetime="' + esc(d.date) + '"><b>' + (+d.date.slice(8)) + "</b>" + MONTHS[+d.date.slice(5, 7) - 1] + "<small>" + dayName(d.date) + "</small><small>" + [ins ? ins + " إيداع" : "", outs ? outs + " سحب" : ""].filter(Boolean).join("، ") + '</small></time><div class="wd-main">' +
+                d.rows.map(moveHtml).join("") + (by.length ? '<p class="wd-by">سجّلها ' + by.map(esc).join("، ") + "</p>" : "") + "</div></article>";
         }).join("") + "</div>" + (rows.length >= LIMIT ? '<p class="wd-empty">يعرض آخر ' + LIMIT + " حركة.</p>" : "");
     }
     function leftHtml(n, unit) {
-        return n < 0 ? '<b class="is-bad">' + fmt(-n) + " <small>" + esc(unit) + " زيادة عن المسحوب</small></b>" : '<b class="' + (n ? "" : "is-zero") + '">' + fmt(n) + " <small>" + esc(unit) + "</small></b>";
+        if (n === undefined) return '<b class="is-zero"><small>بلا إيداع مسجل</small></b>';
+        return n < 0 ? '<b class="is-bad">' + fmt(-n) + " <small>" + esc(unit) + " سحب زيادة</small></b>" : '<b class="' + (n ? "" : "is-zero") + '">' + fmt(n) + " <small>" + esc(unit) + "</small></b>";
     }
     function itemsHtml(items, left) {
         if (!items.length) return emptyHtml();
-        return '<div class="wd-panel"><div class="wd-cols" aria-hidden="true"><span>المادة</span><span>المسحوب</span><span>المسلّم</span><span>الباقي الآن</span></div>' + items.map(function (x) {
-            return "<details><summary><span>" + esc(x.name) + '</span><b data-l="المسحوب">' + fmt(x.taken) + " <small>" + esc(x.unit) + '</small></b><b data-l="المسلّم">' + fmt(x.given) + " <small>" + esc(x.unit) + '</small></b><i data-l="الباقي الآن">' + leftHtml(left[x.key] || 0, x.unit) + "</i></summary><ul>" +
-                x.moves.map(function (m) { return "<li><span>" + (m.give ? "تسليم " : "سحب ") + dmy(m.date) + "، " + esc(m.receiver) + (m.dest ? "، " + esc(m.dest) : "") + "</span><b>" + (m.give ? "−" : "+") + fmt(m.qty) + " <small>" + esc(x.unit) + "</small></b></li>"; }).join("") + "</ul></details>";
-        }).join("") + '</div><p class="wd-empty is-note">المسحوب والمسلّم للفترة المختارة، والباقي محسوب من كل الفترات.</p>';
+        return '<div class="wd-panel"><div class="wd-cols" aria-hidden="true"><span>المادة</span><span>الإيداع</span><span>السحب</span><span>الرصيد الآن</span></div>' + items.map(function (x) {
+            return "<details><summary><span>" + esc(x.name) + '</span><b data-l="الإيداع">' + fmt(x.ins) + " <small>" + esc(x.unit) + '</small></b><b data-l="السحب">' + fmt(x.outs) + " <small>" + esc(x.unit) + '</small></b><i data-l="الرصيد الآن">' + leftHtml(left[x.key], x.unit) + "</i></summary><ul>" +
+                x.moves.map(function (m) { return "<li><span>" + (m.in ? "إيداع " : "سحب ") + dmy(m.date) + (m.receiver ? "، استلمها " + esc(m.receiver) : "") + (m.dest ? "، " + esc(m.dest) : "") + "</span><b>" + (m.in ? "+" : "−") + fmt(m.qty) + " <small>" + esc(x.unit) + "</small></b></li>"; }).join("") + "</ul>" + (can("add") ? '<p class="wd-itemacts" data-key="' + esc(x.key) + '"><button type="button" class="wd-btn" onclick="wdForm(\'take\',null,this.parentNode.dataset.key)">سحب من هاي المادة</button><button type="button" class="wd-btn is-in" onclick="wdForm(\'in\',null,this.parentNode.dataset.key)">' + (left[x.key] === undefined ? "إضافة رصيد" : "إيداع") + "</button></p>" : "") + "</details>";
+        }).join("") + '</div><p class="wd-empty is-note">الإيداع والسحب للفترة المختارة، والرصيد محسوب من كل الفترات.</p>';
     }
-
-    function pendingDone() { try { localStorage.setItem(PENDING_KEY, "1"); } catch (e) {} }
-    root.wdPendingSkip = function () { if (root.confirm("تتجاهل هاي الحركات وما تنضاف؟")) { pendingDone(); draw(); } };
-    root.wdPendingAdd = async function () {
-        if (saving || !guard(function () { root.wdPendingAdd(); }, "add")) return;
-        saving = true; $("wdPendBtn").disabled = true;
-        try {
-            var fs = await import(FS_URL), batch = fs.writeBatch(root.firebaseDb), added = PENDING.map(function (p) {
-                var d = Object.assign({}, p.data, { receiver: p.data.receiver || me(), createdBy: me() });
-                batch.set(fs.doc(root.firebaseDb, COL, p.id), Object.assign({}, d, { createdAt: fs.serverTimestamp() }));
-                return Object.assign({ id: p.id, createdAt: new Date() }, d);
-            });
-            await batch.commit();
-            rows = rows.concat(added); st.month = added[0].date.slice(0, 7); pendingDone();
-            log("add", "إضافة " + added.length + " حركات سحب من كروب مخزن تسليم مواد");
-            msg("تمت إضافة " + added.length + " حركات سحب");
-        } catch (x) { console.error("withdrawals pending", x); msg(why(x), "error"); }
-        saving = false; draw();
-    };
 
     root.wdTab = function (t) { st.tab = t; st.kind = t === "items" ? "" : t; draw(); };
     root.wdSearch = function (q) { st.q = q; draw(); };
@@ -219,24 +219,20 @@
         return '<div class="wd-row"><input class="n" list="wdNames" maxlength="80" aria-label="اسم المادة" placeholder="اسم المادة" value="' + esc(i.name) + '"><input class="q" inputmode="decimal" autocomplete="off" aria-label="الكمية" placeholder="الكمية" value="' + esc(i.qty) + '"><input class="u" list="wdUnits" maxlength="20" aria-label="الوحدة" placeholder="الوحدة" value="' + esc(i.unit) + '"><button type="button" class="wd-icon is-danger" aria-label="حذف المادة" onclick="wdRowDel(this)">' + svg("x") + '</button><p class="wd-left"></p></div>';
     }
     function dl(id, list) { return '<datalist id="' + id + '">' + list.map(function (x) { return '<option value="' + esc(x) + '">'; }).join("") + "</datalist>"; }
-    root.wdEdit = function (id) { var r = rows.find(function (x) { return x.id === id; }); if (r) root.wdForm(isGive(r) ? "give" : "take", id); };
-    // تسليم مواد سحبة: يعبّي النموذج بالباقي منها فقط
-    root.wdGive = function (id) {
-        var r = rows.find(function (x) { return x.id === id; }), left = leftMap(rows); if (!r) return;
-        root.wdForm("give", null, r.items.map(function (i) { var k = itemKey(i), q = Math.min(i.qty, left[k] || 0); left[k] = r3((left[k] || 0) - q); return { name: i.name, unit: i.unit, qty: q }; }).filter(function (i) { return i.qty > 0; }));
-    };
-    root.wdForm = function (kind, id, items) {
-        if (!guard(function () { root.wdForm(kind, id, items); }, id ? "edit" : "add")) return;
+    root.wdEdit = function (id) { var r = rows.find(function (x) { return x.id === id; }); if (r) root.wdForm(isIn(r) ? "in" : "take", id); };
+    root.wdForm = function (kind, id, key) {
+        if (!guard(function () { root.wdForm(kind, id, key); }, id ? "edit" : "add")) return;
         var r = id ? rows.find(function (x) { return x.id === id; }) : null;
         if (id && !r) return;
+        var pick = key ? byItem(rows).find(function (x) { return x.key === key; }) : null;
         editing = id || null;
         root.wdClose();
         var o = document.createElement("div"); o.className = "wd-overlay"; o.id = "wdOverlay";
         o.innerHTML = '<form class="wd-modal" role="dialog" aria-modal="true" aria-labelledby="wdFormT" novalidate><header><h3 id="wdFormT">' + (r ? "تعديل الحركة" : "تسجيل حركة") + '</h3><button type="button" class="wd-icon" aria-label="إغلاق" onclick="wdClose()">' + svg("x") + "</button></header><div class=\"wd-fields\">" +
-            '<div class="wd-seg" role="group" aria-label="نوع الحركة"><button type="button" data-k="take" onclick="wdKind(\'take\')">سحب من الشركة</button><button type="button" data-k="give" onclick="wdKind(\'give\')">تسليم</button></div>' +
-            '<div class="wd-grid"><label>التاريخ<input type="date" id="wdDate" max="' + today() + '" value="' + esc(r ? r.date : today()) + '"></label><label><span id="wdWho"></span><input id="wdReceiver" list="wdPeople" maxlength="60" value="' + esc(r ? r.receiver : kind === "give" ? "" : me()) + '"></label>' +
-            '<label><span id="wdWhere"></span><input id="wdDest" list="wdDests" maxlength="80" placeholder="مثال: غرفة المولدات" value="' + esc(r ? r.dest : "") + '"></label><label>رقم الوصل (اختياري)<input id="wdRef" maxlength="30" value="' + esc(r ? r.ref : "") + '"></label></div>' +
-            '<fieldset><legend>المواد</legend><div id="wdRows">' + ((r ? r.items : items && items.length ? items : [null]).map(rowHtml).join("")) + '</div><button type="button" class="wd-add" onclick="wdRowAdd()">إضافة مادة ثانية</button></fieldset>' +
+            '<div class="wd-seg" role="group" aria-label="نوع الحركة"><button type="button" data-k="take" onclick="wdKind(\'take\')">سحب</button><button type="button" data-k="in" onclick="wdKind(\'in\')">إيداع</button></div>' +
+            '<div class="wd-grid"><label>التاريخ<input type="date" id="wdDate" max="' + today() + '" value="' + esc(r ? r.date : today()) + '"></label><label>الشخص المستلم<input id="wdReceiver" list="wdPeople" maxlength="60" value="' + esc(r ? r.receiver : kind === "in" ? me() : "") + '"></label>' +
+            '<label><span id="wdWhere"></span><input id="wdDest" list="wdDests" maxlength="80" value="' + esc(r ? r.dest : "") + '"></label><label>رقم الوصل (اختياري)<input id="wdRef" maxlength="30" value="' + esc(r ? r.ref : "") + '"></label></div>' +
+            '<fieldset><legend>المواد</legend><div id="wdRows">' + ((r ? r.items : [pick ? { name: pick.name, unit: pick.unit, qty: "" } : null]).map(rowHtml).join("")) + '</div><button type="button" class="wd-add" onclick="wdRowAdd()">إضافة مادة جديدة</button><div id="wdPick"></div></fieldset>' +
             '<label>ملاحظة (اختياري)<input id="wdNote" maxlength="300" value="' + esc(r ? r.note : "") + '"></label>' +
             dl("wdNames", byItem(rows).map(function (x) { return x.name; })) + dl("wdUnits", uniq(UNITS.concat(byItem(rows).map(function (x) { return x.unit; })))) + dl("wdPeople", uniq(rows.map(function (x) { return x.receiver; }))) + dl("wdDests", uniq(rows.map(function (x) { return x.dest; }))) +
             '<p class="wd-err" id="wdErr" role="alert"></p></div><footer><button class="wd-btn" id="wdSave">حفظ</button><button type="button" class="wd-btn is-quiet" onclick="wdClose()">رجوع</button></footer></form>';
@@ -246,39 +242,66 @@
             if (e.key === "Escape") root.wdClose();
             if (e.key === "Enter" && e.target.closest(".wd-row") && e.target.tagName === "INPUT") { e.preventDefault(); root.wdRowAdd(); }
         });
-        o.addEventListener("input", showLeft);
+        o.addEventListener("input", function (e) {
+            // كتابة اسم مادة موجودة تجيب وحدتها حتى ينقص السحب من رصيدها نفسه
+            if (e.target.classList.contains("n")) {
+                var n = norm(e.target.value), hit = byItem(rows).filter(function (x) { return norm(x.name) === n; }), u = e.target.closest(".wd-row").querySelector(".u");
+                if (hit.length && !hit.some(function (x) { return norm(x.unit) === norm(u.value); })) u.value = hit[0].unit;
+            }
+            showLeft();
+        });
         document.body.appendChild(o);
-        leftNow = leftMap(rows, id);
+        leftNow = leftMap(rows, id); outsNow = {};
+        byItem(rows.filter(function (x) { return x.id !== id; })).forEach(function (x) { outsNow[x.key] = x.outs; });
         root.wdKind(kind);
-        (kind === "give" && !r ? $("wdReceiver") : o.querySelector(".wd-row .n")).focus();
+        ($("wdReceiver").value ? o.querySelector(pick ? ".wd-row .q" : ".wd-row .n") : $("wdReceiver")).focus();
     };
     root.wdKind = function (k) {
-        var other = me();
-        if (k !== formKind && !editing) { var w = $("wdReceiver"); if (k === "give" && w.value === other) w.value = ""; else if (k === "take" && !w.value) w.value = other; }
+        var mine = me(), w = $("wdReceiver");
+        if (!editing && k !== formKind) { if (k === "in" && !w.value) w.value = mine; else if (k !== "in" && w.value === mine) w.value = ""; }
         formKind = k;
         document.querySelectorAll(".wd-seg [data-k]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.k === k); });
-        $("wdWho").textContent = k === "give" ? "المستلم" : "الساحب";
-        $("wdWhere").textContent = k === "give" ? "مكان التسليم (اختياري)" : "الغرض (اختياري)";
-        $("wdSave").textContent = k === "give" ? "حفظ التسليم" : "حفظ السحب";
+        $("wdWhere").textContent = k === "in" ? "المصدر (اختياري)" : "الجهة (اختياري)";
+        $("wdDest").placeholder = k === "in" ? "مثال: الشركة" : "مثال: المطبخ";
+        $("wdSave").textContent = k === "in" ? "حفظ الإيداع" : "حفظ السحب";
         showLeft();
     };
-    // عند التسليم: الباقي من المادة تحت كل سطر
+    // قائمة المواد الموجودة برصيدها: ضغطة تضيف المادة للنموذج
+    function drawPick() {
+        var used = {}, list = byItem(rows).filter(function (x) { return formKind === "in" || x.left === null || x.left > 0; });
+        document.querySelectorAll("#wdRows .wd-row").forEach(function (el) { used[itemKey({ name: el.querySelector(".n").value, unit: el.querySelector(".u").value })] = 1; });
+        list = list.filter(function (x) { return !used[x.key]; });
+        $("wdPick").innerHTML = list.length ? '<p>أو اختر من المواد الموجودة</p><div>' + list.slice(0, 60).map(function (x) {
+            return '<button type="button" data-key="' + esc(x.key) + '" onclick="wdPickItem(this.dataset.key)">' + esc(x.name) + " <small>" + (x.left === null ? "بلا رصيد" : fmt(leftNow[x.key] === undefined ? x.left : leftNow[x.key]) + " " + esc(x.unit)) + "</small></button>";
+        }).join("") + "</div>" : "";
+    }
+    root.wdPickItem = function (key) {
+        var x = byItem(rows).find(function (i) { return i.key === key; }); if (!x) return;
+        var row = Array.prototype.filter.call(document.querySelectorAll("#wdRows .wd-row"), function (el) { return !el.querySelector(".n").value.trim(); })[0];
+        if (!row) { $("wdRows").insertAdjacentHTML("beforeend", rowHtml()); row = $("wdRows").lastElementChild; }
+        row.querySelector(".n").value = x.name; row.querySelector(".u").value = x.unit; row.querySelector(".q").focus(); showLeft();
+    };
+    // عند السحب: رصيد المادة تحت كل سطر (إن كان لها إيداع)
     function showLeft() {
         document.querySelectorAll("#wdRows .wd-row").forEach(function (el) {
             var name = el.querySelector(".n").value.trim(), unit = el.querySelector(".u").value.trim() || UNITS[0], p = el.querySelector(".wd-left"), n = leftNow[itemKey({ name: name, unit: unit })], q = parseQty(el.querySelector(".q").value) || 0;
-            if (formKind !== "give" || !name) { p.textContent = ""; return; }
-            p.className = "wd-left" + (n === undefined || q > n ? " is-bad" : "");
-            p.textContent = n === undefined ? "هاي المادة ما مسجل لها سحب بوحدة «" + unit + "»" : "الباقي " + fmt(n) + " " + unit;
+            var old = formKind === "in" && name && n === undefined ? outsNow[itemKey({ name: name, unit: unit })] : 0;
+            // أول إيداع لمادة انسحب منها قبل: الرصيد = الإيداع − السحب القديم
+            if (old) { p.className = "wd-left"; p.textContent = "انسحب منها قبل " + fmt(old) + " " + unit + (q ? "، فيصير الرصيد " + fmt(r3(q - old)) : ". اكتب الموجود الآن زائد " + fmt(old)); return; }
+            if (formKind === "in" || !name || n === undefined) { p.textContent = ""; return; }
+            p.className = "wd-left" + (q > n ? " is-bad" : "");
+            p.textContent = "الرصيد " + fmt(n) + " " + unit + (q ? "، ويبقى " + fmt(r3(n - q)) : "");
         });
+        drawPick();
     }
     root.wdClose = function () { var o = $("wdOverlay"); if (o) o.remove(); };
     root.wdRowAdd = function () { $("wdRows").insertAdjacentHTML("beforeend", rowHtml()); $("wdRows").lastElementChild.querySelector(".n").focus(); showLeft(); };
-    root.wdRowDel = function (b) { var r = b.closest(".wd-row"); if ($("wdRows").children.length > 1) r.remove(); else r.querySelectorAll(".n,.q").forEach(function (i) { i.value = ""; }); };
+    root.wdRowDel = function (b) { var r = b.closest(".wd-row"); if ($("wdRows").children.length > 1) r.remove(); else r.querySelectorAll(".n,.q").forEach(function (i) { i.value = ""; }); showLeft(); };
 
     function read() {
         var out = { kind: formKind, date: $("wdDate").value, receiver: $("wdReceiver").value.trim(), dest: $("wdDest").value.trim(), ref: $("wdRef").value.trim(), note: $("wdNote").value.trim(), items: [] };
         if (!/^\d{4}-\d{2}-\d{2}$/.test(out.date) || out.date > today()) return "اختر تاريخ صحيح، مو بعد اليوم.";
-        if (!out.receiver) return formKind === "give" ? "اكتب اسم المستلم." : "اكتب اسم الساحب.";
+        if (!out.receiver) return "اكتب اسم الشخص المستلم.";
         var err = "";
         document.querySelectorAll("#wdRows .wd-row").forEach(function (el, i) {
             var v = function (c) { return el.querySelector(c).value.trim(); }, name = v(".n"), raw = v(".q"), qty = parseQty(raw);
@@ -296,11 +319,11 @@
         if (saving) return;
         if (!guard(function () { root.wdForm(formKind, id); }, id ? "edit" : "add")) return;
         if (typeof data === "string") { err.textContent = data; return; }
-        if (data.kind === "give") {
+        if (data.kind !== "in") {
             var need = {}, over = [];
             data.items.forEach(function (i) { var k = itemKey(i); need[k] = need[k] || { i: i, q: 0 }; need[k].q = r3(need[k].q + i.qty); });
-            Object.keys(need).forEach(function (k) { if (need[k].q > (leftNow[k] || 0)) over.push(need[k].i.name + ": تسلّم " + fmt(need[k].q) + " والباقي " + fmt(leftNow[k] || 0) + " " + need[k].i.unit); });
-            if (over.length && !root.confirm("الكمية أكثر من الباقي عندك:\n" + over.join("\n") + "\nتريد تحفظها هيج؟")) return;
+            Object.keys(need).forEach(function (k) { if (need[k].q > leftNow[k]) over.push(need[k].i.name + ": السحب " + fmt(need[k].q) + " والرصيد " + fmt(leftNow[k]) + " " + need[k].i.unit); });
+            if (over.length && !root.confirm("الكمية أكثر من الرصيد:\n" + over.join("\n") + "\nتريد تحفظها هيج؟")) return;
         }
         saving = true; btn.disabled = true; err.textContent = "";
         try {
@@ -313,22 +336,22 @@
                 var ref = await fs.addDoc(fs.collection(db, COL), Object.assign({}, data, { createdBy: me(), createdAt: fs.serverTimestamp() }));
                 rows.push(Object.assign({ id: ref.id, createdBy: me(), createdAt: now }, data));
             }
-            log(id ? "edit" : "add", (data.kind === "give" ? "تسليم " : "سحب ") + dmy(data.date) + " — " + data.receiver + ": " + summary(data));
+            log(id ? "edit" : "add", kindName(data) + " " + dmy(data.date) + " — " + data.receiver + ": " + summary(data));
             root.wdClose();
             if (st.month) st.month = data.date.slice(0, 7);
-            draw(); msg(id ? "تم حفظ التعديل" : data.kind === "give" ? "تم تسجيل التسليم" : "تم تسجيل السحب");
+            draw(); msg(id ? "تم حفظ التعديل" : data.kind === "in" ? "تم تسجيل الإيداع" : "تم تسجيل السحب");
         } catch (x) { console.error("withdrawals save", x); err.textContent = why(x); btn.disabled = false; }
         saving = false;
     }
     root.wdDelete = async function (id) {
         var r = rows.find(function (x) { return x.id === id; });
         if (!r || !guard(function () { root.wdDelete(id); }, "delete")) return;
-        if (!root.confirm("حذف " + (isGive(r) ? "تسليم " : "سحب ") + r.receiver + " بتاريخ " + dmy(r.date) + "؟\n" + summary(r) + "\nما تكدر ترجعها بعد الحذف.")) return;
+        if (!root.confirm("حذف " + kindName(r) + " " + (r.receiver || "") + " بتاريخ " + dmy(r.date) + "؟\n" + summary(r) + "\nما تكدر ترجعها بعد الحذف.")) return;
         try {
             var fs = await import(FS_URL);
             await fs.deleteDoc(fs.doc(root.firebaseDb, COL, id));
             rows = rows.filter(function (x) { return x.id !== id; });
-            log("delete", "حذف " + (isGive(r) ? "تسليم " : "سحب ") + dmy(r.date) + " — " + r.receiver + ": " + summary(r));
+            log("delete", "حذف " + kindName(r) + " " + dmy(r.date) + " — " + r.receiver + ": " + summary(r));
             draw(); msg("تم الحذف");
         } catch (x) { console.error("withdrawals delete", x); msg(why(x), "error"); }
     };
@@ -336,11 +359,11 @@
     // ---------- الطباعة و Excel ----------
     function model() {
         var list = filterRows(rows, st), left = leftMap(rows), det = [];
-        list.slice().reverse().forEach(function (r) { r.items.forEach(function (i, n) { det.push([n ? "" : dmy(r.date), n ? "" : isGive(r) ? "تسليم" : "سحب", n ? "" : r.receiver, n ? "" : r.dest || "", i.name, i.qty, i.unit, n ? "" : r.ref || ""]); }); });
+        byDay(list).reverse().forEach(function (d) { d.rows.forEach(function (r) { r.items.forEach(function (i) { det.push([dmy(r.date), kindName(r), i.name, i.qty, i.unit, r.receiver || "", r.dest || "", r.ref || ""]); }); }); });
         return {
-            title: "كشف " + (st.kind === "give" ? "تسليم مواد" : st.kind === "take" ? "سحب مواد من الشركة" : "سحب وتسليم المواد") + " — " + monthName(st.month), subtitle: list.length + " حركة" + (st.q ? "، بحث: " + st.q : ""),
-            sections: [{ heading: "التفاصيل", columns: ["التاريخ", "النوع", "الاسم", "الجهة أو الغرض", "المادة", "الكمية", "الوحدة", "رقم الوصل"], rows: det },
-                { heading: "مجموع المواد", columns: ["المادة", "الوحدة", "المسحوب", "المسلّم", "الباقي الآن"], rows: byItem(list).map(function (x) { return [x.name, x.unit, x.taken, x.given, left[x.key] || 0]; }), note: "الباقي محسوب من كل الفترات." }]
+            title: "كشف " + (st.kind === "in" ? "إيداع المواد" : st.kind ? "سحب المواد" : "سحب وإيداع المواد") + " — " + monthName(st.month), subtitle: list.length + " حركة" + (st.q ? "، بحث: " + st.q : ""),
+            sections: [{ heading: "التفاصيل", columns: ["التاريخ", "النوع", "المادة", "الكمية", "الوحدة", "المستلم", "الجهة أو المصدر", "رقم الوصل"], rows: det },
+                { heading: "مجموع المواد", columns: ["المادة", "الوحدة", "الإيداع", "السحب", "الرصيد الآن"], rows: byItem(list).map(function (x) { return [x.name, x.unit, x.ins, x.outs, left[x.key] === undefined ? "بلا إيداع" : left[x.key]]; }), note: "الرصيد محسوب من كل الفترات." }]
         };
     }
     function some() { if (filterRows(rows, st).length) return true; msg("ماكو حركات بهذه الفترة", "error"); return false; }
@@ -349,7 +372,7 @@
     root.wdSlip = function (id) {
         var r = rows.find(function (x) { return x.id === id; }); if (!r) return;
         root.ReportKit.print({
-            title: isGive(r) ? "وصل تسليم مواد" : "وصل سحب مواد من الشركة", subtitle: ["التاريخ: " + dayName(r.date) + " " + dmy(r.date), (isGive(r) ? "المستلم: " : "الساحب: ") + r.receiver, r.dest ? (isGive(r) ? "مكان التسليم: " : "الغرض: ") + r.dest : "", r.ref ? "رقم الوصل: " + r.ref : ""].filter(Boolean).join("   |   "),
+            title: "وصل " + kindName(r) + " مواد", subtitle: ["التاريخ: " + dayName(r.date) + " " + dmy(r.date), "المستلم: " + (r.receiver || "........................"), r.dest ? (isIn(r) ? "المصدر: " : "الجهة: ") + r.dest : "", r.ref ? "رقم الوصل: " + r.ref : ""].filter(Boolean).join("   |   "),
             sections: [{ heading: "المواد", columns: ["ت", "المادة", "الكمية", "الوحدة"], rows: r.items.map(function (i, n) { return [n + 1, i.name, fmt(i.qty), i.unit]; }), note: r.note ? "ملاحظة: " + r.note : "" }]
         });
     };
