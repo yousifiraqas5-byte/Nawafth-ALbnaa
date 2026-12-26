@@ -208,6 +208,8 @@
     ] }, { mark: "seed-20261226-d", patch: { id: "wa-20261226-8", data: { receiver: "احمد الفورمن" } }, list: [
         { id: "wa-20261226-9", receiver: "محمد ابراهيم", dest: "المطبخ", store: "مخزن المقيم", time: "13:25", note: "سلّمها بو امجد كهربائي", items: [{ name: "كمامات", qty: 1, unit: "باكيت" }, { name: "كفوف M أسود", qty: 1, unit: "باكيت" }] },
         { id: "wa-20261226-10", receiver: "شدهان", dest: "إدارة مقر المستشفى", store: "مخزن المقيم", time: "13:27", note: "سلّمها بو امجد كهربائي", items: [{ name: "أكياس نفايات 70×90 أسود", qty: 2, unit: "عدد" }] }
+    ] }, { mark: "seed-20261226-e", list: [
+        { id: "wa-20261226-11", receiver: "احمد الشمري", dest: "الحدائق", store: "مخزن المقيم", time: "13:34", note: "سلّمها بو امجد كهربائي", items: [{ name: "أكياس نفايات 145×125 أسود", qty: 2, unit: "عدد" }] }
     ] }];
     async function addGroups(out, fs) {
         if (me() !== "مهندس يوسف" || !can("add")) return;
