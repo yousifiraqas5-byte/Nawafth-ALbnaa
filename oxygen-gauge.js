@@ -17,13 +17,24 @@
         var v = Math.min(25, Math.max(0, Number(bar) || 0)) / 5, i = Math.min(4, Math.floor(v));
         return P[i] + (P[i + 1] - P[i]) * (v - i);
     }
-    var api = { angle: angle, barAngle: barAngle };
+    // خطوة السهم: أقرب مضاعف لـ50 باتجاه السهم، ضمن حدود الكيج
+    function step(liters, dir) {
+        var v = Number(liters) || 0, max = L[L.length - 1];
+        v = dir > 0 ? (Math.floor(v / 50) + 1) * 50 : (Math.ceil(v / 50) - 1) * 50;
+        return Math.min(max, Math.max(0, v));
+    }
+    var api = { angle: angle, barAngle: barAngle, step: step };
     if (typeof module === "object" && module.exports) { module.exports = api; return; }
     var last = null, lastBar = null;
     // from: القراءة السابقة، حتى يتحرك العقرب منها إلى القراءة الجديدة
     api.html = function (liters) {
         var a = angle(liters), b = last === null ? angle(0) : last; last = a;
         return '<div class="oxg" role="img" aria-label="عداد مستوى الأوكسجين: ' + Math.round(liters) + ' لتر"><img class="oxg-face" src="oxygen-gauge-face.webp" alt="" width="1176" height="1176"><img class="oxg-needle" src="oxygen-gauge-needle.webp" alt="" style="--from:' + b.toFixed(2) + "deg;--to:" + a.toFixed(2) + 'deg"></div>';
+    };
+    // تحريك عقرب معروض بلا إعادة رسم الصفحة
+    api.move = function (box, liters) {
+        var n = box && box.querySelector(".oxg-needle"); if (!n) return;
+        last = angle(liters); n.classList.add("is-live"); n.style.setProperty("--to", last.toFixed(2) + "deg");
     };
     // bar غير مسجل: الوجه وحده بلا عقرب، حتى لا يظهر ضغط غير حقيقي
     api.barHtml = function (bar) {

@@ -115,6 +115,35 @@
     window.oxygenSetFilter = function (v) { state.logFilter = v; render(); };
     window.oxygenSetSearch = function (v) { state.q = v; _focusSearch = true; render(); };
 
+    // أسهم الكيج: تحرك العقرب 50 لتر بكل ضغطة (والضغط المستمر يكمل). لا يُحفظ شيء إلا بزر الحفظ
+    function stepBtn(dir) {
+        var t = dir > 0 ? "زيادة 50 لتر" : "تنزيل 50 لتر";
+        return '<button type="button" class="ox-arrow" data-dir="' + dir + '" title="' + t + '" aria-label="' + t + '">' + (dir > 0 ? "▶" : "◀") + "</button>";
+    }
+    var draft = null, holdT = 0;
+    function showDraft(v) {
+        var cur = sorted()[0], lit = document.getElementById("oxNowLit"), box = document.getElementById("oxDraft");
+        if (!cur || !lit || !box) return;
+        draft = v === cur.liters ? null : v;
+        lit.textContent = fmt(v); lit.classList.toggle("is-draft", draft !== null); box.hidden = draft === null;
+        if (window.OxygenGauge) window.OxygenGauge.move(document.querySelector("#oxygenContent .oxg"), v);
+    }
+    function stepBy(dir) { var cur = sorted()[0]; if (cur) showDraft(window.OxygenGauge.step(draft === null ? cur.liters : draft, dir)); }
+    function stopHold() { clearTimeout(holdT); holdT = 0; }
+    document.addEventListener("pointerdown", function (e) {
+        var b = e.target.closest && e.target.closest(".ox-arrow"); if (!b || e.button) return;
+        stopHold(); delete b.dataset.held; var dir = Number(b.dataset.dir);
+        (function rep(wait) { holdT = setTimeout(function () { if (!b.isConnected) return stopHold(); b.dataset.held = "1"; stepBy(dir); rep(90); }, wait); })(450);
+    });
+    ["pointerup", "pointercancel", "blur"].forEach(function (n) { window.addEventListener(n, stopHold); });
+    document.addEventListener("click", function (e) {
+        var b = e.target.closest && e.target.closest(".ox-arrow"); if (!b) return;
+        if (b.dataset.held) { delete b.dataset.held; return; }   // انتهى ضغط مستمر
+        stepBy(Number(b.dataset.dir));
+    });
+    window.oxygenDraftSave = function () { if (draft !== null) window.oxygenAdd(draft); };
+    window.oxygenDraftReset = function () { var cur = sorted()[0]; if (cur) showDraft(cur.liters); };
+
     // آخر قراءة مسجل معها الضغط
     function barBox(rows) {
         if (!window.OxygenGauge || !window.OxygenGauge.barHtml) return "";
@@ -131,10 +160,11 @@
                 (state.error ? '<button type="button" class="ox-btn is-secondary" onclick="openOxygen()">إعادة المحاولة</button>' : "");
             return;
         }
-        var rows = sorted(), cur = rows[0];
+        var rows = sorted(), cur = rows[0]; draft = null;
         var html = '<div class="ox-now"><small>آخر قراءة للأوكسجين السائل</small>' +
             '<div class="oxg-pair"><div>' + (cur && window.OxygenGauge ? window.OxygenGauge.html(cur.liters) : "") +
-            '<div class="ox-big">' + (cur ? fmt(cur.liters) : "—") + '<span>لتر</span></div>' +
+            '<div class="ox-step">' + (cur ? stepBtn(-1) : "") + '<div class="ox-big"><b id="oxNowLit">' + (cur ? fmt(cur.liters) : "—") + '</b><span>لتر</span></div>' + (cur ? stepBtn(1) : "") + '</div>' +
+            '<div class="ox-draft" id="oxDraft" hidden><button type="button" class="ox-btn" onclick="oxygenDraftSave()">حفظ كقراءة جديدة</button> <button type="button" class="ox-btn is-secondary" onclick="oxygenDraftReset()">رجوع للمسجلة</button></div>' +
             '<small>' + (cur ? "بتاريخ " + fd(cur.date) + (window.OxygenCalc.timeOf(cur.ts) ? " " + window.OxygenCalc.timeOf(cur.ts) : "") : "لا توجد قراءات بعد") + '</small></div>' + (cur ? barBox(rows) : "") + '</div></div>' + cardsHtml() +
             '<div style="margin-bottom:6px"><button type="button" class="ox-btn" onclick="oxygenAdd()">＋ إضافة قراءة</button> <button type="button" class="ox-btn is-fill" onclick="oxygenAddRefill()">＋ إضافة كمية (تعبئة)</button> <button type="button" class="ox-btn is-secondary" onclick="oxygenReport()">📄 تصدير تقرير PDF</button> ' +
             (rows.length > 1 ? '<button type="button" class="ox-btn is-secondary" onclick="oxygenToggleStats()">📊 ' + (state.showStats ? "إخفاء الإحصائيات" : "الإحصائيات") + '</button>' : "") +
@@ -270,8 +300,8 @@
         render();
     };
 
-    window.oxygenAdd = function () {
-        if (!guard(function () { window.oxygenAdd(); }, "add")) return;
+    window.oxygenAdd = function (liters) {
+        if (!guard(function () { window.oxygenAdd(liters); }, "add")) return;
         var m = document.createElement("div");
         m.className = "ox-modal";
         m.innerHTML = '<div class="ox-box"><h3>إضافة قراءة أوكسجين</h3>' +
@@ -282,7 +312,8 @@
             '<div class="ox-err" id="oxErr"></div>' +
             '<div class="ox-row"><button class="ox-save" id="oxSave">حفظ</button><button class="ox-cancel" id="oxCancel">إلغاء</button></div></div>';
         document.body.appendChild(m);
-        m.querySelector("#oxLit").focus();
+        if (typeof liters === "number") m.querySelector("#oxLit").value = liters;
+        m.querySelector(typeof liters === "number" ? "#oxBar" : "#oxLit").focus();
         function close() { m.remove(); }
         m.querySelector("#oxCancel").onclick = close;
         m.addEventListener("click", function (e) { if (e.target === m) close(); });

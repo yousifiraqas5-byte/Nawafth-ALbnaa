@@ -81,3 +81,10 @@
 .oxg-pair>div+div{width:min(100%,280px)}
 .oxg.is-bar{width:min(100%,270px);padding:9px}
 .oxg.is-bar .oxg-needle{left:calc(9px + (100% - 18px)*.42874);top:calc(9px + (100% - 18px)*.05257);width:calc((100% - 18px)*.14019);height:calc((100% - 18px)*.63084);transform-origin:50% 70.37%}
+.oxg-needle.is-live{animation:none;transition:transform .18s ease-out}
+.ox-step{display:flex;align-items:center;justify-content:center;gap:14px;direction:ltr}
+.ox-step .ox-big{min-width:180px}
+.ox-step .ox-big b.is-draft{color:#c2410c}
+.ox-arrow{width:48px;height:48px;border-radius:50%;border:1px solid #cbd5e1;background:#f8fafc;color:#1f6b45;font-size:18px;line-height:1;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.ox-arrow:hover{background:#e7f6ec}.ox-arrow:active{background:#cfead9}
+.ox-draft{margin:6px 0}.ox-draft[hidden]{display:none}
