@@ -71,8 +71,8 @@
   .wd-acts { width: 100%; } .wd-acts .wd-btn { flex: 1; padding: 0 10px; }
   .wd-acts .wd-btn { flex: 1 1 45%; }
   .wd-tabs, .wd-pick { width: 100%; } .wd-tabs button { flex: 1; } .wd-pick select { flex: 1; }
-  .wd-cols { display: none; } .wd-panel summary { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 7px 12px; } .wd-panel summary > span { flex: 1 1 60%; } .wd-panel summary i { order: 1; } .wd-panel summary > :is(small, b) { order: 3; font-size: 13.5px; } .wd-panel summary em { order: 4; margin-inline-start: auto; }
-  .wd-panel summary::after { content: ""; order: 2; flex-basis: 100%; } .wd-panel summary > [data-l]::before { content: attr(data-l) " "; font-size: 13px; font-weight: 500; color: var(--w-mut); } .wd-panel summary i:has(.is-zero)::before { content: none; }
+  /* المواد بالموبايل: الاسم والرصيد فقط، والتفاصيل بالضغط على المادة */
+  .wd-cols, .wd-panel summary > :is(b, em) { display: none; } .wd-panel summary { display: flex; gap: 8px; min-height: 46px; padding: 6px 12px; } .wd-panel summary > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .wd-panel summary i { order: 1; } .wd-panel summary small { order: 2; min-width: 34px; } .wd-panel summary:has(i .is-zero) small { display: none; }
 }
 
 #wdPick p { margin: 14px 0 8px; font-size: 13.5px; font-weight: 700; } #wdPick > div { display: flex; flex-wrap: wrap; gap: 8px; max-height: 190px; overflow-y: auto; }
