@@ -21,6 +21,7 @@
 .at-table .who { position: sticky; right: 0; z-index: 1; width: 132px; min-width: 132px; max-width: 132px; border-inline-end: 2px solid #cddbd4; text-align: start; } .at-table thead .who { z-index: 3; padding: 0 12px; }
 .at-table .who > * { display: block; width: 100%; min-height: 44px; padding: 5px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere; } .at-table .who button { cursor: pointer; } .at-table .who button:hover { background: var(--a-soft); }
 .at-table .who b { display: block; font-size: 14px; font-weight: 700; line-height: 1.4; } .at-table .who small { display: block; font-size: 11.5px; font-weight: 500; color: var(--a-mut); }
+.at-table .who .owed { color: #143f78; font-weight: 700; }
 .at-table .d { min-width: 40px; width: 40px; } .at-table .fri { background: #f1f1ee; } .at-table thead .now { background: var(--a-green); color: #fff; } .at-table thead .now small { color: #d9ebe2; } .at-table td.now { box-shadow: inset 2px 0 var(--a-green), inset -2px 0 var(--a-green); }
 .at-table td.d > * { display: grid; place-items: center; width: 34px; height: 38px; margin: 3px auto; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-weight: 800; } .at-table td.d button { cursor: pointer; } .at-table td.d button:not([class^="c-"]):hover { background: #dfeae4; }
 .at-table .t { min-width: 52px; } .at-table .bad { color: #b3261e; font-weight: 800; }
@@ -28,6 +29,7 @@
 :is(#attendancePage, .at-dialog) :is(button, input, select, textarea):focus-visible { outline: 3px solid #7fb39b; outline-offset: -1px; }
 #attendancePage .c-m { background: #ffe9a8; color: #5c4300; border-color: transparent; } #attendancePage .c-e { background: #ffd0b0; color: #6d2f05; border-color: transparent; } #attendancePage .c-n { background: #33456e; color: #fff; border-color: transparent; }
 #attendancePage .c-f { background: #cfe0f7; color: #143f78; border-color: transparent; }
+#attendancePage .c-t { background: #dccdf2; color: #43216f; border-color: transparent; }
 #attendancePage .c-r { background: #e3e7e5; color: #46534c; border-color: transparent; } #attendancePage .c-v { background: #bfe3d1; color: #0d4d33; border-color: transparent; } #attendancePage .c-a { background: #b3261e; color: #fff; border-color: transparent; }
 .at-dialog { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 0; border-radius: 16px; background: #fff; direction: rtl; font-family: inherit; overflow: auto; } .at-dialog::backdrop { background: rgba(12, 30, 22, .5); }
 .at-dialog form { padding: 16px; } .at-dialog header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; } .at-dialog h3 { font-size: 18px; font-weight: 800; } .at-x { width: 44px; height: 44px; border: 0; border-radius: 10px; background: none; color: var(--a-mut); font-size: 17px; cursor: pointer; }

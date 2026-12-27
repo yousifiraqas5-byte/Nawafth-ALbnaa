@@ -4,6 +4,7 @@
  *   staff      { people: { <id>: { n: الاسم, j: العمل, o: الترتيب, off: true إذا رُفع من الجدول,
  *                fx: [{ c: رمز الشفت الثابت, a: من تاريخ, b: إلى تاريخ (غير داخل، وفارغ = مستمر) }] } } }
  *   الشفت الثابت يُحسب عند العرض لكل الأيام ما عدا الجمعة، والمكتوب بالخانة يغلبه. "-" = خانة ممسوحة عمداً فوق شفت ثابت
+ *   دور الجمعة = شفتين، ويستحق صاحبه يوم تعويض (t). الباقي له = الجمع التي مرّت − أيام التعويض المسجلة، بكل الأشهر
  *   YYYY-MM    { month, days: { <id>: { "1": "m", "2": "v", ... } } }     الرموز في CODES
  * كل تغيير يُدمج (merge) بخانته فقط، فلا يمسح شغل مستخدم آخر بنفس الوقت.
  * الموظف المرفوع يبقى ظاهراً بالأشهر التي له دوام فيها.
@@ -14,8 +15,8 @@
     // work: يُحسب دواماً. s: الحرف داخل الخانة
     var CODES = [
         { k: "m", s: "ص", n: "صباحي", h: "7 إلى 3", work: true }, { k: "e", s: "م", n: "مسائي", h: "3 إلى 11", work: true }, { k: "n", s: "ل", n: "ليلي", h: "11 إلى 7", work: true },
-        { k: "f", s: "ج", n: "دور الجمعة", work: true },
-        { k: "r", s: "ر", n: "راحة" }, { k: "v", s: "إ", n: "إجازة" }, { k: "a", s: "غ", n: "غياب" }
+        { k: "f", s: "ج", n: "دور الجمعة", h: "شفتين", work: true, x: 2 },
+        { k: "r", s: "ر", n: "راحة" }, { k: "v", s: "إ", n: "إجازة" }, { k: "t", s: "ت", n: "تعويض", h: "بدل الجمعة" }, { k: "a", s: "غ", n: "غياب" }
     ];
     var BY = {}; CODES.forEach(function (c) { BY[c.k] = c; });
     var DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
@@ -52,8 +53,22 @@
     }
     function totals(marks) {
         var t = { work: 0 }; CODES.forEach(function (c) { t[c.k] = 0; });
-        Object.keys(marks || {}).forEach(function (d) { var c = BY[marks[d]]; if (c) { t[c.k]++; if (c.work) t.work++; } });
+        Object.keys(marks || {}).forEach(function (d) { var c = BY[marks[d]]; if (c) { t[c.k]++; if (c.work) t.work += c.x || 1; } });
         return t;
+    }
+    // months: { "YYYY-MM": days } ← { id: أيام التعويض الباقية } لحد تاريخ upto. التعويض المسجل لأيام جاية يُخصم أيضاً
+    function owed(months, upto) {
+        var out = {};
+        Object.keys(months).forEach(function (m) {
+            Object.keys(months[m]).forEach(function (id) {
+                Object.keys(months[m][id]).forEach(function (d) {
+                    var c = months[m][id][d];
+                    if (c === "f" && iso(m, d) <= upto) out[id] = (out[id] || 0) + 1;
+                    if (c === "t") out[id] = (out[id] || 0) - 1;
+                });
+            });
+        });
+        return out;
     }
     function present(rows, d) { return rows.filter(function (r) { var c = BY[r.k[d]]; return c && c.work; }).length; }
     // أسماء ملصوقة: سطر لكل موظف، والعمل بعد شرطة أو فاصلة (اختياري). يتخطى المكرر والموجود
@@ -82,21 +97,21 @@
             title: "جدول الدوام — " + monthName(m), subtitle: CODES.map(function (c) { return c.s + " = " + c.n + (c.h ? " (" + c.h + ")" : ""); }).join("   "),
             css: "@page{size:A4 landscape}body{padding:0 7mm;font-size:10px}th,td{padding:4px 1px}td:nth-child(1){text-align:right;padding-right:5px;white-space:nowrap}",
             sections: [{
-                heading: monthName(m), columns: ["الاسم"].concat(nums, ["دوام", "راحة", "إجازة", "غياب"]),
+                heading: monthName(m), columns: ["الاسم"].concat(nums, ["شفتات", "راحة", "إجازة", "تعويض", "غياب"]),
                 rows: rows.map(function (r) {
                     var k = r.k, t = totals(k);
-                    return [r.n].concat(nums.map(function (d) { return BY[k[d]] ? BY[k[d]].s : ""; }), [t.work, t.r, t.v, t.a]);
+                    return [r.n].concat(nums.map(function (d) { return BY[k[d]] ? BY[k[d]].s : ""; }), [t.work, t.r, t.v, t.t, t.a]);
                 }),
-                totals: ["المداومون"].concat(nums.map(function (d) { return present(rows, d) || ""; }), ["", "", "", ""])
+                totals: ["المداومون"].concat(nums.map(function (d) { return present(rows, d) || ""; }), ["", "", "", "", ""])
             }]
         };
     }
-    var Calc = { CODES: CODES, daysIn: daysIn, weekday: weekday, shift: shift, rowsOf: rowsOf, marksOf: marksOf, fixedOn: fixedOn, setFixed: setFixed, totals: totals, present: present, parseNames: parseNames, fill: fill, model: model };
+    var Calc = { CODES: CODES, daysIn: daysIn, weekday: weekday, shift: shift, rowsOf: rowsOf, marksOf: marksOf, fixedOn: fixedOn, setFixed: setFixed, owed: owed, totals: totals, present: present, parseNames: parseNames, fill: fill, model: model };
     if (typeof module === "object" && module.exports) { module.exports = Calc; return; }
 
     // ---------- الواجهة ----------
     var FS_URL = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js", COL = "attendance", SEC = "attendance";
-    var st = { month: "", people: null, days: null, pen: "", failed: false, offStaff: null, offMonth: null, token: 0, logged: {} };
+    var st = { month: "", people: null, days: null, all: {}, pen: "", failed: false, off: null, logged: {} };
 
     function $(id) { return document.getElementById(id); }
     function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
@@ -114,14 +129,16 @@
     function log(t) { if (st.logged[t]) return; st.logged[t] = 1; try { root.ActivityLog.log(SEC, "edit", t); } catch (e) {} }
 
     async function listen() {
-        var tk = ++st.token, m = st.month;
-        if (st.offMonth) { st.offMonth(); st.offMonth = null; }
+        // كل الأشهر سوية (وثيقة صغيرة لكل شهر): رصيد التعويض يحتاجها، والتنقل بين الأشهر فوري
+        if (st.off) { st.off(); st.off = null; }
         try {
             var fs = await import(FS_URL), db = root.firebaseDb;
-            if (tk !== st.token) return;
-            var bad = function (e) { console.error("attendance", e); st.failed = true; if (st.offStaff) { st.offStaff(); st.offStaff = null; } draw(); };
-            if (!st.offStaff) st.offStaff = fs.onSnapshot(fs.doc(db, COL, "staff"), function (s) { st.people = s.exists() ? s.data().people || {} : {}; draw(); }, bad);
-            st.offMonth = fs.onSnapshot(fs.doc(db, COL, m), function (s) { if (m !== st.month) return; st.days = s.exists() ? s.data().days || {} : {}; draw(); }, bad);
+            if (st.off) st.off();
+            st.off = fs.onSnapshot(fs.collection(db, COL), function (s) {
+                var people = {}, all = {};
+                s.forEach(function (d) { if (d.id === "staff") people = d.data().people || {}; else all[d.id] = d.data().days || {}; });
+                st.people = people; st.all = all; st.days = all[st.month] || {}; st.failed = false; draw();
+            }, function (e) { console.error("attendance", e); st.failed = true; st.off = null; draw(); });
         } catch (e) { console.error("attendance", e); st.failed = true; draw(); }
     }
     // changes: { يوم: رمز أو "" للمسح }
@@ -144,22 +161,22 @@
     }
 
     function tableHtml(list) {
-        var n = daysIn(st.month), t = today(), now = t.m === st.month ? t.d : 0, ed = editor(), h = "", d;
+        var n = daysIn(st.month), t = today(), left = owed(st.all, iso(t.m, t.d)), now = t.m === st.month ? t.d : 0, ed = editor(), h = "", d;
         var cls = function (d) { return (weekday(st.month, d) === 5 ? " fri" : "") + (d === now ? " now" : ""); };
         for (d = 1; d <= n; d++) h += '<th scope="col" class="d' + cls(d) + '"><small>' + DAYS[weekday(st.month, d)].replace("ال", "").slice(0, 3) + "</small>" + d + "</th>";
-        h = '<thead><tr><th scope="col" class="who">الموظف</th>' + h + '<th scope="col" class="t">دوام</th><th scope="col" class="t">راحة</th><th scope="col" class="t">إجازة</th><th scope="col" class="t">غياب</th></tr></thead><tbody>';
+        h = '<thead><tr><th scope="col" class="who">الموظف</th>' + h + '<th scope="col" class="t">شفتات</th><th scope="col" class="t">راحة</th><th scope="col" class="t">إجازة</th><th scope="col" class="t">تعويض</th><th scope="col" class="t">غياب</th></tr></thead><tbody>';
         list.forEach(function (r) {
-            var k = r.k, s = totals(k), name = "<b>" + esc(r.n) + "</b>" + (r.j || r.off ? "<small>" + esc(r.off ? "مرفوع من الجدول" : r.j) + "</small>" : "");
+            var k = r.k, s = totals(k), name = "<b>" + esc(r.n) + "</b>" + (r.j || r.off ? "<small>" + esc(r.off ? "مرفوع من الجدول" : r.j) + "</small>" : "") + (left[r.id] > 0 ? '<small class="owed">باقي له ' + (left[r.id] === 1 ? "يوم" : left[r.id] === 2 ? "يومين" : left[r.id] + " أيام") + " تعويض</small>" : "");
             h += '<tr><th scope="row" class="who">' + (ed ? '<button type="button" data-p="' + r.id + '">' + name + "</button>" : "<span>" + name + "</span>") + "</th>";
             for (d = 1; d <= n; d++) {
                 var c = BY[k[d]];
                 h += '<td class="d' + cls(d) + '">' + (ed ? '<button type="button" data-r="' + r.id + '" data-d="' + d + '"' : "<span") + ' class="' + (c ? "c-" + c.k : "") + '" aria-label="' + esc(r.n) + "، " + d + "، " + (c ? c.n : "فارغ") + '">' + (c ? c.s : "") + (ed ? "</button>" : "</span>") + "</td>";
             }
-            h += '<td class="t"><b>' + s.work + '</b></td><td class="t">' + s.r + '</td><td class="t">' + s.v + '</td><td class="t' + (s.a ? " bad" : "") + '">' + s.a + "</td></tr>";
+            h += '<td class="t"><b>' + s.work + '</b></td><td class="t">' + s.r + '</td><td class="t">' + s.v + '</td><td class="t">' + s.t + '</td><td class="t' + (s.a ? " bad" : "") + '">' + s.a + "</td></tr>";
         });
         h += '</tbody><tfoot><tr><th scope="row" class="who"><span><b>المداومون</b></span></th>';
         for (d = 1; d <= n; d++) h += '<td class="d' + cls(d) + '">' + (present(list, d) || "") + "</td>";
-        return '<div class="at-wrap"><table class="at-table">' + h + '<td colspan="4"></td></tr></tfoot></table></div>';
+        return '<div class="at-wrap"><table class="at-table">' + h + '<td colspan="5"></td></tr></tfoot></table></div>';
     }
     function todayHtml(list) {
         var t = today(); if (t.m !== st.month) return "";
@@ -229,7 +246,7 @@
         var p = st.people[id], n = daysIn(st.month), own = marksOf(p, st.month, st.days[id]), fx = current(p), opts = CODES.map(function (c) { return '<option value="' + c.k + '">' + c.n + "</option>"; }).join("") + '<option value="">مسح</option>';
         var d = dialog(p.n, '<fieldset><legend>تعبئة ' + monthName(st.month) + '</legend><div class="at-grid"><label>نوع الدوام<select name="c">' + opts + '</select></label><label>من يوم<input name="f" type="number" inputmode="numeric" min="1" max="' + n + '" value="1"></label><label>إلى يوم<input name="t" type="number" inputmode="numeric" min="1" max="' + n + '" value="' + n + '"></label></div>' +
             '<label class="at-check"><input type="checkbox" name="fri" checked>بلا الجمعة</label><label class="at-check"><input type="checkbox" name="sat">بلا السبت</label><label class="at-check"><input type="checkbox" name="over">استبدال المكتوب بهذه الأيام</label><button type="submit" class="at-btn" value="fill">تعبئة</button></fieldset>' +
-            '<fieldset><legend>بيانات الموظف</legend><div class="at-grid two"><label>الاسم<input name="n" maxlength="60" value="' + esc(p.n) + '"></label><label>العمل<input name="j" maxlength="60" value="' + esc(p.j || "") + '"></label></div><label>شفت ثابت<select name="x"><option value="">بلا شفت ثابت</option>' + CODES.filter(function (c) { return c.h; }).map(function (c) { return '<option value="' + c.k + '"' + (fx === c.k ? " selected" : "") + ">" + c.n + "، " + c.h + "</option>"; }).join("") + '</select></label><p class="at-hint">ينزل تلقائياً كل شهر من اليوم فصاعداً، ما عدا الجمع.</p><div class="at-acts"><button type="submit" class="at-btn is-quiet" value="save">حفظ البيانات</button><button type="submit" class="at-btn is-bad" value="off">' + (p.off ? "إرجاع للجدول" : "رفع من الجدول") + "</button></div></fieldset>",
+            '<fieldset><legend>بيانات الموظف</legend><div class="at-grid two"><label>الاسم<input name="n" maxlength="60" value="' + esc(p.n) + '"></label><label>العمل<input name="j" maxlength="60" value="' + esc(p.j || "") + '"></label></div><label>شفت ثابت<select name="x"><option value="">بلا شفت ثابت</option>' + CODES.slice(0, 3).map(function (c) { return '<option value="' + c.k + '"' + (fx === c.k ? " selected" : "") + ">" + c.n + "، " + c.h + "</option>"; }).join("") + '</select></label><p class="at-hint">ينزل تلقائياً كل شهر من اليوم فصاعداً، ما عدا الجمع.</p><div class="at-acts"><button type="submit" class="at-btn is-quiet" value="save">حفظ البيانات</button><button type="submit" class="at-btn is-bad" value="off">' + (p.off ? "إرجاع للجدول" : "رفع من الجدول") + "</button></div></fieldset>",
         async function (dl, by) {
             var f = dl.querySelector("form").elements, v = by ? by.value : "fill", map = {}, now = iso(today().m, today().d);
             if (v === "fill") {
@@ -252,7 +269,7 @@
     function click(e) {
         var b = e.target.closest("button"); if (!b) return;
         var s = b.dataset;
-        if (s.a === "prev" || s.a === "next") { st.month = shift(st.month, s.a === "next" ? 1 : -1); st.days = null; st.failed = false; draw(); listen(); }
+        if (s.a === "prev" || s.a === "next") { st.month = shift(st.month, s.a === "next" ? 1 : -1); if (st.days) st.days = st.all[st.month] || {}; draw(); }
         else if (s.a === "print") root.ReportKit.print(model(st.month, rows(), st.days));
         else if (s.a === "excel") root.ReportKit.excel(model(st.month, rows(), st.days), "جدول_الدوام_" + st.month).catch(function (x) { console.error(x); msg("تعذر تصدير Excel. حاول مرة ثانية.", "error"); });
         else if (s.a === "add") { if (guard()) addForm(); }
