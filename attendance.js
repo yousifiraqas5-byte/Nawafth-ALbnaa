@@ -94,13 +94,13 @@
     function model(m, rows) {
         var n = daysIn(m), nums = []; for (var d = 1; d <= n; d++) nums.push(d);
         return {
-            title: "جدول الدوام — " + monthName(m), subtitle: CODES.map(function (c) { return c.s + " = " + c.n + (c.h ? " (" + c.h + ")" : ""); }).join("   "),
+            title: "جدول الدوام — " + monthName(m), subtitle: CODES.map(function (c) { return c.s + (c.x ? "×2" : "") + " = " + c.n + (c.h ? " (" + c.h + ")" : ""); }).join("   "),
             css: "@page{size:A4 landscape}body{padding:0 7mm;font-size:10px}th,td{padding:4px 1px}td:nth-child(1){text-align:right;padding-right:5px;white-space:nowrap}",
             sections: [{
                 heading: monthName(m), columns: ["الاسم"].concat(nums, ["شفتات", "راحة", "إجازة", "تعويض", "غياب"]),
                 rows: rows.map(function (r) {
                     var k = r.k, t = totals(k);
-                    return [r.n].concat(nums.map(function (d) { return BY[k[d]] ? BY[k[d]].s : ""; }), [t.work, t.r, t.v, t.t, t.a]);
+                    return [r.n].concat(nums.map(function (d) { return BY[k[d]] ? BY[k[d]].s + (BY[k[d]].x ? "×2" : "") : ""; }), [t.work, t.r, t.v, t.t, t.a]);
                 }),
                 totals: ["المداومون"].concat(nums.map(function (d) { return present(rows, d) || ""; }), ["", "", "", "", ""])
             }]
@@ -170,7 +170,7 @@
             h += '<tr><th scope="row" class="who">' + (ed ? '<button type="button" data-p="' + r.id + '">' + name + "</button>" : "<span>" + name + "</span>") + "</th>";
             for (d = 1; d <= n; d++) {
                 var c = BY[k[d]];
-                h += '<td class="d' + cls(d) + '">' + (ed ? '<button type="button" data-r="' + r.id + '" data-d="' + d + '"' : "<span") + ' class="' + (c ? "c-" + c.k : "") + '" aria-label="' + esc(r.n) + "، " + d + "، " + (c ? c.n : "فارغ") + '">' + (c ? c.s : "") + (ed ? "</button>" : "</span>") + "</td>";
+                h += '<td class="d' + cls(d) + '">' + (ed ? '<button type="button" data-r="' + r.id + '" data-d="' + d + '"' : "<span") + ' class="' + (c ? "c-" + c.k : "") + '" aria-label="' + esc(r.n) + "، " + d + "، " + (c ? c.n + (c.x ? "، شفتين" : "") : "فارغ") + '">' + (c ? c.s + (c.x ? "<small>شفتين</small>" : "") : "") + (ed ? "</button>" : "</span>") + "</td>";
             }
             h += '<td class="t"><b>' + s.work + '</b></td><td class="t">' + s.r + '</td><td class="t">' + s.v + '</td><td class="t">' + s.t + '</td><td class="t' + (s.a ? " bad" : "") + '">' + s.a + "</td></tr>";
         });
@@ -178,12 +178,20 @@
         for (d = 1; d <= n; d++) h += '<td class="d' + cls(d) + '">' + (present(list, d) || "") + "</td>";
         return '<div class="at-wrap"><table class="at-table">' + h + '<td colspan="5"></td></tr></tfoot></table></div>';
     }
+    // الجمعة الجاية (أو اليوم إذا جمعة لا تُكرر): منو عليه الدور، ولو كانت بالشهر الجاي
+    function fridayHtml() {
+        var x = new Date(), z; x.setDate(x.getDate() + ((5 - x.getDay() + 7) % 7 || 7));
+        z = iso(x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0"), x.getDate());
+        var m = st.all[z.slice(0, 7)] || {}, who = Object.keys(m).filter(function (id) { return m[id][+z.slice(8)] === "f" && st.people[id]; }).map(function (id) { return st.people[id].n; });
+        return who.length ? '<p class="at-next"><i class="c-f">ج</i><span><b>الجمعة الجاية ' + +z.slice(8) + "/" + +z.slice(5, 7) + ":</b> " + esc(who.join("، ")) + "، شفتين</span></p>" : "";
+    }
     function todayHtml(list) {
         var t = today(); if (t.m !== st.month) return "";
         var out = CODES.map(function (c) {
             var who = list.filter(function (r) { return r.k[t.d] === c.k; });
             return who.length ? '<p><i class="c-' + c.k + '">' + c.s + "</i><span><b>" + c.n + (c.h ? "، " + c.h : "") + ":</b> " + esc(who.map(function (r) { return r.n; }).join("، ")) + "</span></p>" : "";
         }).join("");
+        out += fridayHtml();
         return out ? '<section class="at-today"><h3>دوام اليوم، ' + DAYS[weekday(t.m, t.d)] + " " + t.d + "/" + +t.m.slice(5) + "</h3>" + out + "</section>" : "";
     }
     function draw() {

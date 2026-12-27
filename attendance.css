@@ -24,6 +24,8 @@
 .at-table .who .owed { color: #143f78; font-weight: 700; }
 .at-table .d { min-width: 40px; width: 40px; } .at-table .fri { background: #f1f1ee; } .at-table thead .now { background: var(--a-green); color: #fff; } .at-table thead .now small { color: #d9ebe2; } .at-table td.now { box-shadow: inset 2px 0 var(--a-green), inset -2px 0 var(--a-green); }
 .at-table td.d > * { display: grid; place-items: center; width: 34px; height: 38px; margin: 3px auto; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-weight: 800; } .at-table td.d button { cursor: pointer; } .at-table td.d button:not([class^="c-"]):hover { background: #dfeae4; }
+.at-table td.d small { display: block; margin-top: -3px; font-size: 9.5px; font-weight: 700; line-height: 1; } .at-table td.d > .c-f { align-content: center; gap: 4px; width: 38px; }
+.at-next:not(:nth-child(2)) { padding-top: 8px; border-top: 1px solid var(--a-line); }
 .at-table .t { min-width: 52px; } .at-table .bad { color: #b3261e; font-weight: 800; }
 .at-table tfoot :is(th, td) { height: 42px; background: #f3f7f5; font-weight: 800; border-bottom: 0; } .at-table tfoot .who > * { min-height: 0; }
 :is(#attendancePage, .at-dialog) :is(button, input, select, textarea):focus-visible { outline: 3px solid #7fb39b; outline-offset: -1px; }
