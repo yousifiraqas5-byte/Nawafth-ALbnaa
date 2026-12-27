@@ -15,4 +15,6 @@ assert.deepEqual(C.owed({ "2026-12": { a: { 25: "f" }, b: { 25: "f", 28: "t" } }
 assert.deepEqual([C.worth("n"), C.worth("en"), C.worth("f"), C.worth("v")], [1, 2, 2, 0]);
 assert.equal(C.totals({ 25: "en" }).work, 2); assert.deepEqual(C.owed({ "2026-12": { a: { 25: "n", 24: "m" } } }, "2026-12-27"), { a: 1 });
 assert.deepEqual([C.paint("n", "e", "2026-12", 25), C.paint("en", "e", "2026-12", 25), C.paint("f", "m", "2026-12", 25), C.paint("m", "e", "2026-12", 24), C.paint("n", "v", "2026-12", 25)], ["en", "n", "m", "e", "v"]);
+const fr = C.fridays({ "2026-12": { a: { 25: "n", 24: "m" }, b: { 25: "f" } }, "2027-02": { a: { 5: "f", 13: "m" } } }, "2026-12");
+assert.deepEqual(fr.map(f => f.m.slice(5) + "-" + f.d), ["12-4", "12-11", "12-18", "12-25", "01-1", "01-8", "01-15", "01-22", "01-29", "02-5"]); assert.deepEqual(fr[3].who.map(w => w.id), ["b", "a"]);
 console.log("attendance ok");

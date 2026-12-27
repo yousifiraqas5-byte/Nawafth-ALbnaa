@@ -81,6 +81,19 @@
         });
         return out;
     }
+    // كل الجمع من أول الشهر الأقدم (المسجل أو الحالي) لحد آخر جمعة مسجلة: [{ m, d, who: [{ id, v }] }]. الفارغة تظهر حتى تُكمل
+    function fridays(months, nowMonth) {
+        var keys = Object.keys(months).filter(function (m) { return Object.keys(months[m]).some(function (id) { return Object.keys(months[m][id]).some(function (d) { return weekday(m, +d) === 5 && works(months[m][id][d]); }); }); }).concat(nowMonth).sort(), out = [], last = -1;
+        for (var m = keys[0]; m <= keys[keys.length - 1]; m = shift(m, 1)) {
+            for (var d = 1; d <= daysIn(m); d++) {
+                if (weekday(m, d) !== 5) continue;
+                var x = months[m] || {}, who = Object.keys(x).filter(function (id) { return works(x[id][d]); }).map(function (id) { return { id: id, v: x[id][d] }; });
+                who.sort(function (a, b) { return worth(b.v) - worth(a.v); });
+                out.push({ m: m, d: d, who: who }); if (who.length || m === nowMonth) last = out.length;
+            }
+        }
+        return out.slice(0, last);
+    }
     function present(rows, d) { return rows.filter(function (r) { return works(r.k[d]); }).length; }
     // أسماء ملصوقة: سطر لكل موظف، والعمل بعد شرطة أو فاصلة (اختياري). يتخطى المكرر والموجود
     function parseNames(text, have) {
@@ -117,12 +130,12 @@
             }]
         };
     }
-    var Calc = { CODES: CODES, daysIn: daysIn, weekday: weekday, shift: shift, rowsOf: rowsOf, marksOf: marksOf, fixedOn: fixedOn, setFixed: setFixed, owed: owed, totals: totals, present: present, paint: paint, worth: worth, parseNames: parseNames, fill: fill, model: model };
+    var Calc = { CODES: CODES, daysIn: daysIn, weekday: weekday, shift: shift, rowsOf: rowsOf, marksOf: marksOf, fixedOn: fixedOn, setFixed: setFixed, owed: owed, totals: totals, present: present, fridays: fridays, paint: paint, worth: worth, parseNames: parseNames, fill: fill, model: model };
     if (typeof module === "object" && module.exports) { module.exports = Calc; return; }
 
     // ---------- الواجهة ----------
     var FS_URL = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js", COL = "attendance", SEC = "attendance";
-    var st = { month: "", people: null, days: null, all: {}, pen: "", failed: false, off: null, logged: {} };
+    var st = { month: "", people: null, days: null, all: {}, fri: false, pen: "", failed: false, off: null, logged: {} };
 
     function $(id) { return document.getElementById(id); }
     function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
@@ -193,8 +206,16 @@
     function fridayHtml() {
         var x = new Date(), z; x.setDate(x.getDate() + ((5 - x.getDay() + 7) % 7 || 7));
         z = iso(x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0"), x.getDate());
-        var m = st.all[z.slice(0, 7)] || {}, who = Object.keys(m).filter(function (id) { return works(m[id][+z.slice(8)]) && st.people[id]; }).map(function (id) { var v = m[id][+z.slice(8)]; return st.people[id].n + " (" + (v === "f" ? "شفتين" : parts(v).map(function (c) { return c.n; }).join(" و")) + ")"; });
+        var m = st.all[z.slice(0, 7)] || {}, who = Object.keys(m).filter(function (id) { return works(m[id][+z.slice(8)]) && st.people[id]; }).map(function (id) { var v = m[id][+z.slice(8)]; return st.people[id].n + " (" + shiftText(v) + ")"; });
         return who.length ? '<p class="at-next"><i class="c-f">ج</i><span><b>الجمعة الجاية ' + +z.slice(8) + "/" + +z.slice(5, 7) + ":</b> " + esc(who.join("، ")) + "</span></p>" : "";
+    }
+    function shiftText(v) { return v === "f" ? "شفتين" : parts(v).map(function (c) { return c.n; }).join(" و"); }
+    function fridaysHtml() {
+        var t = today(), now = iso(t.m, t.d), next = true;
+        return '<section class="at-fri"><h3>جدول الجمع</h3><ol>' + fridays(st.all, t.m).map(function (f) {
+            var x = iso(f.m, f.d), who = f.who.filter(function (w) { return st.people[w.id]; }), up = x >= now && next && who.length; if (up) next = false;
+            return "<li" + (up ? ' class="next"' : x < now ? ' class="past"' : "") + "><time>" + f.d + "/" + +f.m.slice(5) + "/" + f.m.slice(0, 4) + "</time><span>" + (who.length ? who.map(function (w) { return "<b>" + esc(st.people[w.id].n) + "</b> " + shiftText(w.v); }).join("، ") : '<em>ما مسجل أحد</em>') + "</span></li>";
+        }).join("") + "</ol></section>";
     }
     function todayHtml(list) {
         var t = today(); if (t.m !== st.month) return "";
@@ -210,12 +231,13 @@
         var ed = editor(), wrap = box.querySelector(".at-wrap"), left = wrap && wrap.dataset.m === st.month ? wrap.scrollLeft : null, focus = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset : null;
         var ready = st.people && st.days, list = ready ? rows() : [];
         var h = '<header class="at-head"><h2>جدول الدوام</h2><div class="at-acts">' + (ed && ready ? '<button type="button" class="at-btn" data-a="add">إضافة موظفين</button>' : "") +
-            (list.length ? '<button type="button" class="at-btn is-quiet" data-a="print">طباعة / PDF</button><button type="button" class="at-btn is-quiet" data-a="excel">Excel</button>' : "") + "</div></header>" +
+            (list.length ? '<button type="button" class="at-btn is-quiet" data-a="fri" aria-expanded="' + st.fri + '">' + (st.fri ? "إخفاء الجمع" : "جدول الجمع") + '</button><button type="button" class="at-btn is-quiet" data-a="print">طباعة / PDF</button><button type="button" class="at-btn is-quiet" data-a="excel">Excel</button>' : "") + "</div></header>" +
             '<div class="at-month"><button type="button" data-a="prev">السابق</button><b aria-live="polite">' + monthName(st.month) + '</b><button type="button" data-a="next">التالي</button></div>';
         if (st.failed) h += '<p class="at-empty">تعذر تحميل جدول الدوام. تأكد من الاتصال ومن صلاحيتك، وافتح القسم مرة ثانية.</p>';
         else if (!ready) h += '<p class="at-empty">جارٍ التحميل…</p>';
         else if (!list.length) h += '<p class="at-empty">' + (ed ? "الجدول فارغ. اضغط «إضافة موظفين» واكتب الأسماء، كل اسم بسطر." : "لا يوجد موظفون بهذا الجدول بعد.") + "</p>";
         else {
+            if (st.fri) h += fridaysHtml();
             h += todayHtml(list);
             if (ed) h += '<p class="at-hint" id="atHint">' + hint() + "</p>";
             h += '<div class="at-pens"' + (ed ? ' role="group" aria-label="نوع الدوام"' : "") + ">" + CODES.map(function (c) {
@@ -289,6 +311,7 @@
         var b = e.target.closest("button"); if (!b) return;
         var s = b.dataset;
         if (s.a === "prev" || s.a === "next") { st.month = shift(st.month, s.a === "next" ? 1 : -1); if (st.days) st.days = st.all[st.month] || {}; draw(); }
+        else if (s.a === "fri") { st.fri = !st.fri; draw(); }
         else if (s.a === "print") root.ReportKit.print(model(st.month, rows(), st.days));
         else if (s.a === "excel") root.ReportKit.excel(model(st.month, rows(), st.days), "جدول_الدوام_" + st.month).catch(function (x) { console.error(x); msg("تعذر تصدير Excel. حاول مرة ثانية.", "error"); });
         else if (s.a === "add") { if (guard()) addForm(); }
