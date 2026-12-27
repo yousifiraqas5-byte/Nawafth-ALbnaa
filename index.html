@@ -84,6 +84,7 @@ content="default"
 <link rel="stylesheet" href="fuel-tanks.css">
 <link rel="stylesheet" href="withdrawals.css">
 <link rel="stylesheet" href="engineer-reports.css">
+<link rel="stylesheet" href="attendance.css">
 <link rel="stylesheet" href="kitchen.css">
 <link rel="stylesheet" href="inventory-ui.css">
 <link rel="stylesheet" href="tasks-ui.css">
@@ -2448,7 +2449,7 @@ content="default"
 
       <h3>النظام</h3>
 
-      <p>المشتريات والتقرير اليومي</p>
+      <p>المشتريات والتقارير وجدول الدوام</p>
 
     </div>
 
@@ -5915,7 +5916,7 @@ content="default"
     <div class="navigation"><button type="button" onclick="goHome()">→ الرئيسية</button></div>
     <section class="intro">
       <h2>النظام</h2>
-      <p>المشتريات والتقرير اليومي</p>
+      <p>المشتريات والتقارير وجدول الدوام</p>
     </section>
     <section class="main-grid">
 <button
@@ -5964,6 +5965,29 @@ content="default"
     </div>
 
   </button>
+<button
+    type="button"
+    class="main-card"
+    onclick="openAttendance()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon green">🗓️</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>جدول الدوام</h3>
+
+      <p>دوام الموظفين وإجازاتهم لكل شهر</p>
+
+    </div>
+
+  </button>
     </section>
   </main>
 
@@ -6004,6 +6028,11 @@ content="default"
   </main>
 
   <!-- COMPANY WITHDRAWALS (سحب مواد — ضمن المخازن) -->
+
+  <main id="attendancePage" class="page">
+    <div class="navigation"><button type="button" onclick="openSystem()">→ النظام</button></div>
+    <div id="attendanceContent"></div>
+  </main>
 
   <main id="withdrawalsPage" class="page">
     <div class="navigation"><button type="button" onclick="openStorage()">→ المخازن</button></div>
@@ -6348,7 +6377,7 @@ FIREBASE
     // ملفات الأقسام الثانوية: تُحمَّل بعد script.js بالتوازي وتُنفَّذ بنفس الترتيب
     window.__lazyDone = false;
     window.__loadLazy = function () {
-      var list = ["oxygen-seed.js", "oxygen-gauge.js", "oxygen.js", "hospital-map-data.js", "hospital-map.js", "electricity-data.js", "electricity.js", "fuel-report.js", "fuel-stats.js", "fuel-deliveries.js", "withdrawals.js", "engineer-topics.js", "engineer-reports.js", "kitchen.js", "water-seed.js", "water.js", "water-report.js", "tasks-ui.js", "ems.js", "medwaste-data.js", "medwaste-stats.js", "medwaste.js", "medwaste-entry.js"];
+      var list = ["oxygen-seed.js", "oxygen-gauge.js", "oxygen.js", "hospital-map-data.js", "hospital-map.js", "electricity-data.js", "electricity.js", "fuel-report.js", "fuel-stats.js", "fuel-deliveries.js", "withdrawals.js", "engineer-topics.js", "engineer-reports.js", "attendance.js", "kitchen.js", "water-seed.js", "water.js", "water-report.js", "tasks-ui.js", "ems.js", "medwaste-data.js", "medwaste-stats.js", "medwaste.js", "medwaste-entry.js"];
       var left = list.length;
       var done = function () {
         window.__lazyDone = true;

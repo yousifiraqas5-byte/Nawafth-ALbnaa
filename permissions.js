@@ -18,7 +18,7 @@
     var OPENERS = {
         openStorage: "storage", openWithdrawals: "withdrawals", openKitchen: "kitchen", openFuelTanks: "fuel", openWater: "water", openOxygen: "oxygen", openElectricity: "electricity",
         openEms: "ems", openMedWaste: "medwaste", openMedicalDevices: "medical", openMechanics: "mechanics",
-        openHospitalBuildings: "buildings", openReports: "reports", openPurchases: "purchases", openTasks: "tasks"
+        openHospitalBuildings: "buildings", openReports: "reports", openPurchases: "purchases", openTasks: "tasks", openAttendance: "attendance"
     };
 
     var state = {
@@ -279,7 +279,7 @@
         });
 
         // بطاقة "النظام" تظهر إن وُجد عرض لأي من أقسامها
-        var sysOk = ["purchases", "reports"].some(function (k) { return window.permCan(k, "view"); });
+        var sysOk = ["purchases", "reports", "attendance"].some(function (k) { return window.permCan(k, "view"); });
         Array.prototype.forEach.call(document.querySelectorAll('.main-card[onclick^="openSystem("]'), function (c) {
             c.style.display = sysOk ? "" : "none";
             if (sysOk) anyVisible = true;

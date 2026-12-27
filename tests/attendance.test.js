@@ -1,0 +1,13 @@
+const assert = require("node:assert/strict"), C = require("../attendance.js");
+assert.equal(C.daysIn("2026-02"), 28); assert.equal(C.daysIn("2028-02"), 29); assert.equal(C.shift("2026-12", 1), "2027-01"); assert.equal(C.shift("2026-01", -1), "2025-12"); assert.equal(C.weekday("2026-12", 27), 0);
+const P = { a: { n: "أ", o: 2 }, b: { n: "ب", o: 1 }, c: { n: "ج", o: 0, off: true }, d: { n: "د", off: true } }, D = { a: { 1: "m", 2: "a", 3: "n" }, b: { 1: "v" }, c: { 1: "e" } };
+const R = C.rowsOf(P, D, "2026-12"); assert.deepEqual(R.map(r => r.id), ["b", "a", "c"]);
+assert.deepEqual(C.totals(D.a), { work: 2, m: 1, e: 0, n: 1, f: 0, r: 0, v: 0, a: 1 }); assert.equal(C.present(R, 1), 2); assert.equal(C.present(R, 9), 0);
+assert.deepEqual(C.parseNames("1. أحمد علي - فني كهرباء\n\nأحمد  علي\nمحمد\nسعد، سائق", ["محمد"]), [{ n: "أحمد علي", j: "فني كهرباء" }, { n: "سعد", j: "سائق" }]);
+assert.deepEqual(C.fill("2026-12", 1, 5, "m", [5], { 2: "v" }, false), { 1: "m", 3: "m", 5: "m" });      // 4/12 جمعة
+assert.deepEqual(C.fill("2026-12", 1, 3, "m", [], { 1: "m", 2: "v" }, true), { 2: "m", 3: "m" }); assert.equal(Object.keys(C.fill("2026-02", 1, 31, "m", [], {}, false)).length, 28);
+const M = C.model("2026-12", R).sections[0]; assert.equal(M.columns.length, 36); assert.ok(M.rows.every(r => r.length === 36)); assert.equal(M.totals.length, 36); assert.equal(M.rows[1][32], 2);
+const nr = { n: "ن", fx: C.setFixed([], "e", "2026-12-27") }; assert.deepEqual(C.marksOf(nr, "2026-12", { 28: "v", 29: "-" }), { 27: "e", 28: "v", 30: "e", 31: "e" });
+assert.equal(Object.keys(C.marksOf(nr, "2027-01", {})).length, 26); assert.deepEqual(C.marksOf(nr, "2026-11", {}), {});      // بلا 5 جمع
+nr.fx = C.setFixed(nr.fx, "m", "2027-01-10"); assert.equal(C.fixedOn(nr, "2027-01", 9), "e"); assert.equal(C.fixedOn(nr, "2027-01", 10), "m"); assert.equal(C.setFixed(nr.fx, "", "2027-01-10").length, 1);
+console.log("attendance ok");

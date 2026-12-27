@@ -213,6 +213,12 @@ service cloud.firestore {
       allow delete: if canWrite('withdrawals', 'delete');
     }
 
+    // جدول الدوام (ضمن النظام): وثيقة الأسماء staff + وثيقة لكل شهر. كل تأشير تحديث على وثيقة الشهر، ولا حذف للوثائق
+    match /attendance/{documentId} {
+      allow read: if canRead('attendance');
+      allow create, update: if canWrite('attendance', 'add') || canWrite('attendance', 'edit');
+    }
+
     // المشتريات
     match /purchases/{documentId} {
       allow read: if canRead('purchases');

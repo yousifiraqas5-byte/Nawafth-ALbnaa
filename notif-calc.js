@@ -23,7 +23,7 @@
     var SECTION_NAMES = {
         storage: "المخازن", kitchen: "المطبخ", medical: "الأجهزة الطبية", reports: "التقارير اليومية", purchases: "المشتريات", tasks: "المهام",
         fuel: "خزانات الكاز", water: "معالجة المياه", mechanics: "الميكانيك", buildings: "أبنية المستشفى", ems: "أعمال EMS",
-        medwaste: "النفايات الطبية", oxygen: "الأوكسجين", electricity: "الكهرباء", withdrawals: "سحب مواد"
+        medwaste: "النفايات الطبية", oxygen: "الأوكسجين", electricity: "الكهرباء", withdrawals: "سحب مواد", attendance: "جدول الدوام"
     };
 
     // الأنواع الموجودة فعلياً بالنظام (script.js → notify، و activity-log.js). push: هل يدعمها الـ Worker حالياً
