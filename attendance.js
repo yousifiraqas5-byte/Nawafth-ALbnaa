@@ -19,6 +19,17 @@
         { k: "r", s: "ر", n: "راحة" }, { k: "v", s: "إ", n: "إجازة" }, { k: "t", s: "ت", n: "تعويض", h: "بدل الجمعة" }, { k: "a", s: "غ", n: "غياب" }
     ];
     var BY = {}; CODES.forEach(function (c) { BY[c.k] = c; });
+    // محتوى الخانة: رمز واحد، أو شفتين بيوم الجمعة ("en" = مسائي وليلي)
+    function parts(v) { return String(v || "").split("").map(function (k) { return BY[k]; }).filter(Boolean); }
+    function works(v) { return parts(v).some(function (c) { return c.work; }); }
+    // من يداوم الجمعة يطلع شفتين دائماً، حتى لو مكتوب بالخانة شفت واحد
+    function worth(v, m, d) { return !works(v) ? 0 : weekday(m, d) === 5 || v === "f" ? 2 : parts(v).length; }
+    // كتابة شفت بخانة الجمعة: يُضاف للموجود (آخر شفتين)، وإعادة ضغط الموجود تشيله. باقي الأيام: استبدال
+    function paint(cur, k, m, d) {
+        if (weekday(m, d) !== 5 || "men".indexOf(k) < 0 || !/^[men]+$/.test(cur)) return k;
+        if (cur.indexOf(k) >= 0) return cur.replace(k, "");
+        return (cur.slice(-1) + k).split("").sort(function (a, b) { return "men".indexOf(a) - "men".indexOf(b); }).join("");
+    }
     var DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
     var MONTHS = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];
 
@@ -51,9 +62,9 @@
             .filter(function (r) { return !r.off || Object.keys(r.k).length; })
             .sort(function (a, b) { return a.off - b.off || a.o - b.o || (a.id < b.id ? -1 : 1); });
     }
-    function totals(marks) {
+    function totals(marks, m) {
         var t = { work: 0 }; CODES.forEach(function (c) { t[c.k] = 0; });
-        Object.keys(marks || {}).forEach(function (d) { var c = BY[marks[d]]; if (c) { t[c.k]++; if (c.work) t.work += c.x || 1; } });
+        Object.keys(marks || {}).forEach(function (d) { parts(marks[d]).forEach(function (c) { t[c.k]++; }); t.work += worth(marks[d], m, +d); });
         return t;
     }
     // months: { "YYYY-MM": days } ← { id: أيام التعويض الباقية } لحد تاريخ upto. التعويض المسجل لأيام جاية يُخصم أيضاً
@@ -63,14 +74,14 @@
             Object.keys(months[m]).forEach(function (id) {
                 Object.keys(months[m][id]).forEach(function (d) {
                     var c = months[m][id][d];
-                    if (c === "f" && iso(m, d) <= upto) out[id] = (out[id] || 0) + 1;
+                    if (works(c) && (c === "f" || weekday(m, +d) === 5) && iso(m, d) <= upto) out[id] = (out[id] || 0) + 1;
                     if (c === "t") out[id] = (out[id] || 0) - 1;
                 });
             });
         });
         return out;
     }
-    function present(rows, d) { return rows.filter(function (r) { var c = BY[r.k[d]]; return c && c.work; }).length; }
+    function present(rows, d) { return rows.filter(function (r) { return works(r.k[d]); }).length; }
     // أسماء ملصوقة: سطر لكل موظف، والعمل بعد شرطة أو فاصلة (اختياري). يتخطى المكرر والموجود
     function parseNames(text, have) {
         var seen = {}, key = function (s) { return s.replace(/\s+/g, " ").trim(); }, out = [];
@@ -99,14 +110,14 @@
             sections: [{
                 heading: monthName(m), columns: ["الاسم"].concat(nums, ["شفتات", "راحة", "إجازة", "تعويض", "غياب"]),
                 rows: rows.map(function (r) {
-                    var k = r.k, t = totals(k);
-                    return [r.n].concat(nums.map(function (d) { return BY[k[d]] ? BY[k[d]].s + (BY[k[d]].x ? "×2" : "") : ""; }), [t.work, t.r, t.v, t.t, t.a]);
+                    var k = r.k, t = totals(k, m);
+                    return [r.n].concat(nums.map(function (d) { return parts(k[d]).map(function (c) { return c.s; }).join("+") + (parts(k[d]).length === 1 && worth(k[d], m, d) === 2 ? "×2" : ""); }), [t.work, t.r, t.v, t.t, t.a]);
                 }),
                 totals: ["المداومون"].concat(nums.map(function (d) { return present(rows, d) || ""; }), ["", "", "", "", ""])
             }]
         };
     }
-    var Calc = { CODES: CODES, daysIn: daysIn, weekday: weekday, shift: shift, rowsOf: rowsOf, marksOf: marksOf, fixedOn: fixedOn, setFixed: setFixed, owed: owed, totals: totals, present: present, parseNames: parseNames, fill: fill, model: model };
+    var Calc = { CODES: CODES, daysIn: daysIn, weekday: weekday, shift: shift, rowsOf: rowsOf, marksOf: marksOf, fixedOn: fixedOn, setFixed: setFixed, owed: owed, totals: totals, present: present, paint: paint, worth: worth, parseNames: parseNames, fill: fill, model: model };
     if (typeof module === "object" && module.exports) { module.exports = Calc; return; }
 
     // ---------- الواجهة ----------
@@ -166,11 +177,11 @@
         for (d = 1; d <= n; d++) h += '<th scope="col" class="d' + cls(d) + '"><small>' + DAYS[weekday(st.month, d)].replace("ال", "").slice(0, 3) + "</small>" + d + "</th>";
         h = '<thead><tr><th scope="col" class="who">الموظف</th>' + h + '<th scope="col" class="t">شفتات</th><th scope="col" class="t">راحة</th><th scope="col" class="t">إجازة</th><th scope="col" class="t">تعويض</th><th scope="col" class="t">غياب</th></tr></thead><tbody>';
         list.forEach(function (r) {
-            var k = r.k, s = totals(k), name = "<b>" + esc(r.n) + "</b>" + (r.j || r.off ? "<small>" + esc(r.off ? "مرفوع من الجدول" : r.j) + "</small>" : "") + (left[r.id] > 0 ? '<small class="owed">باقي له ' + (left[r.id] === 1 ? "يوم" : left[r.id] === 2 ? "يومين" : left[r.id] + " أيام") + " تعويض</small>" : "");
+            var k = r.k, s = totals(k, st.month), name = "<b>" + esc(r.n) + "</b>" + (r.j || r.off ? "<small>" + esc(r.off ? "مرفوع من الجدول" : r.j) + "</small>" : "") + (left[r.id] > 0 ? '<small class="owed">باقي له ' + (left[r.id] === 1 ? "يوم" : left[r.id] === 2 ? "يومين" : left[r.id] + " أيام") + " تعويض</small>" : "");
             h += '<tr><th scope="row" class="who">' + (ed ? '<button type="button" data-p="' + r.id + '">' + name + "</button>" : "<span>" + name + "</span>") + "</th>";
             for (d = 1; d <= n; d++) {
-                var c = BY[k[d]];
-                h += '<td class="d' + cls(d) + '">' + (ed ? '<button type="button" data-r="' + r.id + '" data-d="' + d + '"' : "<span") + ' class="' + (c ? "c-" + c.k : "") + '" aria-label="' + esc(r.n) + "، " + d + "، " + (c ? c.n + (c.x ? "، شفتين" : "") : "فارغ") + '">' + (c ? c.s + (c.x ? "<small>شفتين</small>" : "") : "") + (ed ? "</button>" : "</span>") + "</td>";
+                var c = parts(k[d]), two = worth(k[d], st.month, d) === 2;
+                h += '<td class="d' + cls(d) + '">' + (ed ? '<button type="button" data-r="' + r.id + '" data-d="' + d + '"' : "<span") + ' class="' + (c.length ? "c-" + c[0].k : "") + (two ? " two" : "") + '" aria-label="' + esc(r.n) + "، " + d + "، " + (c.length ? c.map(function (x) { return x.n; }).join(" و") + (two ? "، شفتين" : "") : "فارغ") + '">' + c.map(function (x) { return x.s; }).join("+") + (two ? "<small>شفتين</small>" : "") + (ed ? "</button>" : "</span>") + "</td>";
             }
             h += '<td class="t"><b>' + s.work + '</b></td><td class="t">' + s.r + '</td><td class="t">' + s.v + '</td><td class="t">' + s.t + '</td><td class="t' + (s.a ? " bad" : "") + '">' + s.a + "</td></tr>";
         });
@@ -182,13 +193,13 @@
     function fridayHtml() {
         var x = new Date(), z; x.setDate(x.getDate() + ((5 - x.getDay() + 7) % 7 || 7));
         z = iso(x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0"), x.getDate());
-        var m = st.all[z.slice(0, 7)] || {}, who = Object.keys(m).filter(function (id) { return m[id][+z.slice(8)] === "f" && st.people[id]; }).map(function (id) { return st.people[id].n; });
+        var m = st.all[z.slice(0, 7)] || {}, who = Object.keys(m).filter(function (id) { return works(m[id][+z.slice(8)]) && st.people[id]; }).map(function (id) { return st.people[id].n; });
         return who.length ? '<p class="at-next"><i class="c-f">ج</i><span><b>الجمعة الجاية ' + +z.slice(8) + "/" + +z.slice(5, 7) + ":</b> " + esc(who.join("، ")) + "، شفتين</span></p>" : "";
     }
     function todayHtml(list) {
         var t = today(); if (t.m !== st.month) return "";
         var out = CODES.map(function (c) {
-            var who = list.filter(function (r) { return r.k[t.d] === c.k; });
+            var who = list.filter(function (r) { return parts(r.k[t.d]).indexOf(c) >= 0; });
             return who.length ? '<p><i class="c-' + c.k + '">' + c.s + "</i><span><b>" + c.n + (c.h ? "، " + c.h : "") + ":</b> " + esc(who.map(function (r) { return r.n; }).join("، ")) + "</span></p>" : "";
         }).join("");
         out += fridayHtml();
@@ -285,7 +296,7 @@
         else if (s.p) { if (guard()) personForm(s.p); }
         else if (s.r) {
             if (!st.pen) { msg("اختر نوع الدوام أولاً (صباحي، مسائي…).", "error"); return; }
-            var cur = marksOf(st.people[s.r], st.month, st.days[s.r])[s.d] || "", nx = st.pen === "x" ? "" : st.pen, ch = {};
+            var cur = marksOf(st.people[s.r], st.month, st.days[s.r])[s.d] || "", nx = st.pen === "x" ? "" : paint(cur, st.pen, st.month, +s.d), ch = {};
             if (cur === nx || !guard()) return;
             ch[s.d] = nx; saveDays(s.r, ch);
         }
