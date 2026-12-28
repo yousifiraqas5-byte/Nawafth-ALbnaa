@@ -214,7 +214,7 @@
     function z2(n) { return (n < 10 ? "0" : "") + n; }
     function timeOf(ts) {
         if (!(Number(ts) > 1e9)) return "";
-        var d = new Date(Number(ts)), h = d.getHours(); return (h % 12 || 12) + ":" + z2(d.getMinutes()) + (h < 12 ? " صباحاً" : " مساءً");
+        var d = new Date(Number(ts)), h = d.getHours(); return (h % 12 || 12) + ":" + z2(d.getMinutes()) + (h < 12 ? " ص" : " م");
     }
     function fnum(n) { return Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 }); }
     function fdate(s) { return s ? String(s).split("-").reverse().join("/") : "—"; }
