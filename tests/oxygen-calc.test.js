@@ -101,7 +101,7 @@ t("report consumption equals app", rep.summary.consumption === sm.consumption &&
 t("report refill equals totals", rep.summary.refill.litres === 5000 && rep.summary.refill.net === 4800 && rep.summary.refill.waste === 200);
 t("report readings count", rep.summary.readings === 9);
 const refSec = rep.model.sections[4];
-t("report refill row has name/notes/time", refSec.rows.length === 1 && refSec.rows[0][6] === "حسن" && refSec.rows[0][7] === "تعبئة شهرية" && /\d\d:\d\d/.test(refSec.rows[0][0]));
+t("report refill row has name/notes/time", refSec.rows.length === 1 && refSec.rows[0][6] === "حسن" && refSec.rows[0][7] === "تعبئة شهرية" && /\d{1,2}:\d\d (صباحاً|مساءً)/.test(refSec.rows[0][0]));
 t("report totals row", refSec.totals && refSec.totals[3] === "5,000" && refSec.totals[5] === "4,800" && refSec.totals[4] === "200");
 t("report has all sections", rep.model.sections.length === 6 && rep.model.title.indexOf("الأوكسجين") > 0);
 t("report subtitle has period + created", /من 10\/10\/2026 إلى 19\/11\/2026/.test(rep.model.subtitle) && /21\/12\/2026 11:00/.test(rep.model.subtitle));
