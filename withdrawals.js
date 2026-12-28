@@ -245,7 +245,7 @@
     ] }, { mark: "seed-20261226-h", list: [], find: function (r) {
         return r.date === "2026-12-26" && /^13:1[78]$/.test(timeOf(r)) && r.items.length === 1 && norm(r.items[0].name) === norm("بولبرن عربة");
     }, set: { time: "12:08" } }, { mark: "seed-20261226-i", list: [
-        // المطعم: من رد استاذ حيدر سلمان على نفس الرسالة
+        // المطعم: من رد بالكروب على نفس الرسالة
         { id: "wa-20261226-13", receiver: "", dest: "المطعم", store: "مخزن المقيم", time: "15:00", note: "سلّمها بو امجد كهربائي", items: [{ name: "كلينكس صالة", qty: 6, unit: "عدد" }] }
     ] }, { mark: "seed-20261227-a", list: [
         { id: "wa-20261227-1", date: "2026-12-27", receiver: "م. محمد", dest: "الصيانة", store: "مخزن المقيم", time: "14:29", note: "سلّمها بو امجد كهربائي", items: [{ name: "بولبرن عربة", qty: 8, unit: "عدد" }] }
@@ -265,6 +265,11 @@
         { id: "wa-20261228-10", date: "2026-12-28", receiver: "محمد ابراهيم", dest: "المطعم", store: "", time: "13:54", note: "سلّمها ابو جعفر", items: [{ name: "أكياس نفايات 145×125 أسود", qty: 2, unit: "عدد" }] },
         { id: "wa-20261228-11", date: "2026-12-28", receiver: "احمد الشمري", dest: "الحدائق", store: "", time: "13:54", note: "سلّمها ابو جعفر", items: [{ name: "أكياس نفايات 145×125 أسود", qty: 2, unit: "عدد" }] },
         { id: "wa-20261228-12", date: "2026-12-28", receiver: "استاذ خالد", dest: "إدارة المقر", store: "", time: "13:54", note: "سلّمها ابو جعفر", items: [{ name: "ورق A4", qty: 1, unit: "بند" }] }
+    ] }, { mark: "seed-20261228-b", dedupe: true, patch: { "wa-20261228-6": { note: "" }, "wa-20261228-7": { note: "" }, "wa-20261228-8": { note: "" }, "wa-20261228-9": { note: "" }, "wa-20261228-10": { note: "" }, "wa-20261228-11": { note: "" }, "wa-20261228-12": { note: "" }, "wa-20261228-1": { note: "سلّمها بو امجد كهربائي" }, "wa-20261228-2": { note: "سلّمها بو امجد كهربائي" }, "wa-20261228-3": { note: "سلّمها بو امجد كهربائي" }, "wa-20261228-4": { note: "سلّمها بو امجد كهربائي. الكمية ما مكتوبة بالرسالة، انحسبت 1" }, "wa-20261228-5": { note: "سلّمها بو امجد كهربائي" } }, list: [
+        // رسائل الأحد 27/12 اللي فاتت (8:50 ص و3:20 م). «مخزن 6» بالرسالة = مخزن بناية 6
+        { id: "wa-20261227-3", date: "2026-12-27", receiver: "مصطفى هاشم", dest: "الصيانة", store: "مخزن بناية 6", time: "08:50", note: "سلّمها بو امجد كهربائي", items: [{ name: "جوي 8 ملم بلاستك", qty: 25, unit: "عدد" }] },
+        { id: "wa-20261227-4", date: "2026-12-27", receiver: "مصطفى هاشم", dest: "الصيانة", store: "مخزن بناية 6", time: "08:50", note: "سلّمها بو امجد كهربائي", items: [{ name: "قرص كوسرة موس", qty: 1, unit: "عدد" }] },
+        { id: "wa-20261227-5", date: "2026-12-27", receiver: "احمد سالم الصباغ", dest: "", store: "مخزن المقيم", time: "15:20", note: "سلّمها بو امجد كهربائي", items: [{ name: "تيب ورقي عريض حراري", qty: 20, unit: "عدد" }] }
     ] }];
     // حسابا المهندس يوسف (الاسم المعروض يتغيّر من شاشة الصلاحيات فلا يُعتمد عليه)
     var OWNERS = ["yousif.altaee9@gmail.com", "yousifiraqas5@gmail.com"];
@@ -277,7 +282,12 @@
             try {
                 var db = root.firebaseDb, mark = fs.doc(db, COL, G.mark);
                 if ((await fs.getDoc(mark)).exists()) continue;
-                var b = fs.writeBatch(db), now = Date.now(), add = G.list.map(function (g, n) {
+                var b = fs.writeBatch(db), now = Date.now(), list = G.list.filter(function (g) {
+                    // dedupe: لا تنضاف حركة مسجلة يدوياً لنفس الشخص واليوم والمادة والكمية
+                    return !G.dedupe || !out.some(function (r) {
+                        return r.date === g.date && norm(r.receiver) === norm(g.receiver) && r.items.some(function (i) { return norm(i.name) === norm(g.items[0].name) && i.qty === g.items[0].qty; });
+                    });
+                }), add = list.map(function (g, n) {
                     var d = Object.assign({ kind: "take", date: "2026-12-26", ref: "", note: "", createdBy: me() }, g, { createdAt: new Date(now + n) }); delete d.id;
                     b.set(fs.doc(db, COL, g.id), d); return Object.assign({ id: g.id }, d);
                 });
