@@ -116,6 +116,15 @@
         });
         return out;
     }
+    // إحصائيات السحب: عدد السحوبات، والمواد حسب مرات السحب مع مجموع كميتها، والمستلمين
+    function stats(rows) {
+        var outs = rows.filter(function (r) { return !isIn(r); }), it = {}, who = {}, desc = function (o) { return Object.keys(o).map(function (k) { return o[k]; }).sort(function (a, b) { return b.times - a.times || (b.qty || 0) - (a.qty || 0); }); };
+        outs.forEach(function (r) {
+            r.items.forEach(function (i) { var k = itemKey(i), x = it[k] || (it[k] = { name: i.name, unit: i.unit, times: 0, qty: 0 }); x.times++; x.qty = r3(x.qty + i.qty); });
+            if (r.receiver) { var w = norm(r.receiver), p = who[w] || (who[w] = { name: r.receiver, times: 0 }); p.times++; }
+        });
+        return { count: outs.length, items: desc(it), people: desc(who) };
+    }
     // حركات مخزن واحد؛ store فارغ = كل المخازن
     function ofStore(rows, store) { var k = norm(store); return k ? rows.filter(function (r) { return norm(r.store) === k; }) : rows; }
     // وثيقة قديمة من materials ← حركة بنفس شكل السجل، أو null إذا ناقصة
@@ -125,7 +134,7 @@
         if (!store || !(qty > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return null;
         return { id: "m:" + id, old: true, kind: m.actionType === "withdraw" ? "take" : "in", date: date, receiver: "", dest: "", store: store, ref: "", note: m.notes || "", createdAt: m.createdAt, items: [{ name: String(m.item || "").trim(), qty: qty, unit: String(m.unit || "").trim() }] };
     }
-    var Calc = { ofStore: ofStore, fromMaterial: fromMaterial, norm: norm, parseQty: parseQty, filterRows: filterRows, byItem: byItem, leftMap: leftMap, itemKey: itemKey, byDay: byDay, afterMap: afterMap, timeOf: timeOf, time12: time12 };
+    var Calc = { stats: stats, ofStore: ofStore, fromMaterial: fromMaterial, norm: norm, parseQty: parseQty, filterRows: filterRows, byItem: byItem, leftMap: leftMap, itemKey: itemKey, byDay: byDay, afterMap: afterMap, timeOf: timeOf, time12: time12 };
     if (typeof module === "object" && module.exports) { module.exports = Calc; return; }
     root.WithdrawCalc = Calc;
 
@@ -144,10 +153,10 @@
     var UNITS = ["قطعة", "متر", "كغم", "لتر", "علبة", "كارتون", "رول", "كيس", "باكيت", "سيت", "طن", "عدد"];
     var ICON = {
         prev: "m9 5 7 7-7 7", next: "m15 5-7 7 7 7", print: "M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z", edit: "M4 20h4L19 9l-4-4L4 16z",
-        trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5", x: "M6 6l12 12M18 6 6 18"
+        trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5", x: "M6 6l12 12M18 6 6 18", up: "M12 19V5M6 11l6-6 6 6", down: "M12 5v14M6 13l6 6 6-6", menu: "M4 7h16M4 12h16M4 17h16", filter: "M4 6h16M7 12h10M10 18h4", chart: "M4 20h16M7 16v-5M12 16V6M17 16v-8", send: "M21 3 10 14M21 3l-7 18-4-7-7-4z", file: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"
     };
     var formKind = "take", leftNow = {}, outsNow = {};
-    var rows = [], st = { store: "", month: "", q: "", tab: "", kind: "", loaded: false, failed: false }, editing = null, saving = false;
+    var rows = [], st = { store: "", month: "", q: "", tab: "", kind: "", view: "", span: "m", loaded: false, failed: false }, editing = null, saving = false;
 
     function $(id) { return document.getElementById(id); }
     function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
@@ -314,7 +323,7 @@
         showPage("withdrawalsPage");
         st.store = store; st.q = ""; st.kind = "";
         // المخزن: مواده الموجودة فوق وحركاته تحتها بنفس الصفحة، لكل الفترات. السجل العام: حركات الشهر
-        st.month = store ? "" : today().slice(0, 7); st.tab = ""; st.all = false;
+        st.month = store ? "" : today().slice(0, 7); st.tab = st.view = ""; st.all = false; st.span = "m";
         var b = document.querySelector("#withdrawalsPage .navigation button");
         if (b) { b.textContent = "→ " + back; b.setAttribute("onclick", fn + "()"); }
         mount(); draw(); load();
@@ -330,21 +339,30 @@
 
     // الإطار الثابت يُبنى مرة عند الفتح، فلا يضيع البحث عند تحديث النتائج
     function mount() {
-        $("withdrawalsContent").innerHTML =
+        var item = function (n, label, fn) { return '<button type="button" onclick="' + fn + '">' + svg(n) + label + "</button>"; };
+        $("withdrawalsContent").className = st.store ? "has-store" : "";
+        // رأس الموبايل (مخفي بالحاسبة): الاسم وقائمة. سحب وإضافة بشريط ثابت جوه الشاشة
+        $("withdrawalsContent").innerHTML = '<div class="wd-top"><h2>' + esc(st.store || "سحب مواد") + "</h2>" + 
+            '<details class="wd-menu"><summary aria-label="القائمة">' + svg("menu") + '</summary><div onclick="this.parentNode.open=false">' + item("send", "إرسال PDF بالواتساب", "wdSend()") + item("chart", "الإحصائيات", "wdView('stat')") + item("filter", "اختيار الشهر", "wdFilter()") + item("print", "طباعة كشف", "wdPrint()") + item("file", "ملف Excel", "wdExcel()") + '</div></details></div>' +
+            '<div class="wd-stat"><span id="wdStat"></span><button type="button" onclick="wdView(\'\')">رجوع للحركات</button></div>' +
             '<header class="wd-head"><div><h2>' + esc(st.store || "سحب مواد") + '</h2><p>' + (st.store ? "مواد هذا المخزن وكل ما دخله وطلع منه" : "السجل العام لكل المخازن: شنو دخل، وشنو طلع ومنو استلمه") + '</p></div><div class="wd-acts">' +
             (can("add") ? '<button type="button" class="wd-btn" onclick="wdForm(\'take\')">تسجيل سحب</button><button type="button" class="wd-btn is-in" onclick="wdForm(\'in\')">' + (st.store ? "إضافة مواد" : "تسجيل إيداع") + '</button>' : "") +
             '<button type="button" class="wd-btn is-quiet" onclick="wdPrint()">طباعة كشف</button><button type="button" class="wd-btn is-quiet" onclick="wdExcel()">Excel</button></div></header>' +
-            '<section class="wd-hero" id="wdHero"></section>' + (st.store ? '<h3 class="wd-h">المواد الموجودة</h3><div id="wdStock"></div><h3 class="wd-h">حركة المواد: السحب والإضافة</h3>' : "") +
-            '<div class="wd-tools"><div class="wd-tabs" role="tablist"><button type="button" role="tab" data-t="" onclick="wdTab(\'\')">الكل</button><button type="button" role="tab" data-t="take" onclick="wdTab(\'take\')">سحب</button><button type="button" role="tab" data-t="in" onclick="wdTab(\'in\')">' + (st.store ? "إضافة" : "إيداع") + '</button>' + (st.store ? "" : '<button type="button" role="tab" data-t="items" onclick="wdTab(\'items\')">المواد</button>') + '</div>' +
+            '<section class="wd-hero" id="wdHero"></section>' + (st.store ? '<h3 class="wd-h">المواد الموجودة</h3><div id="wdStock"></div><h3 class="wd-h">حركة المواد: السحب والإضافة</h3>' : "") + '<div id="wdStats"></div>' +
+            '<div class="wd-tools"><div class="wd-tabs" role="tablist"><button type="button" role="tab" data-t="" onclick="wdTab(\'\')">الكل</button><button type="button" role="tab" data-t="take" onclick="wdTab(\'take\')">سحب</button><button type="button" role="tab" data-t="in" onclick="wdTab(\'in\')">' + (st.store ? "إضافة" : "إيداع") + '</button>' + (st.store ? '<button type="button" role="tab" class="wd-mtab" data-t="mat" onclick="wdView(\'mat\')">المواد</button>' : '<button type="button" role="tab" data-t="items" onclick="wdTab(\'items\')">المواد</button>') + '</div>' +
             '<div class="wd-pick"><button type="button" class="wd-icon" aria-label="الشهر السابق" onclick="wdStep(-1)">' + svg("prev") + '</button><select id="wdMonth" aria-label="الفترة" onchange="wdMonthPick(this.value)"></select><button type="button" class="wd-icon" aria-label="الشهر التالي" onclick="wdStep(1)">' + svg("next") + "</button></div>" +
             '<input type="search" id="wdSearch" aria-label="بحث" placeholder="ابحث عن مادة أو اسم أو جهة' + (st.store ? "" : " أو مخزن") + '" oninput="wdSearch(this.value)"></div><div id="wdBody"></div>';
+        // خارج withdrawalsContent حتى يثبت على الشاشة
+        var bar = $("wdBar") || document.createElement("div"); bar.id = "wdBar"; bar.hidden = !can("add");
+        bar.innerHTML = '<button type="button" class="wd-btn" onclick="wdForm(\'take\')">' + svg("up") + 'سحب</button><button type="button" class="wd-btn is-in" onclick="wdForm(\'in\')">' + svg("down") + (st.store ? "إضافة" : "إيداع") + "</button>";
+        $("withdrawalsPage").appendChild(bar);
     }
 
     function draw() {
         if (!$("wdBody")) return;
         var cur = today().slice(0, 7), months = uniq([st.month, cur].concat(rows.map(function (r) { return r.date.slice(0, 7); }))).filter(Boolean).sort().reverse();
         $("wdMonth").innerHTML = '<option value="">كل الفترات</option>' + months.map(function (m) { return '<option value="' + m + '"' + (m === st.month ? " selected" : "") + ">" + monthName(m) + "</option>"; }).join("");
-        document.querySelectorAll("#withdrawalsPage [data-t]").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.t === st.tab); });
+        document.querySelectorAll("#withdrawalsPage [data-t]").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.t === (st.store && st.view === "mat" ? "mat" : st.tab)); });
 
         var mine = view(), period = filterRows(mine, { month: st.month }), ins = period.filter(isIn).length, all = byItem(mine), last = sortRows(mine)[0];
         var open = all.filter(function (x) { return x.left > 0; }).length;
@@ -353,6 +371,9 @@
             "<div><dt>مواد لها رصيد</dt><dd class=\"is-n\">" + open + "</dd></div>" +
             "<div><dt>آخر حركة</dt><dd>" + (last ? kindName(last) + " " + dmy(last.date) + "<small>" + esc(last.receiver) + "</small>" : "—") + "</dd></div></dl>";
 
+        var stat = st.view === "stat", mat = !stat && (st.store ? st.view === "mat" : st.tab === "items");
+        $("withdrawalsContent").classList.toggle("is-mat", mat); $("withdrawalsContent").classList.toggle("is-stat", stat); $("wdStats").innerHTML = stat && st.loaded ? statsHtml() : "";
+        $("wdStat").innerHTML = stat ? "إحصائيات السحب" : mat ? "المواد والرصيد" : !st.loaded ? "" : "<b>" + (period.length - ins) + "</b> سحب · <b>" + ins + "</b> " + kindName({ kind: "in" }) + " · " + esc(monthName(st.month)) + (st.kind ? " · يعرض " + kindName({ kind: st.kind }) + " فقط" : "");
         var body = $("wdBody");
         if (st.store && (!st.loaded || st.failed)) $("wdStock").innerHTML = "";
         if (!st.loaded) { body.innerHTML = '<p class="wd-empty">جارٍ التحميل…</p>'; return; }
@@ -432,7 +453,28 @@
 
     // بالموبايل: الضغط على الطلب يفتح أزراره
     root.wdOpen = function (el) { el.querySelector(".wd-kind").setAttribute("aria-expanded", String(el.classList.toggle("is-open"))); };
-    root.wdTab = function (t) { st.tab = t; st.kind = t === "items" ? "" : t; draw(); };
+    root.wdTab = function (t) { st.view = ""; st.tab = t; st.kind = t === "items" ? "" : t; draw(); };
+    // شاشات الموبايل: "" الحركات، "mat" المواد، "stat" الإحصائيات
+    root.wdView = function (v) {
+        st.view = v; st.tab = st.kind = "";
+        draw(); root.scrollTo(0, 0);
+    };
+    var SPANS = [["1", "اليوم"], ["7", "7 أيام"], ["m", "هذا الشهر"], ["", "الكل"]];
+    root.wdSpan = function (v) { st.span = v; draw(); };
+    function ago(n) { var d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+    function statsHtml() {
+        var from = st.span === "1" ? today() : st.span === "7" ? ago(6) : st.span === "m" ? today().slice(0, 7) + "-01" : "", s = stats(view().filter(function (r) { return r.date >= from; }));
+        var times = function (n) { return n === 1 ? "مرة" : n === 2 ? "مرتين" : n + (n < 11 ? " مرات" : " مرة"); };
+        var bars = function (title, list, sub) {
+            var max = list.length ? list[0].times : 1;
+            return '<section class="wd-panel s-box"><h3>' + title + "</h3>" + list.slice(0, 8).map(function (x) { return '<div class="s-row"><div><span>' + esc(x.name) + (sub ? " <small>" + sub(x) + "</small>" : "") + "</span><b>" + times(x.times) + '</b></div><i style="width:' + Math.max(3, Math.round(x.times / max * 100)) + '%"></i></div>'; }).join("") + (list.length > 8 ? '<p class="s-more">و' + (list.length - 8) + " غيرها بقائمة المواد أو الحركات</p>" : "") + "</section>";
+        };
+        return '<div class="wd-seg">' + SPANS.map(function (x) { return '<button type="button" aria-pressed="' + (st.span === x[0]) + '" onclick="wdSpan(\'' + x[0] + '\')">' + x[1] + "</button>"; }).join("") + "</div>" +
+            (s.count ? '<div class="s-nums"><div><b>' + s.count + "</b><span>سحب</span></div><div><b>" + s.items.length + "</b><span>مادة مختلفة</span></div><div><b>" + s.people.length + "</b><span>مستلم</span></div></div>" +
+                bars("أكثر المواد سحباً", s.items, function (x) { return "المجموع " + fmt(x.qty) + " " + esc(x.unit); }) + (s.people.length ? bars("أكثر المستلمين", s.people) : "") : '<p class="wd-empty">ماكو سحب بهاي الفترة.</p>');
+    }
+    root.wdFilter = function () { if (st.view) root.wdView(""); $("withdrawalsContent").classList.toggle("is-filter"); };
+    document.addEventListener("click", function (e) { var m = document.querySelector(".wd-menu[open]"); if (m && !m.contains(e.target)) m.open = false; });
     root.wdAll = function () { st.all = !st.all; draw(); };
     root.wdSearch = function (q) { st.q = q; draw(); };
     root.wdMonthPick = function (m) { st.month = m; draw(); };
@@ -593,18 +635,44 @@
     };
 
     // ---------- الطباعة و Excel ----------
-    function model() {
-        var list = filterRows(view(), st), left = leftMap(view()), det = [];
+    // pick: { list, label } لتقرير أيام محددة، وإلا المعروض حالياً
+    function model(pick) {
+        var list = pick ? pick.list : filterRows(view(), st), left = leftMap(view()), det = [];
         byDay(list).reverse().forEach(function (d) { d.rows.forEach(function (r) { r.items.forEach(function (i) { det.push([dmy(r.date), time12(timeOf(r)), kindName(r), i.name, i.qty, i.unit, r.store || "", r.receiver || "", r.dest || "", r.ref || ""]); }); }); });
         return {
-            title: "كشف " + (st.kind === "in" ? "إيداع المواد" : st.kind ? "سحب المواد" : "سحب وإيداع المواد") + (st.store ? " — " + st.store : "") + " — " + monthName(st.month), subtitle: list.length + " حركة" + (st.q ? "، بحث: " + st.q : ""),
+            title: "كشف " + (pick ? (list.some(isIn) ? "سحب وإيداع المواد" : "سحب المواد") : st.kind === "in" ? "إيداع المواد" : st.kind ? "سحب المواد" : "سحب وإيداع المواد") + (st.store ? " — " + st.store : "") + " — " + (pick ? pick.label : monthName(st.month)), subtitle: list.length + " حركة" + (!pick && st.q ? "، بحث: " + st.q : ""),
             sections: [{ heading: "التفاصيل", columns: ["التاريخ", "الوقت", "النوع", "المادة", "الكمية", "الوحدة", "المخزن", "المستلم", "الجهة أو المصدر", "رقم الوصل"], rows: det },
                 { heading: "مجموع المواد", columns: ["المادة", "الوحدة", "الإيداع", "السحب", "الرصيد الآن"], rows: byItem(list).map(function (x) { return [x.name, x.unit, x.ins, x.outs, left[x.key] === undefined ? "بلا إيداع" : left[x.key]]; }), note: "الرصيد محسوب من كل الفترات." }]
         };
     }
     function some() { if (filterRows(view(), st).length) return true; msg("ماكو حركات بهذه الفترة", "error"); return false; }
     root.wdPrint = function () { if (some()) root.ReportKit.print(model()); };
-    root.wdExcel = function () { if (some()) root.ReportKit.excel(model(), (st.store ? st.store.replace(/\s+/g, "-") : "company-withdrawals") + (st.month ? "_" + st.month : "")).catch(function (e) { console.error(e); msg("تعذر إنشاء ملف Excel", "error"); }); };
+    function fileBase() { return (st.store ? st.store.replace(/\s+/g, "-") : "company-withdrawals") + (st.month ? "_" + st.month : ""); }
+    // إرسال PDF: يوم أو يومين أو أي فترة، ثم نافذة المشاركة ويُختار منها الواتساب
+    function sendRows() { var f = $("wdFrom").value, t = $("wdTo").value; return f && t && f <= t ? sortRows(view().filter(function (r) { return r.date >= f && r.date <= t; })) : []; }
+    root.wdSend = function () {
+        root.wdClose(); editing = null;
+        var o = document.createElement("div"); o.className = "wd-overlay"; o.id = "wdOverlay";
+        o.innerHTML = '<div class="wd-modal" role="dialog" aria-modal="true" aria-labelledby="wdSendT"><header><h3 id="wdSendT">إرسال PDF بالواتساب</h3><button type="button" class="wd-icon" aria-label="إغلاق" onclick="wdClose()">' + svg("x") + '</button></header><div class="wd-fields"><div class="wd-seg" id="wdQuick">' +
+            [["اليوم", 0, 0], ["أمس", 1, 1], ["اليوم وأمس", 1, 0]].map(function (x) { return '<button type="button" data-f="' + ago(x[1]) + '" data-t="' + ago(x[2]) + '" onclick="wdDays(this.dataset.f,this.dataset.t)">' + x[0] + "</button>"; }).join("") +
+            '</div><div class="wd-when is-even"><label>من يوم<input type="date" id="wdFrom" max="' + today() + '" onchange="wdDays()"></label><label>إلى يوم<input type="date" id="wdTo" max="' + today() + '" onchange="wdDays()"></label></div><p id="wdCount" role="status"></p></div><footer><button type="button" class="wd-btn" id="wdSendGo" onclick="wdPdf()">إرسال</button><button type="button" class="wd-btn is-quiet" onclick="wdClose()">رجوع</button></footer></div>';
+        o.addEventListener("keydown", function (e) { if (e.key === "Escape") root.wdClose(); });
+        document.body.appendChild(o); root.wdDays(today(), today());
+    };
+    root.wdDays = function (f, t) {
+        if (f) { $("wdFrom").value = f; $("wdTo").value = t; }
+        f = $("wdFrom").value; t = $("wdTo").value;
+        document.querySelectorAll("#wdQuick button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.f === f && b.dataset.t === t); });
+        var n = sendRows().length; $("wdSendGo").disabled = !n;
+        $("wdCount").textContent = f > t ? "تاريخ البداية بعد النهاية." : n ? "بالملف " + (n === 1 ? "حركة وحدة" : n === 2 ? "حركتين" : n + (n < 11 ? " حركات" : " حركة")) + (st.store ? " من " + st.store : "") : "ماكو حركات بهذا التاريخ.";
+    };
+    root.wdPdf = function () {
+        var list = sendRows(), f = $("wdFrom").value, t = $("wdTo").value, btn = $("wdSendGo"); if (!list.length) return;
+        var label = f === t ? dayName(f) + " " + dmy(f) : dmy(f) + " إلى " + dmy(t), name = (st.store || "سحب مواد") + " " + f + (f === t ? "" : " إلى " + t);
+        btn.disabled = true; btn.textContent = "جارٍ التجهيز…";
+        root.ReportKit.pdf(model({ list: list, label: label }), name).then(root.wdClose, function (e) { console.error(e); msg("تعذر إنشاء ملف PDF", "error"); root.wdClose(); });
+    };
+    root.wdExcel = function () { if (some()) root.ReportKit.excel(model(), fileBase()).catch(function (e) { console.error(e); msg("تعذر إنشاء ملف Excel", "error"); }); };
     root.wdSlip = function (id) {
         var r = rows.find(function (x) { return x.id === id; }); if (!r) return;
         root.ReportKit.print({
