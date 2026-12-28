@@ -144,7 +144,7 @@
     var UNITS = ["قطعة", "متر", "كغم", "لتر", "علبة", "كارتون", "رول", "كيس", "باكيت", "سيت", "طن", "عدد"];
     var ICON = {
         prev: "m9 5 7 7-7 7", next: "m15 5-7 7 7 7", print: "M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z", edit: "M4 20h4L19 9l-4-4L4 16z",
-        trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5", x: "M6 6l12 12M18 6 6 18"
+        trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5", x: "M6 6l12 12M18 6 6 18", dots: "M12 5v.01M12 12v.01M12 19v.01"
     };
     var formKind = "take", leftNow = {}, outsNow = {};
     var rows = [], st = { store: "", month: "", q: "", tab: "", kind: "", loaded: false, failed: false }, editing = null, saving = false;
@@ -353,7 +353,7 @@
             return "<tr><td class=\"c-kind\">" + (first ? '<span class="wd-kind">' + kindName(r) + "</span>" + (timeOf(r) ? "<time>" + time12(timeOf(r)) + "</time>" : "") : "") + '</td><td class="c-name">' + esc(i.name) + '</td><td class="c-qty"><b>' + (isIn(r) ? "+" : "−") + fmt(i.qty) + "</b> " + esc(i.unit) +
                 '</td><td class="c-left' + (n < 0 ? " is-bad" : "") + '">' + (n === undefined ? "" : fmt(n)) + '</td><td class="c-store">' + (first && !st.store ? esc(r.store || "") : "") + '</td><td class="c-who">' + (!first ? "" : r.receiver ? esc(r.receiver) : '<span class="is-none">غير محدد</span>') +
                 '</td><td class="c-dest">' + (first ? esc(r.dest || "") : "") + '</td><td class="c-note">' + (first ? esc([r.ref ? "وصل " + r.ref : "", r.note].filter(Boolean).join("، ")) : "") + '</td><td class="c-ops">' +
-                (first ? '<div class="wd-ops">' + act("print", "طباعة الوصل", "wdSlip") + (can("edit") && !r.old ? act("edit", "تعديل", "wdEdit") : "") + ((r.old ? !root.permCan || root.permCan("storage", "delete") : can("delete")) ? act("trash", "حذف", "wdDelete", "is-danger") : "") + "</div>" : "") + "</td></tr>";
+                (first ? '<button type="button" class="wd-icon wd-dots" aria-label="خيارات الحركة" aria-expanded="false" onclick="wdDots(this)">' + svg("dots") + '</button><div class="wd-ops">' + act("print", "طباعة الوصل", "wdSlip") + (can("edit") && !r.old ? act("edit", "تعديل", "wdEdit") : "") + ((r.old ? !root.permCan || root.permCan("storage", "delete") : can("delete")) ? act("trash", "حذف", "wdDelete", "is-danger") : "") + "</div>" : "") + "</td></tr>";
         }).join("") + "</tbody>";
     }
     function listHtml(list) {
@@ -390,6 +390,8 @@
         }).join("") + (stock ? "</div>" : (none === items.length ? '<p class="wd-empty wd-nobal">ماكو مادة إلها رصيد بهاي الفترة.</p>' : "") + "</div>" + (none && !st.q ? '<button type="button" class="wd-btn is-quiet wd-more" onclick="wdAll()">' + (st.all ? "إخفاء المواد بلا رصيد" : "عرض المواد بلا رصيد (" + none + ")") + "</button>" : "") + '<p class="wd-empty is-note">الإيداع والسحب للفترة المختارة، والرصيد محسوب من كل الفترات.</p>');
     }
 
+    // بالموبايل: أزرار الحركة مخفية وتنفتح من ⋮
+    root.wdDots = function (b) { b.setAttribute("aria-expanded", String(b.closest(".wd-move").classList.toggle("is-open"))); };
     root.wdTab = function (t) { st.tab = t; st.kind = t === "items" ? "" : t; draw(); };
     root.wdAll = function () { st.all = !st.all; draw(); };
     root.wdSearch = function (q) { st.q = q; draw(); };
