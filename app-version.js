@@ -1,8 +1,8 @@
 // رقم الإصدار وتاريخ آخر تحديث — يُحدَّث تلقائياً بالأمر: node tools/bump-version.js
 window.APP_VERSION = {
-  version: "1.1.187",
+  version: "1.1.188",
   date: "2026-12-28",
-  time: "14:45"
+  time: "14:49"
 };
 
 (function () {
@@ -27,7 +27,15 @@ window.APP_VERSION = {
   var last = 0;
   function isAdmin() { return typeof window.permIsAdmin === "function" && window.permIsAdmin(); }
   // رابط جديد حتى لا يرجع المتصفح الصفحة المخزونة
-  function reload() { location.replace(location.pathname + "?v=" + Date.now()); }
+  // الاستضافة تسمح للمتصفح يحتفظ بالملفات 10 دقائق: نجيب رقم الإصدار والتنسيقات من جديد أولاً، والسكربتات تتبع رقم الإصدار.
+  var going = false;
+  function reload() {
+    if (going) return; going = true;
+    var go = function () { location.replace(location.pathname + "?v=" + Date.now()); };
+    var files = ["app-version.js"].concat([].map.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) { return l.href; }).filter(function (h) { return h.indexOf(location.origin) === 0; }));
+    setTimeout(go, 8000);   // نت ضعيف: لا ينتظر أكثر
+    Promise.all(files.map(function (f) { return fetch(f, { cache: "reload" }).then(function (r) { return r.arrayBuffer(); }).catch(function () {}); })).then(go);
+  }
   // زر «تحديث» تحت جرس الإشعارات: للمدير فقط، ويتبع تغيّر الحساب
   function button() {
     var host = document.querySelector(".header-notifications"), b = document.getElementById("appReloadBtn");
