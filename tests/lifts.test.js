@@ -21,4 +21,5 @@ const F = { k: "f", e: "h1", d: "2026-12-28", c: "108", t: "", done: "2026-12-28
 t("نص الدفتر", [C.reportText(F), C.workText(F), C.workText({ k: "f", done: "" }), C.workText({ k: "m", t: "" })], ["Error 108", "تم صيانة المصعد، وفحص جميع المصاعد", "", "تم صيانة المصعد"]);
 const m = (e, at, d) => ({ k: "m", e, at, d: d || "2026-12-20", t: "x", w: "س" }), B = C.book(L, [F, m("h1", 5), m("h2", 5), m("h3", 6), m("h4", 5, "2026-12-21"), m("zz", 5)]);
 t("الصيانة المسجلة سوية سطر واحد", B.map(g => g.ids), [["h1"], ["h1", "h2"], ["h3"], ["h4"]]);
+t("المواصفات حسب البناية", [!!C.spec("B.1B"), !!C.spec("b1b"), C.spec("B.1C"), C.spec("")], [true, true, null, null]);
 console.log("المصاعد: ", ok, "نجح،", bad, "فشل"); if (bad) process.exit(1);

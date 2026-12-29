@@ -15,6 +15,12 @@
         for (i = 1; i <= 4; i++) DEF["g" + i] = { p: "g", n: "مصعد " + i, kg: 630, fl: 0, s: "", v: 1, b: "" };
     })();
 
+    // مواصفات الشركة حسب رمز البناية (تنتقل وية الرمز إذا تعدل)، من عروض MoviLift بلا أسعار
+    var SPECS = {
+        "B.1B": { src: "عرض شركة MoviLift لمصعد L1B بتاريخ 11/01/2023", rows: [["الشركة", "MoviLift، إيطاليا"], ["النوع", "مصعد أسرّة مرضى، بدون غرفة ماكينة"], ["الحمولة", "1,275 كغم، 17 شخص"], ["الوقفات", "3 (G، 1، 2)"], ["مسافة الصعود", "9.2 متر"], ["السرعة", "1 متر بالثانية"], ["الكابينة", "125 × 225 سم، ارتفاع 215 سم"], ["الباب", "110 × 210 سم، جانبي درفتين"], ["بئر المصعد", "210 × 360 سم"], ["الحفرة السفلية", "150 سم"], ["الارتفاع العلوي", "430 سم"], ["الماطور", "Alberto Sassi G400T1، 10 كيلوواط"], ["الإنفرتر", "Gefran ADL300"], ["لوحة التحكم", "MoviLift BR100"], ["الحبال", "Metal Press، 7 حبال 8 ملم"], ["مشغل الباب", "Fermator PM VF5+"], ["منظم السرعة", "SLC 2500HS"], ["السكك", "MARAZZI T90 + T50"], ["جهاز الإنقاذ", "ARD، MoviLift Nups"], ["الكهرباء", "400 فولت، 3 فيز"]] }
+    };
+    function spec(b) { return SPECS[String(b || "").toUpperCase().replace(/[\s.]/g, "").replace(/^B/, "B.")] || null; }
+
     // ---------- دوال نقية (تُختبر في Node) ----------
     function pad(n) { return String(n).padStart(2, "0"); }
     function clean(t) { return String(t == null ? "" : t).replace(/\s+/g, " ").trim(); }
@@ -72,7 +78,7 @@
         if (x.k === "m") return x.t || "تم صيانة المصعد";
         return x.done ? (x.fix || "تم التصليح") + (x.all ? "، وفحص جميع المصاعد" : "") : "";
     }
-    var Calc = { book: book, reportText: reportText, workText: workText, DEF: DEF, merge: merge, order: order, info: info, counts: counts, stats: stats, addMonths: addMonths, days: days };
+    var Calc = { spec: spec, book: book, reportText: reportText, workText: workText, DEF: DEF, merge: merge, order: order, info: info, counts: counts, stats: stats, addMonths: addMonths, days: days };
     if (typeof module === "object" && module.exports) { module.exports = Calc; return; }
     root.LiftsCalc = Calc;
 
@@ -302,11 +308,15 @@
             save([{ lift: k, v: { p: x.p, n: n, kg: w ? +w : 0, fl: +$("lfFl").value, s: $("lfSt") ? $("lfSt").value : x.s || "", v: +$("lfV").value, b: clean($("lfB").value), note: clean($("lfT").value) } }], "edit", "مصعد " + n + " " + PN[x.p], "انحفظ المصعد");
         });
     }
+    function specHtml(b) {
+        var p = spec(b); if (!p) return "";
+        return '<details class="lf-spec"><summary>مواصفات المصعد</summary><dl class="lf-dl">' + p.rows.map(function (r) { return "<div><dt>" + r[0] + "</dt><dd>" + esc(r[1]) + "</dd></div>"; }).join("") + "</dl><p>المصدر: " + esc(p.src) + "</p></details>";
+    }
     // سجل المصعد: كل أعطاله وصياناته بتواريخها، والمفتوح أول
     function card(k) {
         var x = lifts[k], r = R[k], h = book(lifts, log.filter(function (l) { return l.e === k; })), row = function (a, b) { return b ? "<div><dt>" + a + "</dt><dd>" + b + "</dd></div>" : ""; };
         h = h.filter(function (g) { return isOpen(g.x); }).concat(h.filter(function (g) { return !isOpen(g.x); }));
-        modal("سجل " + full(k), '<dl class="lf-dl">' + row("الحالة", badge(r.s)) + row("الحمولة", kg(k)) + row("الطوابق", x.fl || "") + row("آخر صيانة", dmy(r.last)) + row("الصيانة الجاية", r.next ? dmy(r.next) + (r.late ? ' <span class="late">متأخرة ' + plural(r.late) + "</span>" : "") : "") + row("ملاحظة", esc(x.note || "")) + "</dl>" +
+        modal("سجل " + full(k), '<dl class="lf-dl">' + row("الحالة", badge(r.s)) + row("الحمولة", kg(k)) + row("الطوابق", x.fl || "") + row("آخر صيانة", dmy(r.last)) + row("الصيانة الجاية", r.next ? dmy(r.next) + (r.late ? ' <span class="late">متأخرة ' + plural(r.late) + "</span>" : "") : "") + row("ملاحظة", esc(x.note || "")) + "</dl>" + specHtml(x.b) +
             (h.length ? table(h, true) : '<p class="lf-empty">ماكو شي مسجل على هذا المصعد.</p>'),
             (can("add") ? '<button type="button" class="lf-btn" data-a="fault" data-k="' + k + '">تسجيل عطل</button><button type="button" class="lf-btn is-quiet" data-a="maint" data-k="' + k + '">تسجيل صيانة</button>' : "") + (can("edit") ? '<button type="button" class="lf-btn is-quiet" data-a="edit" data-k="' + k + '">تعديل</button>' : ""));
     }
