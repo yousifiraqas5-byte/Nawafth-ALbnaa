@@ -38,12 +38,9 @@
 
 .wd-sub { margin: 14px 2px 8px; font-size: 13.5px; line-height: 1.7; color: var(--w-mut); }
 .wd-panel { background: #fff; border: 1px solid var(--w-line); border-radius: 16px; overflow: hidden; }
-.wd-panel details + details { border-top: 1px solid var(--w-line); }
-.wd-cols, .wd-panel summary { display: grid; grid-template-columns: minmax(180px, 1.5fr) 80px 90px 90px 130px minmax(170px, 1fr); gap: 12px; align-items: center; padding: 3px 14px; }
-.wd-cols { background: var(--w-green); font-size: 13.5px; font-weight: 700; color: #fff; min-height: 38px; }
-.wd-panel summary { min-height: 40px; cursor: pointer; font-size: 14.5px; list-style: none; font-variant-numeric: tabular-nums; } .wd-panel summary :is(i, em) { font-style: normal; } .wd-panel summary i b { font-size: 16px; color: #0f5d3f; } .wd-panel summary i b.is-zero { font-size: 13.5px; }
-.wd-panel summary :is(small, em) { font-size: 13.5px; color: var(--w-mut); } .wd-panel .is-ins { color: #0f6b45; } .wd-panel .is-outs { color: #8a5300; } .wd-panel summary b.is-zero { color: var(--w-mut); font-weight: 500; } .wd-panel summary b.is-bad { color: var(--w-bad); font-size: 14px; }
-.wd-panel summary:hover, .wd-panel details[open] summary { background: var(--w-soft); } .wd-panel summary span { font-weight: 700; } .wd-panel summary > b { font-weight: 600; }
+.wd-mat { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.45; font-variant-numeric: tabular-nums; } .wd-mat :is(th, td) { padding: 7px 13px; border: 1px solid #d9e2dd; text-align: center; vertical-align: middle; } .wd-mat tr > :first-child { border-inline-start: 0; text-align: start; } .wd-mat tr > :last-child { border-inline-end: 0; } .wd-mat thead th { background: var(--w-green); border-color: #2f8463; border-top: 0; color: #fff; font-size: 13.5px; font-weight: 700; } .wd-mat tbody:last-child tr:last-child td { border-bottom: 0; }
+.wd-mat .p-move:nth-of-type(even) > tr:first-child td { background: #eef9e9; } .wd-mat .p-move:hover > tr:first-child td, .wd-mat .is-open > tr:first-child td { background: #dcf1d4; } .wd-mat .p-name { width: 34%; overflow-wrap: anywhere; } .wd-mat .p-name .wd-kind { min-width: 0; min-height: 0; padding: 0; border: 0; background: none; color: var(--w-ink); font: inherit; font-weight: 700; text-align: start; cursor: pointer; } .wd-mat .p-name small { margin-inline-start: 8px; font-size: 12.5px; color: var(--w-mut); }
+.wd-mat :is(.m-in, .m-out, .m-left) { width: 13%; font-size: 16px; font-weight: 800; } .m-in { color: #0f6b45; } .m-out { color: #8a5300; } .m-left { color: #0f5d3f; } .m-left.is-bad { color: var(--w-bad); } .wd-mat .m-last { font-size: 13.5px; color: var(--w-mut); } .wd-mat thead .m-last { color: #fff; } .wd-mat .p-ops td { padding: 10px 13px; background: #f8fbf9; text-align: start; }
 .wd-panel ul { list-style: none; padding: 4px 18px 12px; }
 .wd-empty { padding: 40px 16px; text-align: center; color: var(--w-mut); font-size: 15px; } .wd-empty.is-note { padding: 12px 4px; text-align: start; font-size: 13px; } .wd-empty .wd-btn { margin-top: 14px; }
 
@@ -62,9 +59,9 @@
 .wd-add { margin-top: 10px; min-height: 42px; border: 0; background: none; color: var(--w-green); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 5px; }
 .wd-err { color: var(--w-bad); font-size: 14px; font-weight: 700; } .wd-err:empty { display: none; }
 @media (max-width: 560px) { .wd-row { grid-template-columns: 1fr 1fr 42px; } .wd-row .n { grid-column: 1 / -1; } .wd-row + .wd-row { border-top: 1px solid #cfdad4; padding-top: 10px; } }
-.wd-more, .wd-nobal, .wd-phone, .wd-top, .wd-stat, #wdBar { display: none; }
+.wd-phone, .wd-top, .wd-stat, #wdBar { display: none; }
 /* المواد والإحصائيات: شاشات بدل الجدول */
-#wdStock, #wdStats { display: none; } .is-mat.has-store #wdStock, .is-stat #wdStats { display: block; } .is-mat.has-store :is(#wdSearch, .wd-pick, #wdBody), .is-stat :is(#wdSearch, .wd-pick, #wdBody) { display: none; }
+#wdStock, #wdStats { display: none; } .is-mat .wd-pick { display: none; } .is-mat.has-store #wdStock, .is-stat #wdStats { display: block; } .is-mat.has-store :is(#wdSearch, .wd-pick, #wdBody), .is-stat :is(#wdSearch, .wd-pick, #wdBody) { display: none; }
 .s-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; } .s-nums div { padding: 9px 6px; border: 1px solid var(--w-line); border-radius: 12px; background: #fff; text-align: center; } .s-nums b { display: block; font-size: 22px; line-height: 1.3; } .s-nums span { font-size: 12px; color: var(--w-mut); }
 .s-box { margin-bottom: 10px; padding: 11px 13px 13px; } .s-box h3 { margin-bottom: 6px; font-size: 15px; font-weight: 800; } .s-row { padding: 5px 0; } .s-row div { display: flex; align-items: baseline; gap: 10px; font-size: 13.5px; } .s-row span { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; } .s-row small { margin-inline-start: 8px; font-size: 12px; font-weight: 500; color: var(--w-mut); } .s-row b { flex: none; font-size: 13px; } .s-row i { display: block; height: 8px; margin-top: 4px; border-radius: 4px 0 0 4px; background: var(--w-green); } .s-more { margin-top: 6px; font-size: 12px; color: var(--w-mut); }
 @container (min-width: 721px) {
@@ -76,14 +73,11 @@
   .wd-acts { width: 100%; } .wd-acts .wd-btn { flex: 1; padding: 0 10px; }
   .wd-acts .wd-btn { flex: 1 1 45%; }
   .wd-tabs, .wd-pick { width: 100%; } .wd-tabs button { flex: 1; } .wd-pick select { flex: 1; }
-  .wd-items:not(.is-all) .is-none-left { display: none; } .wd-items:not(.is-all) .wd-nobal { display: block; } .wd-more { display: block; width: 100%; margin-top: 10px; }
-  /* المواد بالموبايل: الاسم والرصيد فقط، والتفاصيل بالضغط على المادة */
-  .wd-cols, .wd-panel summary > :is(b, em) { display: none; } .wd-panel summary { display: flex; gap: 8px; min-height: 46px; padding: 6px 12px; } .wd-panel summary > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .wd-panel summary i { order: 1; } .wd-panel summary small { order: 2; min-width: 34px; } .wd-panel summary:has(i .is-zero) small { display: none; }
+}
 }
 
 #wdPick p { margin: 14px 0 8px; font-size: 13.5px; font-weight: 700; } #wdPick > div { display: flex; flex-wrap: wrap; gap: 8px; max-height: 190px; overflow-y: auto; }
 #wdPick button { min-height: 42px; padding: 6px 14px; border: 1px solid #b9c7c0; border-radius: 10px; background: #fff; color: var(--w-ink); font: inherit; font-size: 14px; font-weight: 700; text-align: start; cursor: pointer; } #wdPick button:hover { border-color: var(--w-green); background: #e6f1eb; } #wdPick small { font-size: 13px; font-weight: 600; color: #0f5d3f; margin-inline-start: 5px; }
-.wd-itemacts { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 18px 16px; }
 @container (max-width: 720px) {
   /* رأس الموبايل: الاسم وتسجيل وقائمة، ثم البحث والتصفية */
   .wd-head, .wd-tabs .wd-dtab { display: none; } .wd-top { display: flex; align-items: center; gap: 8px; } .wd-top h2 { flex: 1; min-width: 0; font-size: 20px; font-weight: 800; }
@@ -102,6 +96,7 @@
   .wd-phone .p-name { font-weight: 700; } .wd-phone .p-qty { text-align: center; white-space: nowrap; font-size: 11.5px; } .p-qty b { font-size: 14.5px; font-weight: 800; color: #8a5300; } .is-in .p-qty b { color: #0f6b45; }
   .wd-phone .p-time { white-space: nowrap; font-size: 11.5px; color: var(--w-mut); } .p-time time { display: block; } .p-time .wd-kind { min-width: 0; padding: 0 6px; border: 0; border-radius: 5px; font-family: inherit; font-size: 10.5px; line-height: 17px; }
   .p-ops button { flex: 1; min-width: 0; min-height: 44px; }
+  .wd-mat { font-size: 13px; } .wd-mat :is(th, td) { padding: 6px 7px; border-color: #d3ddd8; } .wd-mat thead th { font-size: 12px; } .wd-mat .m-last { display: none; } .wd-mat .p-name { width: auto; } .wd-mat .p-name small { display: block; margin: 0; font-size: 11.5px; } .wd-mat :is(.m-in, .m-out, .m-left) { width: 66px; border-inline-end-width: 1px; font-size: 14.5px; } .wd-mat .m-left { border-inline-end: 0; }
 }
 /* شريط سحب وإضافة ثابت أسفل شاشة الموبايل */
 @media (max-width: 748px) {
