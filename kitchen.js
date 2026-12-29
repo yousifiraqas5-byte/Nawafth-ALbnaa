@@ -163,7 +163,7 @@
     var MONTHS = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];
     var DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
     var ICON = { prev: "m9 5 7 7-7 7", next: "m15 5-7 7 7 7", x: "M6 6l12 12M18 6 6 18", plus: "M12 5v14M5 12h14", menu: "M4 7h16M4 12h16M4 17h16", print: "M7 9V4h10v5M7 18H4v-8h16v8h-3M7 14h10v6H7z", file: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6", chart: "M4 20h16M7 16v-5M12 16V6M17 16v-8", send: "M21 3 10 14M21 3l-7 18-4-7-7-4z", box: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", log: "M5 4h14v16H5zM9 9h6M9 13h6M9 17h3", up: "M12 19V5M6 11l6-6 6 6" };
-    var items = {}, months = {}, days = [], T = {}, H = {}, HA = {}, same = {}, use = {}, draft = {}, rowsNow = [], pending = null, saving = false;
+    var items = {}, months = {}, days = [], T = {}, HA = {}, same = {}, use = {}, draft = {}, pending = null, saving = false;
     var st = { view: "day", date: "", type: "out", q: "", bq: "", bf: "", month: "", span: "m", loaded: false, failed: false };
 
     function $(id) { return document.getElementById(id); }
@@ -188,7 +188,7 @@
 
     function saved(date, type) { var d = ((months[date.slice(0, 7)] || {}).d || {})["d" + date.slice(8)]; return (d && d[type]) || {}; }
     function reindex() { days = daysOf(months); T = totals(items, days); use = dailyUse(days); hab(); }
-    function hab() { TYPES.forEach(function (t) { HA[t] = habits(days, t, st.date); }); H = HA[st.type]; same = sameDay(days, st.date); }
+    function hab() { TYPES.forEach(function (t) { HA[t] = habits(days, t, st.date); }); same = sameDay(days, st.date); }
 
     async function load() {
         if (!root.firebaseDb) return;
@@ -202,7 +202,7 @@
     }
     root.openKitchen = function () {
         showPage("kitchenPage");
-        st.view = "day"; st.date = today(); st.type = "out"; st.q = st.bq = st.bf = ""; st.month = st.date.slice(0, 7);
+        st.view = "day"; st.date = today(); st.q = st.bq = st.bf = ""; st.month = st.date.slice(0, 7);
         try { draft = JSON.parse(localStorage.getItem(DRAFT)) || {}; } catch (e) { draft = {}; }
         draw(); load();
     };
@@ -211,7 +211,6 @@
     // ---------- المسودة: كل اللي ينكتب يبقى محفوظاً على الجهاز لحد الحفظ ----------
     function dr(date, type) { return ((draft[date] || {})[type]) || {}; }
     function setDraft(id, patch, type) {
-        type = type || st.type;
         var D = draft[st.date] || (draft[st.date] = {}), X = D[type] || (D[type] = {});
         X[id] = Object.assign({}, X[id] || (function () { var s = saved(st.date, type)[id]; return s ? { i: s.i, q: String(s.q), n: s.n || "", e: s.e || "" } : {}; })(), patch);
         keep();
@@ -244,15 +243,16 @@
     // ---------- الرسم ----------
     function draw() {
         var c = $("kitchenContent"); if (!c) return;
-        var tabs = [["day", "إدخال اليوم"], ["stock", "الرصيد"], ["log", "السجل"]];
+        var tabs = [["day", "اليوم"], ["stock", "الرصيد"], ["log", "السجل"], ["stat", "الإحصائيات"]];
         var it = function (n, label, fn) { return '<button type="button" onclick="' + fn + '">' + svg(n) + label + "</button>"; };
         c.className = "v-" + st.view;
         // رأس الموبايل (مخفي بالحاسبة): كل الأزرار بقائمة وحدة
         c.innerHTML = '<div class="kt-top"><h2>' + ({ day: "مخزن المطبخ", stock: "رصيد المطبخ", log: "سجل المطبخ", stat: "إحصائيات المطبخ" })[st.view] + '</h2><details class="kt-menu"><summary aria-label="القائمة">' + svg("menu") + '</summary><div onclick="this.parentNode.open=false">' +
             it("send", "إرسال PDF بالواتساب", "ktSend()") + it("box", "رصيد كل المواد", "ktView('stock')") + it("chart", "الإحصائيات", "ktView('stat')") + it("log", "سجل الأيام", "ktView('log')") + it("print", "طباعة", "ktPrint()") + it("file", "تنزيل Excel", "ktExcel()") +
-            (can("add") && can("edit") ? it("up", "إضافة من Excel", "document.getElementById('ktFile').click()") : "") + '</div></details></div>' + (st.view === "day" ? "" : '<button type="button" class="kt-link kt-back" onclick="ktView(\'day\')">رجوع لليوم</button>') + '<header class="kt-head"><h2>مخزن المطبخ</h2><div class="kt-tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" aria-selected="' + (st.view === t[0]) + '" onclick="ktView(\'' + t[0] + "')\">" + t[1] + "</button>"; }).join("") + '</div><div class="kt-acts">' +
-            '<button type="button" class="kt-btn is-quiet" onclick="ktPrint()">طباعة</button><button type="button" class="kt-btn is-quiet" onclick="ktExcel()">تنزيل Excel</button>' +
-            (can("add") && can("edit") ? '<button type="button" class="kt-btn is-quiet" onclick="document.getElementById(\'ktFile\').click()">إضافة من Excel</button><input type="file" id="ktFile" accept=".xlsx,.xls" hidden onchange="ktImport(this)">' : "") + '</div></header><div id="ktBody"></div>';
+            (can("add") && can("edit") ? it("up", "إضافة من Excel", "document.getElementById('ktFile').click()") : "") + '</div></details></div>' + (st.view === "day" ? "" : '<button type="button" class="kt-link kt-back" onclick="ktView(\'day\')">رجوع لليوم</button>') + '<header class="kt-head"><h2>مخزن المطبخ</h2><div class="kt-acts">' +
+            (can("add") && can("edit") ? (st.view === "stock" ? '<button type="button" class="kt-btn is-quiet" onclick="document.getElementById(\'ktFile\').click()">إضافة من Excel</button>' : "") + '<input type="file" id="ktFile" accept=".xlsx,.xls" hidden onchange="ktImport(this)">' : "") +
+            '<button type="button" class="kt-btn is-quiet" onclick="ktPrint()">' + svg("print") + 'طباعة</button><button type="button" class="kt-btn is-quiet" onclick="ktSend()">PDF</button><button type="button" class="kt-btn is-quiet" onclick="ktExcel()">Excel</button>' +
+            (can("add") ? '<button type="button" class="kt-btn" onclick="ktPick()">' + svg("plus") + "إضافة حركة</button>" : "") + '</div></header><div class="kt-nav"><div class="kt-tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" aria-selected="' + (st.view === t[0]) + '" onclick="ktView(\'' + t[0] + "')\">" + t[1] + "</button>"; }).join("") + '</div><div id="ktSlot"></div></div><div id="ktBody"></div>';
         var b = $("ktBody"); barDraw();
         if (!st.loaded) { b.innerHTML = '<p class="kt-empty">جارٍ التحميل…</p>'; return; }
         if (st.failed) { b.innerHTML = '<p class="kt-empty">تعذر تحميل المطبخ. تأكد من الإنترنت، ثم افتح القسم مرة ثانية.</p>'; return; }
@@ -264,16 +264,12 @@
     document.addEventListener("click", function (e) { var m = document.querySelector(".kt-menu[open]"); if (m && !m.contains(e.target)) m.open = false; });
 
     function dayView(b) {
-        b.innerHTML = '<div class="kt-bar"><div class="kt-date"><button type="button" class="kt-icon" aria-label="اليوم السابق" onclick="ktStep(-1)">' + svg("prev") + '</button><label><b id="ktDayName"></b><span id="ktLong"></span><input type="date" id="ktDate" aria-label="التاريخ" onchange="ktGo(this.value)"></label><button type="button" class="kt-icon" id="ktNext" aria-label="اليوم التالي" onclick="ktStep(1)">' + svg("next") + '</button><button type="button" class="kt-link" id="ktToday" onclick="ktGo()">ارجع لليوم</button></div>' +
-            '<div class="kt-seg" role="group" aria-label="نوع الحركة">' + ["in", "out", "ret"].map(function (t) { return '<button type="button" class="is-' + t + '" data-k="' + t + '" onclick="ktType(\'' + t + "')\">" + AR[t] + " <i></i></button>"; }).join("") + "</div>" +
-            '<input type="search" id="ktSearch" autocomplete="off" aria-label="بحث عن مادة" placeholder="اكتب أول حروف المادة"></div><div class="kt-panel" id="ktSheet"></div><div id="ktGrid"></div><div class="kt-save" id="ktSave" hidden><span></span><button type="button" class="kt-btn is-quiet" onclick="ktUndo()">تراجع</button><button type="button" class="kt-btn" id="ktSaveBtn" onclick="ktSave()">حفظ</button></div><datalist id="ktDests">' + dests() + "</datalist>";
+        $("ktSlot").innerHTML = '<div class="kt-date"><button type="button" class="kt-icon" aria-label="اليوم السابق" onclick="ktStep(-1)">' + svg("prev") + '</button><label><b id="ktDayName"></b><span id="ktLong"></span><input type="date" id="ktDate" aria-label="اختيار التاريخ" onclick="try{this.showPicker()}catch(e){}" onchange="ktGo(this.value)"></label><button type="button" class="kt-icon" id="ktNext" aria-label="اليوم التالي" onclick="ktStep(1)">' + svg("next") + '</button></div>' +
+            '<input type="search" id="ktSearch" autocomplete="off" aria-label="بحث عن مادة" placeholder="اكتب أول حروف المادة">';
+        b.innerHTML = '<div id="ktGrid"></div><div class="kt-save" id="ktSave" hidden><span></span><button type="button" class="kt-btn is-quiet" onclick="ktUndo()">تراجع</button><button type="button" class="kt-btn" id="ktSaveBtn" onclick="ktSave()">حفظ</button></div><datalist id="ktDests">' + dests() + "</datalist>";
         var s = $("ktSearch"); s.value = st.q;
         s.addEventListener("input", function () { st.q = s.value; sheet(); });
-        s.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); var f = document.querySelector("#ktSheet .q"); if (f && norm(st.q)) { f.focus(); f.select(); } } });
-        var p = $("ktSheet");
-        p.addEventListener("input", onInput); p.addEventListener("change", onInput);
-        p.addEventListener("focusin", function (e) { if (e.target.classList.contains("q")) e.target.select(); });
-        p.addEventListener("keydown", onKey);
+        s.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); if (norm(st.q) && gridIds.length) root.ktOpen(gridIds[0], "out"); } });
         sheet();
     }
     // الجهات المكتوبة سابقاً، الأكثر استعمالاً أولاً
@@ -283,101 +279,16 @@
     }
     root.ktStep = function (n) { root.ktGo(shift(st.date, n)); };
     root.ktGo = function (d) { d = d || today(); if (d > today()) d = today(); st.date = d; st.q = ""; hab(); if (st.view !== "day") { st.view = "day"; draw(); } else { $("ktSearch").value = ""; sheet(); } };
-    root.ktType = function (t) { st.type = t; st.q = ""; $("ktSearch").value = ""; hab(); sheet(); };
-
-    // أسطر الجدول: مواد اليوم + المعتادة؛ ومع البحث كل المواد المطابقة
-    function buildRows() {
-        var S = saved(st.date, st.type), D = dr(st.date, st.type), L = {}, map = {}, q = norm(st.q);
-        Object.keys(S).forEach(function (id) { L[id] = { i: S[id].i, q: String(S[id].q), n: S[id].n || "", e: S[id].e || "" }; });
-        Object.keys(D).forEach(function (id) { L[id] = Object.assign({}, L[id], D[id]); });
-        Object.keys(L).forEach(function (id) { var x = L[id]; if (items[x.i]) (map[x.i] = map[x.i] || []).push(Object.assign({ id: id }, x)); });
-        var rank = function (i) { return H[i] ? H[i].c : 0; }, ids;
-        if (q) ids = Object.keys(items).filter(function (i) { return norm(items[i].n).indexOf(q) !== -1; }).sort(function (a, b) { var x = norm(items[a].n).indexOf(q) ? 1 : 0, y = norm(items[b].n).indexOf(q) ? 1 : 0; return x - y || rank(b) - rank(a) || (items[a].n < items[b].n ? -1 : 1); }).slice(0, 25);
-        else {
-            var usual = can("add") ? Object.keys(H).filter(function (i) { return items[i] && !items[i].x && H[i].c >= (st.type === "out" ? 4 : 3); }) : [];
-            if (!usual.length && can("add")) usual = Object.keys(items).slice(0, 60);
-            ids = usual.concat(Object.keys(map).filter(function (i) { return usual.indexOf(i) === -1; })).sort(function (a, b) { return rank(b) - rank(a) || (items[a].n < items[b].n ? -1 : 1); });
-        }
-        return ids.map(function (i) {
-            // السطر الأساسي أولاً، ثم الجهات الإضافية
-            var ls = (map[i] || []).sort(function (a, b) { return (a.n ? 1 : 0) - (b.n ? 1 : 0) || (a.id < b.id ? -1 : 1); });
-            if (!ls.length || (ls[0].n && ls[0].id[0] !== "m")) ls.unshift({ id: "m" + i, i: i, q: "", n: "", e: "" });
-            return { i: i, lines: ls };
-        });
-    }
     function sheet() {
-        var t = st.type, p = $("ktSheet"), w = can("add");
         $("ktDate").value = st.date; $("ktDate").max = today(); $("ktDayName").textContent = dayName(st.date); $("ktLong").textContent = longDate(st.date);
-        $("ktNext").disabled = st.date >= today(); $("ktToday").hidden = st.date === today();
-        rowsNow = buildRows();
-        var note = { in: "المواد اللي وصلت اليوم", out: "المواد اللي طلعت للمطبخ", ret: "المواد اللي رجعت للمخزن" }[t], full = rowsNow.length;
-        p.className = "kt-panel is-" + t;
-        p.innerHTML = '<div class="kt-cols"><span>المادة</span><span>الكمية</span><span>آخر مرة</span><span>الرصيد</span><span>' + (t === "in" ? "ينصرف كله اليوم" : "") + "</span></div>" + rowsNow.map(rowHtml).join("") +
-            (!full ? '<p class="kt-empty">' + (st.q ? "ماكو مادة بهذا الاسم." : note + " تطلع هنا. ابحث عن المادة من فوق.") + "</p>" : "") +
-            (st.q && w && !Object.keys(items).some(function (i) { return norm(items[i].n) === norm(st.q); }) ? '<button type="button" class="kt-new" onclick="ktItem()">' + svg("plus") + "إضافة «" + esc(st.q.trim()) + "» مادة جديدة</button>" : "") +
-            (!st.q && full ? '<p class="kt-tip">أي مادة ثانية ابحث عنها من فوق.</p>' : "");
+        $("ktNext").disabled = st.date >= today();
         status();
     }
-    function rowHtml(r) {
-        var x = items[r.i], h = H[r.i], t = st.type;
-        return '<div class="kt-row" data-i="' + r.i + '">' + r.lines.map(function (l, n) { return lineHtml(r, l, n, x, h, t); }).join("") + "</div>";
-    }
-    function lineHtml(r, l, n, x, h, t) {
-        var old = !!saved(st.date, t)[l.id], ro = !(old ? can("edit") : can("add")), auto = l.id[0] === "a", first = !n, hasOut = !!saved(st.date, "out")["a" + r.i];
-        var extra = "";
-        if (t === "in" && first) {
-            var on = l.a !== undefined ? l.a : hasOut;
-            extra = '<label class="kt-check"><input type="checkbox" class="a"' + (on ? " checked" : "") + (ro ? " disabled" : "") + "><span>ينصرف كله اليوم</span></label>" + (l.e || l.xe ? '<label class="kt-exp">الانتهاء <input type="date" class="e" value="' + esc(l.e) + '"' + (ro ? " disabled" : "") + "></label>" : ro ? "" : '<button type="button" class="kt-link" data-act="exp">تاريخ انتهاء</button>');
-        } else if (auto) extra = '<span class="kt-auto">من وارد اليوم</span>';
-        else if (l.n || !first) extra = '<input class="n" list="ktDests" maxlength="80" placeholder="' + (t === "out" ? "لمن؟ مثلاً: سكن اطباء" : "ملاحظة") + '" aria-label="الجهة أو الملاحظة" value="' + esc(l.n) + '"' + (ro ? " disabled" : "") + ">";
-        else if (t === "out" && !ro) extra = '<button type="button" class="kt-link" data-act="dest">جهة ثانية</button>';
-        return '<div class="kt-line" data-l="' + esc(l.id) + '">' + (first ? "<b>" + esc(x.n) + "</b>" : '<b class="is-sub">' + esc(x.n) + "</b>") +
-            '<span class="kt-q"><input class="q" placeholder=" " inputmode="decimal" autocomplete="off" aria-label="كمية ' + esc(x.n) + '" value="' + esc(l.q === "0" ? "" : l.q) + '"' + (ro || auto ? " disabled" : "") + "><small>" + esc(x.u) + "</small></span>" +
-            "<span class=\"kt-last\">" + (first && h ? (ro ? fmt(h.last) : '<button type="button" data-act="last" title="' + dmy(h.at) + '" aria-label="نفس آخر مرة ' + fmt(h.last) + '">' + fmt(h.last) + "</button>") : "") + "</span>" +
-            '<span class="kt-bal">' + (first ? balHtml(r.i) : "") + '</span><span class="kt-extra">' + extra + "</span></div>";
-    }
-    function balHtml(i) { var b = balance(i); return '<i class="' + (b < 0 ? "is-bad" : b ? "" : "is-zero") + '">' + fmt(b) + "</i>"; }
     function status() {
-        document.querySelectorAll(".kt-seg button").forEach(function (b) {
-            var k = b.dataset.k, s = saved(st.date, k), D = dr(st.date, k), seen = {};
-            Object.keys(s).forEach(function (id) { if (!D[id] || parseQty(D[id].q) !== 0) seen[s[id].i] = 1; });
-            Object.keys(D).forEach(function (id) { if (parseQty(D[id].q)) seen[D[id].i] = 1; });
-            b.setAttribute("aria-pressed", k === st.type); b.lastElementChild.textContent = Object.keys(seen).length || "";
-        });
         var n = changes(st.date), bar = $("ktSave"); bar.hidden = !n;
         bar.firstElementChild.textContent = n + (n === 1 ? " تغيير" : " تغييرات") + " بيوم " + dmy(st.date) + " بعدها ما محفوظة";
         gridDraw(); barDraw();
     }
-    function onInput(e) {
-        var ln = e.target.closest(".kt-line"); if (!ln) return;
-        var i = ln.parentNode.dataset.i, id = ln.dataset.l, c = e.target.classList, p = { i: i };
-        if (c.contains("q")) {
-            p.q = e.target.value; e.target.classList.toggle("is-bad", parseQty(p.q) === null);
-            // أول كتابة لوارد مادة تنصرف عادةً بنفس اليوم: يتأشر تلقائياً
-            var box = ln.querySelector(".a");
-            if (box && !saved(st.date, "in")[id] && (dr(st.date, "in")[id] || {}).a === undefined && same[i] && parseQty(p.q)) { box.checked = true; p.a = true; }
-        } else if (c.contains("a")) p.a = e.target.checked; else if (c.contains("n")) p.n = e.target.value; else if (c.contains("e")) p.e = e.target.value; else return;
-        setDraft(id, p);
-        ln.parentNode.querySelector(".kt-bal").innerHTML = balHtml(i); status();
-    }
-    function onKey(e) {
-        if (!e.target.matches("input.q, input.n") || ["Enter", "ArrowDown", "ArrowUp"].indexOf(e.key) === -1) return;
-        if (e.target.matches(".n") && e.key !== "Enter") return;
-        e.preventDefault();
-        var s = $("ktSearch");
-        if (e.key === "Enter" && norm(st.q)) { st.q = s.value = ""; sheet(); s.focus(); return; }
-        var all = Array.prototype.slice.call(document.querySelectorAll("#ktSheet input.q:not(:disabled)")), at = all.indexOf(e.target.matches(".q") ? e.target : e.target.closest(".kt-line").querySelector(".q")), to = all[at + (e.key === "ArrowUp" ? -1 : 1)];
-        if (to) to.focus(); else if (e.key === "Enter") s.focus();
-    }
-    document.addEventListener("click", function (e) {
-        var b = e.target.closest && e.target.closest("#ktSheet [data-act]"); if (!b) return;
-        var ln = b.closest(".kt-line"), row = ln.parentNode, i = row.dataset.i, id = ln.dataset.l, f = ln.querySelector(".q");
-        if (b.dataset.act === "last") { f.value = String(H[i].last); f.dispatchEvent(new Event("input", { bubbles: true })); return; }
-        if (b.dataset.act === "exp") { setDraft(id, { i: i, q: f.value, xe: 1 }); redraw(i); var x = row = document.querySelector('.kt-row[data-i="' + i + '"] .e'); if (x) x.focus(); return; }
-        var nid = "s" + Date.now().toString(36); setDraft(nid, { i: i, q: "", n: "" }); redraw(i);
-        document.querySelector('.kt-line[data-l="' + nid + '"] .q').focus();
-    });
-    function redraw(i) { rowsNow = buildRows(); var r = rowsNow.find(function (x) { return x.i === i; }), el = document.querySelector('#ktSheet .kt-row[data-i="' + i + '"]'); if (r && el) el.outerHTML = rowHtml(r); status(); }
     root.ktUndo = function () { if (!root.confirm("تمسح اللي كتبته وبعده ما محفوظ بيوم " + dmy(st.date) + "؟")) return; delete draft[st.date]; keep(); sheet(); };
 
     root.ktSave = async function () {
@@ -418,9 +329,8 @@
         saving = false; if ($("ktSaveBtn")) $("ktSaveBtn").disabled = false; barDraw();
     };
 
-    // ---------- الموبايل: جدول واحد لليوم (وارد، مصروف، راجع، الرصيد) ----------
+    // ---------- جدول اليوم (وارد، مصروف، راجع، الرصيد). الوحدة والملاحظة أعمدة بالحاسبة فقط ----------
     var gridIds = [];
-    function onPhone() { var g = $("ktGrid"); return !!g && g.offsetParent !== null; }
     // أسطر مادة لنوع واحد: المحفوظ وفوقه المسودة، والسطر الأساسي أولاً
     function linesOf(i, t) {
         var S = saved(st.date, t), D = dr(st.date, t), L = {};
@@ -437,6 +347,8 @@
         return (ch.x.a !== undefined ? ch.x.a : !!was) ? ch.q || 0 : 0;
     }
     function dayQty(i, t) { return r3(linesOf(i, t).reduce(function (n, l) { return n + (parseQty(l.q) || 0); }, 0) + (t === "out" ? autoOut(i) : 0)); }
+    // الجهات والملاحظات المكتوبة لمادة بهذا اليوم
+    function notesOf(i) { return TYPES.map(function (t) { return linesOf(i, t).filter(function (l) { return l.n && parseQty(l.q); }).map(function (l) { return (t === "out" ? "" : AR[t] + ": ") + l.n + " " + fmt(parseQty(l.q)); }).join("، "); }).filter(Boolean).join("، "); }
     function isLow(i) { var b = balance(i); return b < 0 || (!same[i] && use[i] > 0 && Math.floor(b / use[i]) <= 3); }
     function gridDraw() {
         var g = $("ktGrid"); if (!g) return;
@@ -446,8 +358,8 @@
         if (!ids.length && !q && can("add")) ids = Object.keys(items).slice(0, 60);
         gridIds = ids.sort(function (a, b) { return rank(b) - rank(a) || (items[a].n < items[b].n ? -1 : 1); }).slice(0, q ? 40 : 400);
         var cell = function (i, t) { var v = dayQty(i, t), ch = changed(st.date, t).some(function (c) { return c.x.i === i; }); return '<td data-k="' + t + '" class="is-' + t + (v ? "" : " is-none") + (ch ? " is-new" : "") + '">' + (v ? fmt(v) : "–") + "</td>"; };
-        g.innerHTML = (gridIds.length ? '<table><thead><tr><th>المادة</th><th>وارد</th><th>مصروف</th><th>راجع</th><th>الرصيد</th></tr></thead><tbody>' + gridIds.map(function (i) {
-            return '<tr data-i="' + i + '"><td><button type="button"><b>' + esc(items[i].n) + "</b> <small>" + esc(items[i].u) + "</small></button></td>" + TYPES.map(function (t) { return cell(i, t); }).join("") + '<td class="g-bal' + (isLow(i) ? " is-low" : "") + '"><span dir="ltr">' + fmt(balance(i)) + "</span></td></tr>";
+        g.innerHTML = (gridIds.length ? '<table><thead><tr><th>المادة</th><th class="g-w">الوحدة</th><th>وارد</th><th>مصروف</th><th>راجع</th><th>الرصيد</th><th class="g-w g-n">ملاحظة</th></tr></thead><tbody>' + gridIds.map(function (i) {
+            return '<tr data-i="' + i + '"><td><button type="button"><b>' + esc(items[i].n) + "</b> <small>" + esc(items[i].u) + "</small></button></td><td class=\"g-w\">" + esc(items[i].u) + "</td>" + TYPES.map(function (t) { return cell(i, t); }).join("") + '<td class="g-bal' + (isLow(i) ? " is-low" : "") + '"><span dir="ltr">' + fmt(balance(i)) + "</span></td><td class=\"g-w g-n\">" + esc(notesOf(i)) + "</td></tr>";
         }).join("") + "</tbody></table>" : '<p class="kt-empty">' + (q ? "ماكو مادة بهذا الاسم." : "ماكو حركات بهذا اليوم.") + "</p>") +
             (q && can("add") && !Object.keys(items).some(function (i) { return norm(items[i].n) === q; }) ? '<button type="button" class="kt-new" onclick="ktItem()">' + svg("plus") + "إضافة «" + esc(st.q.trim()) + "» مادة جديدة</button>" : "");
         if (!g.onclick) g.onclick = function (e) { var tr = e.target.closest("tr[data-i]"), td = e.target.closest("td[data-k]"); if (tr) root.ktOpen(tr.dataset.i, td ? td.dataset.k : ""); };
@@ -628,8 +540,8 @@
             try {
                 var fs = await getFs(); await fs.setDoc(fs.doc(root.firebaseDb, META, "items"), { m: up, updatedAt: fs.serverTimestamp() }, { merge: true });
                 items[k] = v; log(id ? "edit" : "add", "مادة مطبخ: " + n); root.ktClose(); reindex();
-                if (st.view === "day" && !id && onPhone()) { st.q = $("ktSearch").value = ""; sheet(); root.ktOpen(k, "in"); }
-                else if (st.view === "day" && !id && $("ktSheet")) { st.q = $("ktSearch").value = n; sheet(); var f = document.querySelector("#ktSheet .q"); if (f) f.focus(); } else { st.q = st.view === "day" ? n : ""; draw(); }
+                if (st.view === "day" && !id) { st.q = $("ktSearch").value = ""; sheet(); root.ktOpen(k, "in"); }
+                else { st.q = st.view === "day" ? n : ""; draw(); }
                 msg("تم حفظ المادة");
             } catch (e) { console.error("kitchen item", e); $("ktErr").textContent = why(e); }
         });
