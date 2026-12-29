@@ -39,6 +39,8 @@
 
     // ---------- واجهة برمجية عامة يستخدمها script.js ----------
     window.permCan = function (section, action) {
+        // «إخفاء المجسم» عن حساب معيّن يغلب «مفتوح للجميع» (نفس الشرط بقواعد Firestore)
+        if (section === "plan3d" && !state.isAdmin && state.perms && state.perms.hidePlan3d === true) return false;
         return PermCalc.can({
             signedIn: state.signedIn && !(state.disabled && !state.isAdmin), isAdmin: state.isAdmin, enforce: state.enforce, publicSections: state.publicSections, perms: state.perms
         }, section, action);
@@ -625,7 +627,7 @@
             nameBox +
             '<div class="perms-roles"><span class="perms-muted">دور جاهز:</span> ' + roleBtns + '<span class="perms-muted perms-role-now">' + (curRole ? "الدور الحالي: " + esc(PermCalc.ROLES.filter(function (r) { return r.id === curRole; })[0].name) : "صلاحيات مخصّصة") + "</span></div>" +
             '<label class="perms-limit"><input type="checkbox" id="permsViewOnly" ' + (p.viewPerms ? "checked " : "") + '> يشاهد شاشة الصلاحيات (قراءة فقط، بدون تعديل)</label>' +
-            bulkBarHtml("permsBulk") + permTableHtml(d, "permsToggle", "permsBulk", { oxygen: '<label class="perms-limit perms-sub"><input type="checkbox" id="permsOxOnly" ' + (p.oxGaugeOnly ? "checked " : "") + '> ↳ يشوف الكيج والكمية الحالية فقط (بلا سجل ولا أزرار)</label>', medwaste: '<label class="perms-limit perms-sub"><input type="checkbox" id="permsMwOnly" ' + (p.mwCurrentOnly ? "checked " : "") + '> ↳ يرى الشهر الحالي فقط (لا يفتح الأشهر الأخرى)</label>' }) +
+            bulkBarHtml("permsBulk") + permTableHtml(d, "permsToggle", "permsBulk", { oxygen: '<label class="perms-limit perms-sub"><input type="checkbox" id="permsOxOnly" ' + (p.oxGaugeOnly ? "checked " : "") + '> ↳ يشوف الكيج والكمية الحالية فقط (بلا سجل ولا أزرار)</label>', medwaste: '<label class="perms-limit perms-sub"><input type="checkbox" id="permsMwOnly" ' + (p.mwCurrentOnly ? "checked " : "") + '> ↳ يرى الشهر الحالي فقط (لا يفتح الأشهر الأخرى)</label>', plan3d: '<label class="perms-limit perms-sub"><input type="checkbox" id="permsNo3d" ' + (p.hidePlan3d ? "checked " : "") + '> ↳ إخفاء المجسم عن هذا الحساب (حتى لو القسم مفتوح للجميع)</label>' }) +
             '<div class="perms-actions"><button type="button" class="perms-btn" onclick="permsSave()">💾 حفظ الصلاحيات</button>' +
               '<button type="button" class="perms-btn is-danger" onclick="permsRevokeAll()">سحب كل الصلاحيات</button></div>' + savedBanner() + "</div>" + pubCard;
     }
@@ -738,7 +740,7 @@
         if (state.draft && state.draft[section]) { state.draft[section][action] = !!checked; refreshCount(state.draft); }
     };
 
-    async function writePerms(uid, email, sections, okText, appName, mwOnly, viewPerms, notifyFrom, notifPerms, notifMutedNew, disabledNew, fullAdminNew, viewAsNew, oxOnlyNew) {
+    async function writePerms(uid, email, sections, okText, appName, mwOnly, viewPerms, notifyFrom, notifPerms, notifMutedNew, disabledNew, fullAdminNew, viewAsNew, oxOnlyNew, no3dNew) {
         var database = db();
         if (!database || !state.isAdmin) return;
         try {
@@ -754,11 +756,12 @@
             var nFull = fullAdminNew === undefined ? oldP.fullAdmin === true : !!fullAdminNew;
             var nViewAs = viewAsNew === undefined ? oldP.viewAs === true : !!viewAsNew;
             var nOx = oxOnlyNew === undefined ? oldP.oxGaugeOnly === true : !!oxOnlyNew;
+            var n3d = no3dNew === undefined ? oldP.hidePlan3d === true : !!no3dNew;
             await fs.setDoc(fs.doc(database, "permissions", uid), {
-                oxGaugeOnly: nOx, viewAs: nViewAs, uid: uid, email: email || "", sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms, notifyFrom: notifyFrom, notifyOthers: false, notifPerms: nPerms, notifMuted: nMuted, disabled: nDisabled, fullAdmin: nFull,
+                oxGaugeOnly: nOx, hidePlan3d: n3d, viewAs: nViewAs, uid: uid, email: email || "", sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms, notifyFrom: notifyFrom, notifyOthers: false, notifPerms: nPerms, notifMuted: nMuted, disabled: nDisabled, fullAdmin: nFull,
                 updatedAt: fs.serverTimestamp(), updatedBy: state.email || ""
             });
-            state.permsByUid[uid] = { oxGaugeOnly: nOx, viewAs: nViewAs, uid: uid, email: email, sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms, notifyFrom: notifyFrom, notifyOthers: false, notifPerms: nPerms, notifMuted: nMuted, disabled: nDisabled, fullAdmin: nFull };
+            state.permsByUid[uid] = { oxGaugeOnly: nOx, hidePlan3d: n3d, viewAs: nViewAs, uid: uid, email: email, sections: sections, appName: appName, mwCurrentOnly: !!mwOnly, viewPerms: !!viewPerms, notifyFrom: notifyFrom, notifyOthers: false, notifPerms: nPerms, notifMuted: nMuted, disabled: nDisabled, fullAdmin: nFull };
             if (uid === state.uid) { state.perms = state.permsByUid[uid]; try { if (typeof updateHeaderAuthUI === "function") updateHeaderAuthUI(); } catch (e) {} }
             state.draft = PermCalc.normalize(state.permsByUid[uid]);
             flash(okText);
@@ -772,8 +775,8 @@
     window.permsSave = function () {
         var u = state.users.filter(function (x) { return x.id === state.selectedUid; })[0];
         if (!u || PermCalc.isAdminEmail(u.email)) return;
-        var ox = document.getElementById("permsOxOnly");
-        writePerms(u.id, u.email, PermCalc.toStored(state.draft), "تم حفظ صلاحيات " + (u.email || "المستخدم"), readNameInput(), readMwInput(), readViewInput(), readNotifyInput(), readNotifPermsInput(), undefined, undefined, undefined, undefined, ox ? ox.checked : undefined);
+        var ox = document.getElementById("permsOxOnly"), no3d = document.getElementById("permsNo3d");
+        writePerms(u.id, u.email, PermCalc.toStored(state.draft), "تم حفظ صلاحيات " + (u.email || "المستخدم"), readNameInput(), readMwInput(), readViewInput(), readNotifyInput(), readNotifPermsInput(), undefined, undefined, undefined, undefined, ox ? ox.checked : undefined, no3d ? no3d.checked : undefined);
     };
 
     // قائمة من يُشعَر بإضافتهم لهذا المستخدم (القديم «الكل» يتحول لقائمة بكل الآخرين)

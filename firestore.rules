@@ -233,7 +233,7 @@ service cloud.firestore {
 
     // مجسم المستشفى (بيانات المخطط): حتى لو القسم مفتوح للجميع، يقراه بس حساب معرّف بالصلاحيات وغير معطّل
     match /hospital_models/{documentId} {
-      allow read: if isAdmin() || (isSignedIn() && exists(myPermPath()) && !isDisabled() && canRead('plan3d'));
+      allow read: if isAdmin() || (isSignedIn() && exists(myPermPath()) && !isDisabled() && get(myPermPath()).data.get('hidePlan3d', false) != true && canRead('plan3d'));
       allow write: if isAdmin();
     }
 
