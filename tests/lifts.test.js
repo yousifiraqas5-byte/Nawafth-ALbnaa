@@ -2,7 +2,7 @@ const C = require("../lifts.js");
 let ok = 0, bad = 0; const t = (n, a, b) => { if (JSON.stringify(a) === JSON.stringify(b)) ok++; else { bad++; console.log("✗", n, a, b); } };
 const L = C.merge({}), ids = C.order(L);
 t("16 مصعد بالترتيب", [ids.length, ids[0], ids[9], ids[11], ids[12]], [16, "h1", "h10", "h12", "g1"]);
-t("الحمولات", [1600, 1275, 600].map(k => ids.filter(i => L[i].kg === k)).map((l, n) => n ? l.length : l), [["h5", "h6"], 10, 4]);
+t("الحمولات", [1600, 1275, 630].map(k => ids.filter(i => L[i].kg === k)).map((l, n) => n ? l.length : l), [["h5", "h6"], 10, 4]);
 t("إضافة أشهر", [C.addMonths("2026-12-12", 1), C.addMonths("2027-01-31", 1), C.addMonths("2026-01-15", -3), C.addMonths("2026-12-31", 12)], ["2027-01-12", "2027-02-28", "2025-10-15", "2027-12-31"]);
 t("فرق الأيام", C.days("2026-12-28", "2027-01-02"), 5);
 const log = [
