@@ -1,0 +1,149 @@
+/* plan3d.js — مجسم المستشفى ثلاثي الأبعاد من مخططات المعماري (الأرضي من DWG، الأول من PDF).
+ * التخزين: وثيقة لكل طابق hospital_models/{ground|first} { v, s } حيث s نص JSON (k: مفتاح الطابق، والأرضي بدونه):
+ *   r: [[ [[الرقم, الاسم], ...], المساحة م², 1 إذا طابقت المكتوبة, المحيط سم, فراغات... ]]، w: الحيطان، f: صناديق FHC، v: وحدات VRF
+ * بيانات المخطط بالقاعدة بس، وما تنحفظ بملفات الموقع لأن مستودع GitHub مكشوف.
+ * three.js ينزل أول مرة ينفتح القسم، مو ويا الموقع. */
+(function (root) {
+    "use strict";
+    var FS_URL = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js", ready = null, floor = "ground", cache = {};
+    var FLOORS = { ground: "الطابق الأرضي", first: "الطابق الأول" };
+    var HTML = '<div class="p3-top"><select id="p3fl" aria-label="الطابق"></select><select id="p3dep" aria-label="القسم"></select><input id="p3q" type="search" dir="ltr" placeholder="رقم الغرفة" aria-label="ابحث برقم الغرفة" autocomplete="off"></div>' +
+        '<canvas id="p3c" role="img" aria-label="مجسم المستشفى"></canvas>' +
+        '<div class="p3-bot"><div class="p3-card" aria-live="polite"><b id="p3n"></b><span id="p3s">اضغط على أي غرفة حتى يطلع رقمها واسمها ومساحتها</span></div>' +
+        '<div class="p3-row"><button type="button" id="p3bt">من فوك</button><button type="button" id="p3bw" aria-pressed="true">الحيطان</button><button type="button" id="p3bf" aria-pressed="false">الحريق</button><button type="button" id="p3bv" aria-pressed="false">VRF</button></div></div>';
+
+    function note(t, again) {
+        var b = document.getElementById("plan3dContent"); if (!b) return;
+        b.innerHTML = '<div class="p3-msg"><p></p></div>'; b.querySelector("p").textContent = t;
+        if (again) { var k = document.createElement("button"); k.type = "button"; k.textContent = "إعادة المحاولة"; k.onclick = start; b.firstChild.appendChild(k); }
+    }
+    function three() {
+        if (root.THREE) return Promise.resolve();
+        return new Promise(function (ok, no) { var s = document.createElement("script"); s.src = "vendor/three.r128.min.js"; s.onload = ok; s.onerror = function () { s.remove(); no(new Error("three")); }; document.body.appendChild(s); });
+    }
+    async function data(k) {
+        if (cache[k]) return cache[k];
+        var fs = await import(FS_URL), db = root.firebaseDb || root.getFirestoreDB();
+        var d = await fs.getDoc(fs.doc(db, "hospital_models", k));
+        if (!d.exists()) throw new Error("empty");
+        return (cache[k] = JSON.parse(d.data().s));
+    }
+    function isAdmin() { return typeof root.permIsAdmin === "function" && root.permIsAdmin(); }
+    // يرجع النص إذا كان ملف مجسم صحيح وحجمه يناسب وثيقة وحدة (أقل من 1 ميگا)، وإلا يرمي سبب الرفض
+    function checkFile(t, k) {
+        var d; try { d = JSON.parse(t); } catch (e) { throw new Error("هذا مو ملف المجسم."); }
+        if (!d || !Array.isArray(d.r) || !d.r.length || !Array.isArray(d.w) || !Array.isArray(d.f) || !Array.isArray(d.v)) throw new Error("هذا مو ملف المجسم.");
+        if (k && (d.k || "ground") !== k) throw new Error("هذا ملف " + (FLOORS[d.k || "ground"] || "طابق ثاني") + "، والمطلوب ملف " + FLOORS[k] + ".");
+        if (unescape(encodeURIComponent(t)).length > 1000000) throw new Error("الملف أكبر من المسموح.");
+        return t;
+    }
+    // للمدير فقط، أول مرة: رفع بيانات المخطط من جهازه للقاعدة مباشرة
+    function importBox() {
+        var k = floor;
+        note("مجسم " + FLOORS[k] + " ما مرفوع بعد. اختار ملفه حتى ينحفظ بقاعدة البيانات."); backBtn();
+        var m = document.querySelector("#plan3dContent .p3-msg"), l = document.createElement("label"), i = document.createElement("input"), er = document.createElement("p");
+        l.className = "p3-file"; l.textContent = "اختيار ملف المجسم"; i.type = "file"; er.setAttribute("role", "alert"); l.appendChild(i); m.appendChild(l); m.appendChild(er);
+        i.onchange = async function () {
+            if (!i.files[0]) return;
+            er.textContent = "يتم الرفع…"; i.disabled = true;
+            try {
+                var t = checkFile(await i.files[0].text(), k), fs = await import(FS_URL);
+                await fs.setDoc(fs.doc(root.firebaseDb || root.getFirestoreDB(), "hospital_models", k), { v: 1, s: t, at: Date.now() });
+                start();
+            } catch (e) { console.error("plan3d import", e); i.disabled = false; i.value = ""; er.textContent = e && e.code === "permission-denied" ? "القاعدة رفضت الحفظ. القواعد الجديدة لازم تنشر أول." : e && e.code ? "تعذر الرفع. تأكد من الإنترنت." : e.message; }
+        };
+    }
+    // الطابق ما مرفوع: زر يرجع للأرضي حتى ما ينحصر المستخدم بصفحة فارغة
+    function backBtn() {
+        var m = document.querySelector("#plan3dContent .p3-msg"); if (!m || floor === "ground") return;
+        var k = document.createElement("button"); k.type = "button"; k.textContent = "رجوع للطابق الأرضي"; k.onclick = function () { setFloor("ground"); }; m.appendChild(k);
+    }
+    function setFloor(k) { floor = k; ready = null; return start(); }
+    function start() {
+        if (ready) return ready;
+        var k = floor;
+        note("يتم تجهيز " + FLOORS[k] + "…");
+        ready = Promise.all([data(k), three()]).then(function (x) {
+            if (k !== floor) return;
+            document.getElementById("plan3dContent").innerHTML = HTML; build(x[0], k);
+        }).catch(function (e) {
+            if (k !== floor) return;
+            ready = null; console.error("plan3d", e);
+            if (e && e.code === "permission-denied") note("حسابك ما عنده صلاحية على مجسم المستشفى. راجع المدير.");
+            else if (e && e.message === "webgl") note("جهازك ما يدعم عرض المجسمات. جرب متصفح ثاني.");
+            else if (e && e.message === "empty") { if (isAdmin()) importBox(); else { note("مجسم " + FLOORS[k] + " ما انرفع بعد."); backBtn(); } }
+            else note("تعذر تحميل المجسم. تأكد من الإنترنت.", true);
+        });
+        return ready;
+    }
+    root.plan3dCheckFile = checkFile;
+    // المجسم داخل «ابنية المستشفى». من ليست له صلاحية الأبنية يفتحه من الرئيسية ويرجع إليها.
+    function inBuildings() { return !root.permCan || root.permCan("buildings", "view"); }
+    root.plan3dBack = function () {
+        if (!inBuildings()) return root.goHome();
+        var f = document.getElementById("hbFloors");
+        if (f && f.children.length) showPage("hospitalBuildingsPage"); else root.openHospitalBuildings();
+    };
+    root.openPlan3d = function () {
+        var b = document.getElementById("plan3dBack"); if (b) b.textContent = inBuildings() ? "→ ابنية المستشفى" : "→ الرئيسية";
+        showPage("plan3dPage"); return start();
+    };
+
+    function build(D, FK) {
+    const $=i=>document.getElementById('p3'+i),cv=$('c'),W=()=>cv.clientWidth||1,HH=()=>cv.clientHeight||1;
+    const DEP={'01':['الردهات الجراحية','#e9b48f'],'02':['ردهات الأطفال','#f3d27a'],'03':['ردهات النسائية والتوليد','#eeb0c4'],'04':['العناية المركزة ICU','#e58f7b'],'05':['عناية القلب CCU','#d98b98'],'06':['عناية الأطفال المركزة PICU','#a9cfe0'],'10':['صالات العمليات','#8fc7bd'],'11':['جراحة اليوم الواحد','#79b3a9'],'12':['الولادة وحديثي الولادة','#d6a8d8'],'13':['عناية حديثي الولادة NICU','#a9a1d9'],'19':['التعقيم المركزي','#b9c98a'],'07':['الطوارئ','#e58f7b'],'07A':['مراقبة الطوارئ','#f0b3a0'],'08':['العيادات الخارجية','#8fbfd9'],'14':['الأشعة','#a9a1d9'],'14A':['القسطرة','#8d83cc'],'17':['التأهيل الطبي','#9ccfae'],'18':['الصيدلية','#7fc3a4'],'20':['المطبخ المركزي وطعام الموظفين','#f2c879'],'21':['المكوى','#a7d3d8'],'22A':['إدارة المستشفى','#d9b8a3'],'22':['الإدارة','#d9b8a3'],'23':['السجلات الطبية','#cdbb8c'],'24':['المشرحة','#b5b9c4'],'25':['التنظيف','#bcd6b0'],'26':['الورش','#c7a98a'],'27':['المخازن المركزية','#d8c39a'],'28':['المدخل الرئيسي','#e6d59a'],'31':['معالجة النفايات الطبية','#b7a9a0'],'32':['الطاقة والكهروميكانيك','#c2a3b8'],'33':['سكن الموظفين رجال','#c9d1a8'],'34':['سكن الموظفات نساء','#e3b9cb'],'C':['الممرات','#f3f1ea'],'S':['الأدراج','#9fb0af'],'L':['المصاعد','#6f8a88'],'X':['بلا رقم بالمخطط','#dfe4e3']};
+    const dk=l=>{if(!l.length)return'X';const n=l[0][0];if(/^07\.A/.test(n))return'07A';if(/^14\.?A/.test(n))return'14A';if(/^22\.?A/.test(n))return'22A';const m=n.match(/^(C|S|L|\d+)/);return m&&DEP[m[1]]?m[1]:'X';};
+    let r;try{r=new THREE.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});}catch(e){throw new Error('webgl');}
+    r.setPixelRatio(Math.min(devicePixelRatio||1,2));r.setClearColor(0xe8edec);
+    const sc=new THREE.Scene();sc.fog=new THREE.Fog(0xe8edec,420,900);
+    const cam=new THREE.PerspectiveCamera(42,1,1,1500);
+    sc.add(new THREE.HemisphereLight(0xffffff,0xb4c0bd,.68));const sun=new THREE.DirectionalLight(0xfff4e2,.42);sun.position.set(-80,160,90);sc.add(sun);
+    const G=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.MeshLambertMaterial({color:0xdbe3e0}));G.rotation.x=-Math.PI/2;G.position.y=-.12;sc.add(G);
+    const shp=(a,C)=>{const s=new C();for(let i=0;i<a.length;i+=2)i?s.lineTo(a[i]/100,a[i+1]/100):s.moveTo(a[0]/100,a[1]/100);s.closePath&&s.closePath();return s;};
+    const rooms=[],rg=new THREE.Group();sc.add(rg);
+    D.r.forEach(o=>{const k=dk(o[0]),sh=shp(o[3],THREE.Shape);o.slice(4).forEach(h=>sh.holes.push(shp(h,THREE.Path)));const g=new THREE.ShapeGeometry(sh);g.rotateX(-Math.PI/2);
+    const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:DEP[k][1],side:THREE.DoubleSide}));m.userData={l:o[0],a:o[1],ok:o[2],k};g.computeBoundingBox();rg.add(m);rooms.push(m);});
+    const H=3,wg=new THREE.Group();sc.add(wg);const wm=[new THREE.MeshLambertMaterial({color:0x4a5f5d}),new THREE.MeshLambertMaterial({color:0xf7f7f2})];
+    D.w.forEach(w=>{const s=shp(w[0],THREE.Shape);w.slice(1).forEach(h=>s.holes.push(shp(h,THREE.Path)));const g=new THREE.ExtrudeGeometry(s,{depth:H,bevelEnabled:false});g.rotateX(-Math.PI/2);wg.add(new THREE.Mesh(g,wm));});
+    const picks=[],fg=new THREE.Group(),vg=new THREE.Group();fg.visible=vg.visible=false;sc.add(fg);sc.add(vg);
+    D.f.forEach(p=>{const m=new THREE.Mesh(new THREE.BoxGeometry(.9,1.1,.9),new THREE.MeshLambertMaterial({color:0xd3271f}));m.position.set(p[0]/100,H+.5,-p[1]/100);m.userData={t:'صندوق خرطوم حريق FHC',d:'مكانه من رمز FHC بالمخطط'};fg.add(m);picks.push(m);
+    const l=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,H,8),m.material);l.position.set(p[0]/100,H/2,-p[1]/100);fg.add(l);});
+    D.v.forEach(p=>{const m=new THREE.Mesh(new THREE.BoxGeometry(1.1,.35,1.1),new THREE.MeshLambertMaterial({color:0x1f6fd1}));m.position.set(p[0]/100,H+.3,-p[1]/100);m.userData={t:'وحدة داخلية هيتاشي',d:p[2]};vg.add(m);picks.push(m);});
+    const box=new THREE.Box3();rooms.forEach(m=>box.union(m.geometry.boundingBox));
+    const T=new THREE.Vector3(),goal={x:0,z:0,d:300,a:-.35,t:.85},cur={};let top=false,dirty=true;
+    const fit=(b,o)=>{const A=goal.a,s=Math.sin(A),c=Math.cos(A);let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;[[b.min.x,b.min.z],[b.min.x,b.max.z],[b.max.x,b.min.z],[b.max.x,b.max.z]].forEach(p=>{const u=p[0]*c-p[1]*s,v=p[0]*s+p[1]*c;u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);});
+    const f=Math.tan(cam.fov*Math.PI/360)*2,k=Math.sin(goal.t),ho=HH()-(o?0:190),hv=(v1-v0)*k*HH()/Math.max(300,ho)/f,hw=(u1-u0)*1.12/(f*cam.aspect);goal.d=Math.max(24,Math.min(560,Math.max(hv,hw)*1.08+(v1-v0)*.18*Math.cos(goal.t)));
+    const m=(u0+u1)/2,n=(v0+v1)/2+(W()<HH()?goal.d*.055:0);goal.x=m*c+n*s;goal.z=-m*s+n*c;dirty=true;};
+    const base=()=>{goal.a=W()<HH()?Math.PI/2-.12:-.3;};
+    function home(){top=false;$('bt').textContent='من فوك';base();goal.t=.95;fit(box);}
+    function size(){r.setSize(W(),HH(),false);cam.aspect=W()/HH();cam.updateProjectionMatrix();dirty=true;}
+    let sel=null;
+    function pick(m){if(sel)sel.material.emissive.setHex(0);sel=m;if(!m){$('n').textContent=FLOORS[FK];$('s').textContent='اضغط على أي غرفة حتى يطلع رقمها واسمها ومساحتها';dirty=true;return;}
+    m.material.emissive.setHex(0x9a4a00);const u=m.userData;
+    if(u.t){$('n').textContent=u.t;$('s').textContent=u.d;}else{const N=$('n');N.textContent='';const d=document.createElement('bdi');d.textContent=u.l.length?u.l.map(x=>x[0]+(x[1]?'  '+x[1]:'')).join(' / '):'مساحة بلا رقم بالمخطط';N.appendChild(d);
+    $('s').textContent=(u.k!=='X'?DEP[u.k][0]+' · ':'')+u.a.toLocaleString('en')+' م²'+(u.ok?' · مطابقة للمخطط':' · محسوبة من الرسم');}dirty=true;}
+    const fl=$('fl');Object.keys(FLOORS).forEach(k=>fl.add(new Option(FLOORS[k],k,false,k===FK)));fl.onchange=()=>setFloor(fl.value);$('n').textContent=FLOORS[FK];if(!D.v.length)$('bv').hidden=true;
+    const ds=$('dep'),cnt={};rooms.forEach(m=>{cnt[m.userData.k]=(cnt[m.userData.k]||0)+1;});
+    ds.add(new Option('كل الأقسام',''));Object.keys(DEP).filter(k=>cnt[k]&&k!=='X').forEach(k=>ds.add(new Option(DEP[k][0]+' ('+cnt[k]+')',k)));
+    ds.onchange=()=>{const k=ds.value;pick(null);rooms.forEach(m=>{const on=!k||m.userData.k===k;m.material.color.set(on?DEP[m.userData.k][1]:'#e6ebea');});if(!k){home();return;}
+    const b=new THREE.Box3();rooms.forEach(m=>{if(m.userData.k===k)b.union(m.geometry.boundingBox);});{const h=(b.max.z-b.min.z)>(b.max.x-b.min.x),p=W()<HH();goal.a=(h===p?0:Math.PI/2)-.12;}fit(b);$('n').textContent=DEP[k][0];$('s').textContent=cnt[k]+' مساحة بالمخطط';dirty=true;};
+    $('q').oninput=e=>{const v=e.target.value.trim().toLowerCase().replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));if(v.length<3)return;const m=rooms.find(m=>m.userData.l.some(x=>x[0].toLowerCase()===v))||rooms.find(m=>m.userData.l.some(x=>x[0].toLowerCase().startsWith(v)||(x[1]||'').toLowerCase().includes(v)));if(m){pick(m);const b=m.geometry.boundingBox.clone().expandByScalar(9);fit(b);}else{pick(null);$('n').textContent='ما لگيت هذا الرقم';$('s').textContent='اكتب الرقم مثل ما موجود بالمخطط، مثلاً '+(FK==='first'?'02.02.1':'07.A.02');}};
+    $('q').onkeydown=e=>{if(e.key==='Enter')e.target.blur();};
+    const tg=(b,g)=>{$(b).onclick=()=>{g.visible=!g.visible;$(b).setAttribute('aria-pressed',g.visible);dirty=true;};};tg('bw',wg);tg('bf',fg);tg('bv',vg);
+    $('bt').onclick=()=>{top=!top;goal.t=top?1.5605:.85;$('bt').textContent=top?'مايل':'من فوك';dirty=true;};
+    const P=new Map();let mv=0,pd=0,pm=null,pa=0;
+    const pan=(dx,dy)=>{const k=goal.d*Math.tan(cam.fov*Math.PI/360)*2/HH(),s=Math.sin(goal.a),c=Math.cos(goal.a);dy/=Math.max(.35,Math.sin(goal.t));goal.x-=(dx*c+dy*s)*k;goal.z-=(-dx*s+dy*c)*k;goal.x=Math.max(-170,Math.min(170,goal.x));goal.z=Math.max(-110,Math.min(110,goal.z));};
+    cv.onpointerdown=e=>{P.set(e.pointerId,[e.clientX,e.clientY]);cv.setPointerCapture(e.pointerId);if(P.size===1)mv=0;else mv=99;pd=0;};
+    cv.onpointermove=e=>{const o=P.get(e.pointerId);if(!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];P.set(e.pointerId,[e.clientX,e.clientY]);mv+=Math.abs(dx)+Math.abs(dy);
+    if(P.size===1){if(mv>6){if(e.shiftKey||e.buttons===2)pan(dx,dy);else{goal.a-=dx*.006;if(!top)goal.t=Math.max(.18,Math.min(1.5,goal.t+dy*.005));}}}
+    else{const v=[...P.values()],a=v[0],b=v[1],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],g=Math.atan2(b[1]-a[1],b[0]-a[0]);if(pd){goal.d=Math.max(12,Math.min(520,goal.d*pd/d));pan(m[0]-pm[0],m[1]-pm[1]);let q=g-pa;if(q>3)q-=6.283;if(q<-3)q+=6.283;goal.a+=q;}pd=d;pm=m;pa=g;}dirty=true;};
+    const rc=new THREE.Raycaster();
+    const end=e=>{if(P.size===1&&mv<8&&e.type==='pointerup'){const q=cv.getBoundingClientRect();rc.setFromCamera(new THREE.Vector2((e.clientX-q.left)/q.width*2-1,1-(e.clientY-q.top)/q.height*2),cam);const h=rc.intersectObjects(picks.filter(p=>p.parent.visible),false)[0]||rc.intersectObjects(rooms,false)[0];pick(h?h.object:null);}P.delete(e.pointerId);pd=0;};
+    cv.onpointerup=end;cv.onpointercancel=end;cv.oncontextmenu=e=>e.preventDefault();
+    cv.addEventListener('wheel',e=>{e.preventDefault();goal.d=Math.max(12,Math.min(520,goal.d*Math.exp(e.deltaY*.0012)));dirty=true;},{passive:false});
+    window.addEventListener('resize',()=>{if(cv.offsetParent)size();});size();home();Object.assign(cur,goal);
+    const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (function loop(){if(!cv.isConnected){r.dispose();if(r.forceContextLoss)r.forceContextLoss();return;}requestAnimationFrame(loop);if(!cv.offsetParent)return;let go=dirty;for(const k in goal){const d=goal[k]-cur[k];if(Math.abs(d)>1e-3){cur[k]+=still?d:d*.2;go=true;}else cur[k]=goal[k];}
+    if(!go)return;dirty=false;const h=Math.cos(cur.t)*cur.d;cam.position.set(cur.x+Math.sin(cur.a)*h,Math.sin(cur.t)*cur.d,cur.z+Math.cos(cur.a)*h);T.set(cur.x,0,cur.z);cam.lookAt(T);r.render(sc,cam);})();
+    }
+})(window);

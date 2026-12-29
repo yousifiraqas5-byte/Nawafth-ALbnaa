@@ -42,14 +42,16 @@
         { key: "medwaste",  name: "النفايات الطبية",           group: "الأقسام الرئيسية" },
         { key: "medical",   name: "الأجهزة الطبية",            group: "الأقسام الرئيسية" },
         { key: "buildings", name: "أبنية المستشفى",            group: "الأقسام الرئيسية" },
+        { key: "plan3d",    name: "مجسم المستشفى (ضمن الأبنية)", viewOnly: true, group: "الأقسام الرئيسية" },
         { key: "tasks",     name: "المهام",                   group: "الأقسام الرئيسية" },
+        { key: "elevators", name: "المصاعد",                  group: "الأقسام الرئيسية" },
         { key: "electricity", name: "الكهرباء (والبوردات)",    group: "الكهرباء" },
         { key: "mechanics", name: "الميكانيك ومكافحة الحريق",  group: "الميكانيك" },
         { key: "water",     name: "معالجة المياه",             group: "الميكانيك" },
-        { key: "ems",       name: "أعمال EMS", viewOnly: true, group: "الميكانيك" },
         { key: "purchases", name: "المشتريات",                group: "النظام" },
         { key: "reports",   name: "التقارير اليومية",           group: "النظام" },
-        { key: "attendance", name: "جدول الدوام",              group: "النظام" }
+        { key: "attendance", name: "جدول الدوام",              group: "النظام" },
+        { key: "ems",       name: "أعمال EMS", viewOnly: true, group: "النظام" }
     ];
 
     function sectionKeys() { return SECTIONS.map(function (s) { return s.key; }); }

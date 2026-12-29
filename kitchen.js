@@ -1,7 +1,7 @@
 /* kitchen.js — مخزن المطبخ: إدخال يومي (وارد / مصروف / راجع) بنفس منطق ملف الإكسل store.
  *   الرصيد = رصيد أول المدة + الوارد + الراجع − المصروف
  * التخزين (وثيقة لكل شهر حتى تبقى القراءات قليلة):
- *   kitchen_meta/items       { m: { k1: { n: الاسم, u: الوحدة, o: رصيد أول المدة, f: 1 إذا عُدّل بالموقع } } }
+ *   kitchen_meta/items       { m: { k1: { n: الاسم, u: الوحدة, o: رصيد أول المدة, c: الصنف (رمز من CATS), f: 1 إذا عُدّل بالموقع } } }
  *   kitchen_months/2026-10   { month, d: { d29: { s: 1 إذا دخل بالموقع, by, in: {سطر}, out: {سطر}, ret: {سطر} } } }
  *   السطر: { i: المادة, q: الكمية, n: الجهة/الملاحظة, e: تاريخ الانتهاء (للوارد) }
  *   معرّف السطر: m<المادة> السطر الأساسي، a<المادة> مصروف تلقائي من وارد نفس اليوم، s… جهة إضافية، x… من الإكسل. */
@@ -135,20 +135,40 @@
     // المواد فقط: رصيد أول المدة = آخر رصيد بالملف؛ الناقص بالحساب يبدأ من صفر
     function balancesOnly(file) {
         var T = totals(file.items, daysOf(mergeMonths({}, file.months).months)), out = {}, neg = [];
-        Object.keys(file.items).forEach(function (k) { var x = file.items[k], b = T[k].bal; if (x.f) { out[k] = x; return; } if (b < 0) neg.push(x.n + " " + b); out[k] = { n: x.n, u: x.u, o: Math.max(0, b) }; });
+        Object.keys(file.items).forEach(function (k) { var x = file.items[k], b = T[k].bal; if (x.f) { out[k] = x; return; } if (b < 0) neg.push(x.n + " " + b); out[k] = { n: x.n, u: x.u, o: Math.max(0, b) }; if (x.c) out[k].c = x.c; });
         return { items: out, neg: neg };
     }
-    var Calc = { balancesOnly: balancesOnly, norm: norm, parseQty: parseQty, daysOf: daysOf, totals: totals, habits: habits, sameDay: sameDay, dailyUse: dailyUse, expiring: expiring, fromExcel: fromExcel, mergeMonths: mergeMonths };
+    // جدول المواد لفترة: وارد ومصروف وراجع كل مادة، ورصيدها بنهاية الفترة
+    function rangeTable(items, days, from, to) {
+        var A = totals(items, days.filter(function (d) { return d.date <= to; })), B = totals(items, days.filter(function (d) { return d.date >= from && d.date <= to; }));
+        return Object.keys(items).filter(function (i) { return B[i].in || B[i].out || B[i].ret; }).map(function (i) { return { i: i, in: B[i].in, out: B[i].out, ret: B[i].ret, bal: A[i].bal }; }).sort(function (a, b) { return (b.out > 0) - (a.out > 0) || items[a.i].n.localeCompare(items[b.i].n, "ar"); });
+    }
+    // الصرف الصافي (المصروف − الراجع) لكل وحدة قياس وحدها، حتى ما ينقارن الكيلو بالعدد
+    function spend(items, days, from) {
+        var U = {}, dest = {}, l = days.filter(function (d) { return d.date >= from; }), T = totals(items, l);
+        Object.keys(items).forEach(function (i) { var q = r3(T[i].out - T[i].ret); if (q > 0) (U[items[i].u] = U[items[i].u] || []).push({ n: items[i].n, q: q }); });
+        l.forEach(function (d) { Object.keys(d.out).forEach(function (k) { var n = d.out[k].n; if (n) dest[n] = (dest[n] || 0) + 1; }); });
+        return {
+            days: l.length, count: Object.keys(U).reduce(function (n, u) { return n + U[u].length; }, 0),
+            units: Object.keys(U).map(function (u) { return { u: u, list: U[u].sort(function (a, b) { return b.q - a.q; }) }; }).sort(function (a, b) { return b.list.length - a.list.length; }),
+            dests: Object.keys(dest).map(function (n) { return { n: n, q: dest[n] }; }).sort(function (a, b) { return b.q - a.q; })
+        };
+    }
+    var Calc = { rangeTable: rangeTable, spend: spend, balancesOnly: balancesOnly, norm: norm, parseQty: parseQty, daysOf: daysOf, totals: totals, habits: habits, sameDay: sameDay, dailyUse: dailyUse, expiring: expiring, fromExcel: fromExcel, mergeMonths: mergeMonths };
     if (typeof module === "object" && module.exports) { module.exports = Calc; return; }
     root.KitchenCalc = Calc;
 
     // ---------- الواجهة ----------
-    var FS_URL = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js", META = "kitchen_meta", COL = "kitchen_months", SEC = "kitchen", DRAFT = "kitchenDraft";
+    var FS_URL = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js", META = "kitchen_meta", COL = "kitchen_months", SEC = "kitchen";
     var MONTHS = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"];
     var DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
-    var ICON = { prev: "m9 5 7 7-7 7", next: "m15 5-7 7 7 7", x: "M6 6l12 12M18 6 6 18", plus: "M12 5v14M5 12h14" };
-    var items = {}, months = {}, days = [], T = {}, H = {}, same = {}, use = {}, draft = {}, rowsNow = [], pending = null, saving = false;
-    var st = { view: "day", date: "", type: "out", q: "", bq: "", bf: "", month: "", loaded: false, failed: false };
+    var ICON = { prev: "m9 5 7 7-7 7", next: "m15 5-7 7 7 7", x: "M6 6l12 12M18 6 6 18", plus: "M12 5v14M5 12h14", menu: "M4 7h16M4 12h16M4 17h16", print: "M7 9V4h10v5M7 18H4v-8h16v8h-3M7 14h10v6H7z", file: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6", chart: "M4 20h16M7 16v-5M12 16V6M17 16v-8", send: "M21 3 10 14M21 3l-7 18-4-7-7-4z", box: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", log: "M5 4h14v16H5zM9 9h6M9 13h6M9 17h3", up: "M12 19V5M6 11l6-6 6 6" };
+    var items = {}, months = {}, days = [], T = {}, HA = {}, same = {}, use = {}, pending = null, saving = false;
+    // أوراق ملف الإكسل بنفس الأسماء والترتيب
+    var SHEETS = [["main", "المخزن"], ["ret", "الراجع"], ["out", "المصروف"], ["in", "المشتريات"], ["info", "معلومات"]];
+    var CATS = [["veg", "خضروات وفواكه"], ["meat", "لحوم ودجاج"], ["frozen", "مجمدات جاهزة"], ["dairy", "ألبان وبيض"], ["dry", "تمن وبقوليات وزيت"], ["spice", "بهارات"], ["sauce", "صلصات ومخللات"], ["drink", "شاي وسكر ومشروبات"], ["sweet", "حلويات ومربى"], ["pack", "سفري وتغليف"], ["clean", "تنظيف"], ["", "بلا صنف"]];
+    var CATN = {}; CATS.forEach(function (c) { CATN[c[0]] = c[1]; });
+    var st = { cat: null, view: "main", q: "", bf: "all", month: "", max: 100, span: "m", add: {}, fresh: "", loaded: false, failed: false };
 
     function $(id) { return document.getElementById(id); }
     function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
@@ -168,9 +188,8 @@
     function why(e) { return e && e.code === "permission-denied" ? "ما عندك صلاحية، أو قواعد Firestore الجديدة بعدها ما منشورة." : "ما انحفظ. اللي كتبته باقي هنا، تأكد من الإنترنت وحاول مرة ثانية."; }
     function getFs() { return import(FS_URL); }
 
-    function saved(date, type) { var d = ((months[date.slice(0, 7)] || {}).d || {})["d" + date.slice(8)]; return (d && d[type]) || {}; }
     function reindex() { days = daysOf(months); T = totals(items, days); use = dailyUse(days); hab(); }
-    function hab() { H = habits(days, st.type, st.date); same = sameDay(days, st.date); }
+    function hab() { var t1 = shift(today(), 1); TYPES.forEach(function (t) { HA[t] = habits(days, t, t1); }); same = sameDay(days, t1); }
 
     async function load() {
         if (!root.firebaseDb) return;
@@ -184,252 +203,268 @@
     }
     root.openKitchen = function () {
         showPage("kitchenPage");
-        st.view = "day"; st.date = today(); st.type = "out"; st.q = st.bq = st.bf = ""; st.month = st.date.slice(0, 7);
-        try { draft = JSON.parse(localStorage.getItem(DRAFT)) || {}; } catch (e) { draft = {}; }
+        st.view = "main"; st.q = st.month = st.fresh = ""; st.bf = "all"; st.cat = null; st.max = 100; st.add = { d: today() };
         draw(); load();
     };
-    root.ktOpenOld = function () { showInventory("kitchen"); };
 
-    // ---------- المسودة: كل اللي ينكتب يبقى محفوظاً على الجهاز لحد الحفظ ----------
-    function dr(date, type) { return ((draft[date] || {})[type]) || {}; }
-    function setDraft(id, patch) {
-        var D = draft[st.date] || (draft[st.date] = {}), X = D[st.type] || (D[st.type] = {});
-        X[id] = Object.assign({}, X[id] || (function () { var s = saved(st.date, st.type)[id]; return s ? { i: s.i, q: String(s.q), n: s.n || "", e: s.e || "" } : {}; })(), patch);
-        keep();
-    }
-    function keep() { try { localStorage.setItem(DRAFT, JSON.stringify(draft)); } catch (e) {} }
-    function changed(date, type) {
-        var s = saved(date, type), d = dr(date, type), so = saved(date, "out"), out = [];
-        Object.keys(d).forEach(function (id) {
-            var x = d[id], o = s[id], q = parseQty(x.q);
-            var auto = type === "in" && x.a !== undefined && !!x.a !== !!so["a" + x.i];
-            if (o ? (q !== o.q || (x.n || "") !== (o.n || "") || (x.e || "") !== (o.e || "") || auto) : q !== 0) out.push({ id: id, x: x, q: q, old: o });
+    // ---------- الحفظ: كل سطر ينحفظ وحده بمجرد الإضافة ----------
+    // ops: [{ d: التاريخ, t: النوع, id, v: السطر أو null للمسح }]
+    async function write(ops) {
+        if (typeof navigator !== "undefined" && navigator.onLine === false) throw new Error("offline");
+        var fs = await getFs(), M = {}, by = me();
+        ops.forEach(function (o) {
+            var m = o.d.slice(0, 7), k = "d" + o.d.slice(8), D = M[m] || (M[m] = {}), X = D[k] || (D[k] = { s: 1, by: by });
+            (X[o.t] = X[o.t] || {})[o.id] = o.v || fs.deleteField();
         });
-        return out;
-    }
-    function changes(date) { return TYPES.reduce(function (n, t) { return n + changed(date, t).length; }, 0); }
-    // أثر المسودة على الرصيد لليوم المعروض
-    function delta(item) {
-        var n = 0, so = saved(st.date, "out");
-        TYPES.forEach(function (t) {
-            changed(st.date, t).forEach(function (c) {
-                if (c.x.i !== item) return;
-                var dq = (c.q || 0) - (c.old ? c.old.q : 0); n += t === "out" ? -dq : dq;
-            });
+        var b = fs.writeBatch(root.firebaseDb);
+        Object.keys(M).forEach(function (m) { b.set(fs.doc(root.firebaseDb, COL, m), { month: m, d: M[m], updatedAt: fs.serverTimestamp() }, { merge: true }); });
+        await b.commit();
+        ops.forEach(function (o) {
+            var m = o.d.slice(0, 7), k = "d" + o.d.slice(8), A = months[m] || (months[m] = { month: m, d: {} }); A.d = A.d || {};
+            var X = A.d[k] || (A.d[k] = {}), L = X[o.t] || (X[o.t] = {}); X.s = 1; X.by = by;
+            if (o.v) L[o.id] = o.v; else delete L[o.id];
         });
-        changed(st.date, "in").forEach(function (c) { if (c.x.i === item) { var was = so["a" + item] ? so["a" + item].q : 0, on = c.x.a !== undefined ? c.x.a : !!was; n -= (on ? c.q || 0 : 0) - was; } });
-        return r3(n);
+        reindex();
     }
-    function balance(i) { return r3((T[i] ? T[i].bal : 0) + delta(i)); }
+    function overdraw(i, less) { var b = r3(T[i].bal - less); return less > 0 && b < 0 && !root.confirm("المصروف أكثر من الموجود:\n" + items[i].n + ": المتبقي يصير " + fmt(b) + "\nتريد تحفظه هيج؟"); }
 
     // ---------- الرسم ----------
     function draw() {
         var c = $("kitchenContent"); if (!c) return;
-        var tabs = [["day", "إدخال اليوم"], ["stock", "الرصيد"], ["log", "السجل"]];
-        c.innerHTML = '<header class="kt-head"><h2>مخزن المطبخ</h2><div class="kt-tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" role="tab" aria-selected="' + (st.view === t[0]) + '" onclick="ktView(\'' + t[0] + "')\">" + t[1] + "</button>"; }).join("") + '</div><div class="kt-acts">' +
-            '<button type="button" class="kt-btn is-quiet" onclick="ktPrint()">طباعة</button><button type="button" class="kt-btn is-quiet" onclick="ktExcel()">تنزيل Excel</button>' +
-            (can("add") && can("edit") ? '<button type="button" class="kt-btn is-quiet" onclick="document.getElementById(\'ktFile\').click()">إضافة من Excel</button><input type="file" id="ktFile" accept=".xlsx,.xls" hidden onchange="ktImport(this)">' : "") + '</div></header><div id="ktBody"></div>';
+        var it = function (n, label, fn) { return '<button type="button" onclick="' + fn + '">' + svg(n) + label + "</button>"; }, imp = can("add") && can("edit"), q = function (n, label, fn) { return '<button type="button" class="kt-btn is-quiet" onclick="' + fn + '">' + (n ? svg(n) : "") + label + "</button>"; };
+        c.className = "v-" + st.view;
+        c.innerHTML = '<header class="kt-head"><h2>مخزن المطبخ</h2><div class="kt-acts">' + (imp && st.view === "main" ? q("up", "إضافة من Excel", "ktFilePick()") : "") + q("chart", "الإحصائيات", "ktView('stat')") + q("print", "طباعة", "ktPrint()") + q("", "PDF", "ktSend()") + q("", "Excel", "ktExcel()") + "</div>" +
+            '<details class="kt-menu"><summary aria-label="القائمة">' + svg("menu") + '</summary><div onclick="this.parentNode.open=false">' + it("send", "إرسال PDF بالواتساب", "ktSend()") + it("chart", "الإحصائيات", "ktView('stat')") + it("print", "طباعة", "ktPrint()") + it("file", "تنزيل Excel", "ktExcel()") + (imp ? it("up", "إضافة من Excel", "ktFilePick()") : "") + "</div></details>" + (imp ? '<input type="file" id="ktFile" accept=".xlsx,.xls" hidden onchange="ktImport(this)">' : "") + "</header>" +
+            '<div class="kt-tabs" role="tablist">' + SHEETS.map(function (t) { return '<button type="button" role="tab" aria-selected="' + (st.view === t[0]) + '" onclick="ktView(\'' + t[0] + "')\">" + t[1] + "</button>"; }).join("") + '</div><div id="ktBody"></div>';
         var b = $("ktBody");
         if (!st.loaded) { b.innerHTML = '<p class="kt-empty">جارٍ التحميل…</p>'; return; }
         if (st.failed) { b.innerHTML = '<p class="kt-empty">تعذر تحميل المطبخ. تأكد من الإنترنت، ثم افتح القسم مرة ثانية.</p>'; return; }
-        if (!Object.keys(items).length) { b.innerHTML = '<div class="kt-empty"><p>بعد ماكو مواد. أضف أول مادة، أو اختر ملف الإكسل حتى تنضاف كل المواد والحركات القديمة.</p>' + (can("add") ? '<button type="button" class="kt-btn" onclick="ktItem()">مادة جديدة</button> ' : "") + (can("add") && can("edit") ? '<button type="button" class="kt-btn is-quiet" onclick="document.getElementById(\'ktFile\').click()">إضافة من Excel</button>' : "") + "</div>"; return; }
-        if (st.view === "stock") stockView(b); else if (st.view === "log") logView(b); else dayView(b);
+        if (!Object.keys(items).length) { b.innerHTML = '<div class="kt-empty"><p>بعد ماكو مواد. أضف أول مادة، أو اختر ملف الإكسل حتى تنضاف كل المواد والحركات القديمة.</p>' + (can("add") ? '<button type="button" class="kt-btn" onclick="ktItem()">مادة جديدة</button> ' : "") + (imp ? '<button type="button" class="kt-btn is-quiet" onclick="ktFilePick()">إضافة من Excel</button>' : "") + "</div>"; return; }
+        if (st.view === "stat") statView(b); else sheetView(b);
     }
-    root.ktView = function (v) { st.view = v; draw(); };
+    root.ktFilePick = function () { $("ktFile").click(); };
+    root.ktView = function (v) { st.view = v; st.q = st.month = st.fresh = ""; st.bf = "all"; st.cat = null; st.max = 100; st.add = { d: st.add.d || today() }; draw(); root.scrollTo(0, 0); };
+    document.addEventListener("click", function (e) { var m = document.querySelector(".kt-menu[open]"); if (m && !m.contains(e.target)) m.open = false; if ($("ktSug") && !e.target.closest("#ktSug, #ktA")) $("ktSug").hidden = true; });
 
-    function dayView(b) {
-        b.innerHTML = '<div class="kt-bar"><div class="kt-date"><button type="button" class="kt-icon" aria-label="اليوم السابق" onclick="ktStep(-1)">' + svg("prev") + '</button><label><b id="ktDayName"></b><input type="date" id="ktDate" aria-label="التاريخ" onchange="ktGo(this.value)"></label><button type="button" class="kt-icon" id="ktNext" aria-label="اليوم التالي" onclick="ktStep(1)">' + svg("next") + '</button><button type="button" class="kt-link" id="ktToday" onclick="ktGo()">ارجع لليوم</button></div>' +
-            '<div class="kt-seg" role="group" aria-label="نوع الحركة">' + ["in", "out", "ret"].map(function (t) { return '<button type="button" class="is-' + t + '" data-k="' + t + '" onclick="ktType(\'' + t + "')\">" + AR[t] + " <i></i></button>"; }).join("") + "</div>" +
-            '<input type="search" id="ktSearch" autocomplete="off" aria-label="بحث عن مادة" placeholder="اكتب أول حروف المادة"></div><div class="kt-panel" id="ktSheet"></div><div class="kt-save" id="ktSave" hidden><span></span><button type="button" class="kt-btn is-quiet" onclick="ktUndo()">تراجع</button><button type="button" class="kt-btn" id="ktSaveBtn" onclick="ktSave()">حفظ</button></div><datalist id="ktDests">' + dests() + "</datalist>";
+    // ---------- الأوراق ----------
+    function isMove() { return TYPES.indexOf(st.view) !== -1; }
+    var COLS = {
+        main: ["اسم المادة", "الوحدة", "رصيد أول المدة", "الوارد", "الصادر", "الراجع", "المتبقي"], ret: ["التاريخ", "اسم المادة", "الوحدة", "الكمية"], out: ["التاريخ", "اسم المادة", "الوحدة", "الكمية", "رقم القائمة أو الجهة"],
+        in: ["التاريخ", "اسم المادة", "الوحدة", "الكمية", "ملاحظات", "تاريخ الانتهاء"], info: ["الاسم", "الصنف", "الوحدة", "رصيد أول المدة"]
+    };
+    // الموبايل يخفي أعمدة، فالخانة العريضة تمتد على الظاهر فقط
+    function span() { var b = $("ktBody"), n = COLS[st.view].length; return b && b.clientWidth <= 720 ? { main: 5, info: 4 }[st.view] || 3 : n; }
+    root.addEventListener("resize", function () { if (COLS[st.view]) document.querySelectorAll("#ktBody .kt-sheet td[colspan]").forEach(function (d) { d.colSpan = span(); }); });
+    function sheetView(b) {
+        var v = st.view, F = v === "main" ? stockRows().count : null;
+        var pick = F ? '<select id="ktPick" aria-label="عرض">' + [["all", "كل المواد"], ["", "الموجود"], ["low", "قرب يخلص"], ["neg", "ناقص بالحساب"], ["exp", "قرب تنتهي صلاحيته"]].map(function (x) { return '<option value="' + x[0] + '"' + (st.bf === x[0] ? " selected" : "") + ">" + x[1] + " (" + F[x[0]] + ")</option>"; }).join("") + "</select>" :
+            isMove() ? '<select id="ktPick" aria-label="الشهر"><option value="">كل الأشهر</option>' + Object.keys(months).concat(today().slice(0, 7)).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort().reverse().map(function (m) { return '<option value="' + m + '"' + (st.month === m ? " selected" : "") + ">" + monthName(m) + "</option>"; }).join("") + "</select>" : "";
+        b.innerHTML = (v === "main" || v === "info" ? '<div class="kt-cats" id="ktCats" role="group" aria-label="الأصناف"></div>' : "") + '<div class="kt-bar"><input type="search" id="ktSearch" autocomplete="off" aria-label="بحث عن مادة" placeholder="بحث عن مادة">' + pick + '</div><div class="kt-panel"><table class="kt-sheet s-' + v + '"><thead><tr>' + COLS[v].map(function (h, n) { return '<th class="c' + n + '">' + h + "</th>"; }).join("") + "</tr></thead>" +
+            (v !== "main" && can("add") ? '<tbody><tr class="kt-newrow"><td colspan="' + span() + '">' + addForm(v) + "</td></tr></tbody>" : "") + '<tbody id="ktRows"></tbody></table></div><div id="ktMore"></div><div id="ktSug" hidden></div>' +
+            (v === "main" ? '<p class="kt-tip">المتبقي ينحسب وحده: أول المدة + الوارد + الراجع − الصادر. اضغط على المادة حتى تشوف حركاتها.</p>' : (v === "info" ? can("edit") : can("edit") || can("delete")) ? '<p class="kt-tip">اضغط على أي سطر حتى تعدله' + (v === "info" ? "" : " أو تمسحه") + ".</p>" : "") + '<datalist id="ktDests">' + dests() + "</datalist>";
         var s = $("ktSearch"); s.value = st.q;
-        s.addEventListener("input", function () { st.q = s.value; sheet(); });
-        s.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); var f = document.querySelector("#ktSheet .q"); if (f && norm(st.q)) { f.focus(); f.select(); } } });
-        var p = $("ktSheet");
-        p.addEventListener("input", onInput); p.addEventListener("change", onInput);
-        p.addEventListener("focusin", function (e) { if (e.target.classList.contains("q")) e.target.select(); });
-        p.addEventListener("keydown", onKey);
-        sheet();
+        s.addEventListener("input", function () { st.q = s.value; st.max = 100; rows(); });
+        if ($("ktPick")) $("ktPick").addEventListener("change", function () { if (v === "main") st.bf = this.value; else st.month = this.value; st.max = 100; rows(); });
+        if ($("ktCats")) { catsDraw(); $("ktCats").addEventListener("click", function (e) { var x = e.target.closest("button"); if (!x) return; st.cat = x.dataset.c === "*" ? null : x.dataset.c; st.max = 100; if (v === "info" && $("ktIC") && st.cat !== null) $("ktIC").value = st.cat; catsDraw(); rows(); }); }
+        if ($("ktAdd")) addBind(v);
+        $("ktRows").addEventListener("click", function (e) { var t = e.target.closest("tr[data-i]"); if (t) open(t); });
+        $("ktRows").addEventListener("keydown", function (e) { var t = e.target.closest("tr[data-i]"); if (t && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(t); } });
+        function open(t) { if (v === "main") root.ktCard(t.dataset.i); else if (v === "info") { if (can("edit")) root.ktItem(t.dataset.i); else root.ktCard(t.dataset.i); } else if (can("edit") || can("delete")) editLine(t.dataset.d, v, t.dataset.l); else root.ktCard(t.dataset.i); }
+        rows();
+    }
+    // حركات ورقة وحدة، الأحدث أولاً: المضاف بالموقع قبل أسطر الإكسل بنفس اليوم
+    function lines(t) {
+        var out = [], q = norm(st.q), key = function (id) { return id[0] === "s" ? "9" + id : id[0] === "x" ? "1" + id.slice(1).padStart(7, "0") : "5" + id; };
+        for (var n = days.length - 1; n >= 0; n--) {
+            var d = days[n]; if (st.month && d.date.slice(0, 7) !== st.month) continue;
+            Object.keys(d[t]).sort(function (a, b) { return key(a) < key(b) ? 1 : -1; }).forEach(function (l) { var x = d[t][l]; if (items[x.i] && (!q || norm(items[x.i].n + " " + (x.n || "")).indexOf(q) !== -1)) out.push({ d: d.date, l: l, x: x }); });
+        }
+        return out;
+    }
+    function dcell(d) { return d.slice(8) + "/" + d.slice(5, 7) + '<span class="yr">/' + d.slice(0, 4) + "</span>"; }
+    function catOf(i) { return CATN[items[i].c] && items[i].c || ""; }
+    function catsDraw() {
+        var n = {}; Object.keys(items).forEach(function (i) { var c = catOf(i); n[c] = (n[c] || 0) + 1; });
+        $("ktCats").innerHTML = '<button type="button" data-c="*" aria-pressed="' + (st.cat === null) + '">الكل</button>' + CATS.filter(function (c) { return n[c[0]]; }).map(function (c) { return '<button type="button" data-c="' + c[0] + '" aria-pressed="' + (st.cat === c[0]) + '">' + c[1] + "</button>"; }).join("");
+    }
+    function catOptions(v) { return CATS.map(function (c) { return '<option value="' + c[0] + '"' + (c[0] === (v || "") ? " selected" : "") + ">" + (c[0] ? c[1] : "اختر الصنف") + "</option>"; }).join(""); }
+    // المواد مجموعة حسب الصنف، والأكثر صرفاً أولاً: [{ c, list }]
+    function byCat(list) {
+        return CATS.map(function (c) { return { c: c[0], list: list.filter(function (x) { return catOf(x.i) === c[0]; }).sort(function (a, b) { return b.t.out - a.t.out || +a.i.slice(1) - +b.i.slice(1); }) }; }).filter(function (g) { return g.list.length; });
+    }
+    function countText(n) { return n + (n > 2 && n < 11 ? " مواد" : " مادة"); }
+    function infoIds() { var q = norm(st.q); return Object.keys(items).filter(function (i) { return (!q || norm(items[i].n).indexOf(q) !== -1) && (st.cat === null || catOf(i) === st.cat); }).sort(function (a, b) { return +a.slice(1) - +b.slice(1); }); }
+    function rows() {
+        var v = st.view, all, h, n0 = function (x) { return "<td" + (x ? "" : ' class="is-zero"') + ">" + fmt(x) + "</td>"; }, tr = function (i, more, cls) { return '<tr tabindex="0" role="button" data-i="' + i + '"' + (more || "") + (cls ? ' class="' + cls + '"' : "") + ">"; };
+        if (v === "main") {
+            var row = function (x, k) { var t = x.t; return tr(x.i, "", k % 2 ? "is-alt" : "") + "<td><b>" + esc(x.n) + "</b>" + (st.bf === "exp" && x.e ? "<small>" + fmt(x.e.q) + (x.e.e < today() ? " انتهى " : " ينتهي ") + dmy(x.e.e) + "</small>" : "") + '</td><td class="c1">' + esc(x.u) + "</td>" + n0(t.open).replace("<td", '<td data-c="2"') + n0(t.in) + n0(t.out) + n0(t.ret) + '<td class="is-left' + (t.bal < 0 ? " is-bad" : t.bal ? "" : " is-zero") + '"><b dir="ltr">' + fmt(t.bal) + "</b></td></tr>"; };
+            all = []; h = st.bf === "exp" ? stockRows().list.map(row) : byCat(stockRows().list).map(function (g) { return '<tr class="kt-group"><td colspan="' + span() + '"><b>' + CATN[g.c] + "</b> <span>" + countText(g.list.length) + "</span></td></tr>" + g.list.map(row).join(""); });
+        } else if (v === "info") {
+            all = infoIds(); h = all.slice(0, st.max).map(function (i) { return tr(i, "", i === st.fresh ? "is-fresh" : "") + "<td><b>" + esc(items[i].n) + "</b></td><td" + (catOf(i) ? "" : ' class="is-zero"') + ">" + CATN[catOf(i)] + "</td><td>" + esc(items[i].u) + "</td>" + n0(items[i].o || 0) + "</tr>"; });
+        } else {
+            all = lines(v); h = all.slice(0, st.max).map(function (r) {
+                var x = r.x, it = items[x.i];
+                return tr(x.i, ' data-d="' + r.d + '" data-l="' + esc(r.l) + '"', r.l === st.fresh ? "is-fresh" : "") + '<td class="c0">' + dcell(r.d) + "</td><td><b>" + esc(it.n) + "</b>" + (x.n || x.e ? '<small class="' + (v === "ret" ? "" : "ph") + '">' + esc([x.n, x.e ? "ينتهي " + dmy(x.e) : ""].filter(Boolean).join("، ")) + "</small>" : "") + '</td><td class="c2">' + esc(it.u) + '</td><td class="c3"><b>' + fmt(x.q) + "</b> <i>" + esc(it.u) + "</i></td>" + (v === "ret" ? "" : '<td class="c4">' + esc(x.n) + "</td>") + (v === "in" ? '<td class="c5">' + (x.e ? dmy(x.e) : "") + "</td>" : "") + "</tr>";
+            });
+        }
+        $("ktRows").innerHTML = h.join("") || '<tr><td class="kt-empty" colspan="' + span() + '">' + (st.q ? "ماكو مادة بهذا الاسم." : "ماكو شي هنا بعد.") + "</td></tr>";
+        $("ktMore").innerHTML = all.length > st.max ? '<button type="button" class="kt-new" onclick="ktMore()">عرض المزيد (باقي ' + fmt(all.length - st.max) + ")</button>" : "";
+    }
+    root.ktMore = function () { st.max += 200; rows(); };
+
+    // سطر الإضافة: نفس أعمدة الورقة
+    function addForm(v) {
+        if (v === "info") return '<form id="ktAdd" class="f-info" novalidate><input id="ktIN" maxlength="80" autocomplete="off" aria-label="اسم المادة" placeholder="مادة جديدة"><select id="ktIC" aria-label="الصنف">' + catOptions(st.cat) + '</select><select id="ktIU" aria-label="الوحدة">' + units().map(function (u) { return "<option>" + esc(u) + "</option>"; }).join("") + '</select><div class="f-end"><input id="ktIO" inputmode="decimal" autocomplete="off" aria-label="رصيد أول المدة" placeholder="0"><button class="kt-btn">إضافة</button></div></form>';
+        return '<form id="ktAdd" class="f-' + v + '" novalidate><label class="f-date"><span id="ktDT"></span><input type="date" id="ktD" max="' + today() + '" aria-label="التاريخ" onclick="try{this.showPicker()}catch(e){}"></label><input id="ktA" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="ktSug" aria-label="اسم المادة" placeholder="اكتب المادة"><span class="f-unit" id="ktAU">تلقائي</span><input id="ktQ" inputmode="decimal" autocomplete="off" aria-label="الكمية" placeholder="0">' +
+            '<div class="f-end">' + (v === "ret" ? "" : '<input id="ktNote" ' + (v === "out" ? 'list="ktDests" ' : "") + 'maxlength="80" autocomplete="off" aria-label="' + COLS[v][4] + '" placeholder="' + (v === "out" ? "رقم القائمة أو الجهة" : "ملاحظات") + '">') + (v === "in" ? '<label class="f-exp"><span>الانتهاء</span><input type="date" id="ktE" aria-label="تاريخ الانتهاء"></label>' : "") + '<button class="kt-btn" id="ktSubmit">إضافة</button></div>' +
+            (v === "in" ? '<label class="f-auto" id="ktAutoL" hidden><input type="checkbox" id="ktAuto">ينصرف كله بنفس اليوم (ينضاف للمصروف هم)</label>' : "") + '<p class="f-hint" id="ktHint" role="status"></p></form>';
+    }
+    function units() { return ["عدد", "كيلو", "كارتون", "كيس", "باكيت", "طبقة", "علبة", "رولة", "لتر"].concat(Object.keys(items).map(function (k) { return items[k].u; })).filter(function (u, n, a) { return a.indexOf(u) === n; }); }
+    function addBind(v) {
+        var f = $("ktAdd");
+        if (v === "info") {
+            f.addEventListener("submit", async function (e) {
+                e.preventDefault(); if (saving) return; saving = true;
+                var k = await saveItem("", $("ktIC").value, $("ktIN").value, $("ktIU").value, $("ktIO").value, function (t) { msg(t, "error"); }); saving = false;
+                if (k) { st.fresh = k; st.q = $("ktSearch").value = $("ktIN").value = $("ktIO").value = ""; st.max = 9999; catsDraw(); rows(); $("ktIN").focus(); var z = document.querySelector("#ktRows .is-fresh"); if (z) z.scrollIntoView({ block: "center" }); }
+            }); return;
+        }
+        var A = st.add, a = $("ktA"), q = $("ktQ"), sug = $("ktSug"), at = 0, found = [];
+        var date = function () { $("ktD").value = A.d; $("ktDT").innerHTML = dcell(A.d); };
+        var hint = function () {
+            var n = parseQty(q.value), p = $("ktHint"); q.classList.toggle("is-bad", n === null);
+            if (!A.i) { p.textContent = ""; return; }
+            var b = T[A.i].bal, z = r3(b + (v === "out" ? -(n || 0) : v === "in" && $("ktAuto").checked ? 0 : n || 0));
+            p.innerHTML = 'المتبقي <bdi dir="ltr">' + fmt(b) + "</bdi> " + esc(items[A.i].u) + (n ? '، بعدها <b dir="ltr" class="' + (z < 0 ? "is-low" : "") + '">' + fmt(z) + "</b>" : "");
+        };
+        var choose = function (i) {
+            A.i = i; a.value = items[i].n; sug.hidden = true; a.setAttribute("aria-expanded", "false"); $("ktAU").textContent = items[i].u; $("ktAU").classList.add("is-set");
+            if (v === "in") { $("ktAutoL").hidden = !can("add"); $("ktAuto").checked = !!same[i]; }
+            hint(); q.focus();
+        };
+        var fresh = function () { root.ktItem("", clean(a.value), choose); };
+        var show = function () {
+            var t = norm(a.value), rank = function (i) { return HA[v][i] ? HA[v][i].c : 0; };
+            found = Object.keys(items).filter(function (i) { return norm(items[i].n).indexOf(t) !== -1; }).sort(function (x, y) { return (t ? (norm(items[x].n).indexOf(t) ? 1 : 0) - (norm(items[y].n).indexOf(t) ? 1 : 0) : 0) || rank(y) - rank(x) || (items[x].n < items[y].n ? -1 : 1); }).slice(0, 8);
+            var exact = found.some(function (i) { return norm(items[i].n) === t; }); at = 0;
+            sug.innerHTML = found.map(function (i, n) { return '<button type="button" tabindex="-1" data-i="' + i + '"' + (n ? "" : ' class="is-at"') + "><b>" + esc(items[i].n) + '</b><span><bdi dir="ltr">' + fmt(T[i].bal) + "</bdi> " + esc(items[i].u) + "</span></button>"; }).join("") + (t && !exact ? '<button type="button" tabindex="-1" class="is-add">' + svg("plus") + "إضافة «" + esc(clean(a.value)) + "» مادة جديدة</button>" : "");
+            var r1 = a.getBoundingClientRect(), r2 = $("ktBody").getBoundingClientRect(), w = Math.max(r1.width, Math.min(300, r2.width));
+            sug.style.top = r1.bottom - r2.top + 4 + "px"; sug.style.width = w + "px"; sug.style.left = Math.max(0, r1.right - r2.left - w) + "px"; sug.hidden = !sug.innerHTML; a.setAttribute("aria-expanded", String(!sug.hidden));
+        };
+        date();
+        $("ktD").addEventListener("change", function () { A.d = this.value && this.value <= today() ? this.value : today(); date(); });
+        a.addEventListener("input", function () { A.i = ""; $("ktAU").textContent = "تلقائي"; $("ktAU").classList.remove("is-set"); if (v === "in") $("ktAutoL").hidden = true; hint(); show(); });
+        a.addEventListener("focus", function () { if (!A.i) show(); });
+        a.addEventListener("keydown", function (e) {
+            if (e.key === "Escape") { sug.hidden = true; return; }
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); var l = sug.children; if (!l.length || sug.hidden) return; l[at].classList.remove("is-at"); at = (at + (e.key === "ArrowDown" ? 1 : l.length - 1)) % l.length; l[at].classList.add("is-at"); return; }
+            if ((e.key === "Enter" || (e.key === "Tab" && !e.shiftKey)) && !A.i && norm(a.value)) { e.preventDefault(); if (found[at]) choose(found[at]); else fresh(); }
+        });
+        // ضغطة اللمس لا تسحب المؤشر من الخانة قبل الاختيار
+        sug.addEventListener("mousedown", function (e) { e.preventDefault(); });
+        sug.addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; if (b.dataset.i) choose(b.dataset.i); else { sug.hidden = true; fresh(); } });
+        q.addEventListener("input", hint); if (v === "in") $("ktAuto").addEventListener("change", hint);
+        f.addEventListener("submit", async function (e) {
+            e.preventDefault(); if (saving) return;
+            if (!A.i) { var ex = Object.keys(items).find(function (i) { return norm(items[i].n) === norm(a.value); }); if (ex) A.i = ex; else { msg("اختر المادة من القائمة أول.", "error"); a.focus(); show(); return; } }
+            var n = parseQty(q.value), i = A.i; if (!n) { msg(n === null ? "الكمية مو رقم صحيح." : "اكتب الكمية.", "error"); q.focus(); return; }
+            if (!guard(function () {}, "add")) return;
+            if (v === "out" && overdraw(i, n)) return;
+            var id = "s" + Date.now().toString(36), x = { i: i, q: n, n: $("ktNote") ? clean($("ktNote").value) : "" }, ops = [{ d: A.d, t: v, id: id, v: x }], auto = v === "in" && $("ktAuto").checked;
+            if (v === "in") { x.e = $("ktE").value || ""; if (auto) ops.push({ d: A.d, t: "out", id: id, v: { i: i, q: n, n: "" } }); }
+            saving = true; $("ktSubmit").disabled = true;
+            try {
+                await write(ops); log("add", "المطبخ، " + AR[v] + " " + dmy(A.d) + ": " + items[i].n + " " + fmt(n) + " " + items[i].u);
+                msg("انضاف: " + items[i].n + " " + fmt(n) + " " + items[i].u + (auto ? "، وانضاف للمصروف هم" : ""));
+                if (st.view === v && $("ktAdd")) {
+                    st.fresh = id; A.i = ""; st.q = $("ktSearch").value = ""; if (st.month && st.month !== A.d.slice(0, 7)) st.month = $("ktPick").value = "";
+                    a.value = q.value = ""; if ($("ktNote")) $("ktNote").value = ""; if (v === "in") { $("ktE").value = ""; $("ktAuto").checked = false; $("ktAutoL").hidden = true; }
+                    $("ktAU").textContent = "تلقائي"; $("ktAU").classList.remove("is-set"); hint(); rows(); a.focus();
+                }
+            } catch (x2) { console.error("kitchen add", x2); msg(why(x2), "error"); }
+            saving = false; if ($("ktSubmit")) $("ktSubmit").disabled = false;
+        });
+    }
+    // تعديل سطر أو مسحه
+    function editLine(d, t, l) {
+        var x = (((months[d.slice(0, 7)] || {}).d || {})["d" + d.slice(8)] || {})[t]; x = x && x[l]; if (!x) return;
+        var it = items[x.i], ed = can("edit"), dis = ed ? "" : " disabled";
+        var o = modal(it.n, '<p class="kt-sum"><span>' + { in: "المشتريات", out: "المصروف", ret: "الراجع" }[t] + '</span><span>المتبقي <b dir="ltr">' + fmt(T[x.i].bal) + "</b> " + esc(it.u) + '</span></p><div class="p-dates"><label>الكمية (' + esc(it.u) + ')<input id="ktEQ" inputmode="decimal" autocomplete="off" value="' + x.q + '"' + dis + '></label><label>التاريخ<input type="date" id="ktED" max="' + today() + '" value="' + d + '"' + dis + "></label></div>" +
+            '<label>' + (t === "out" ? "رقم القائمة أو الجهة" : "ملاحظات") + '<input id="ktEN" maxlength="80"' + (t === "out" ? ' list="ktDests"' : "") + ' value="' + esc(x.n || "") + '"' + dis + "></label>" + (t === "in" ? '<label>تاريخ الانتهاء<input type="date" id="ktEE" value="' + esc(x.e || "") + '"' + dis + "></label>" : "") + '<p class="kt-err" id="ktErr" role="alert"></p><button type="button" class="kt-link" id="ktEC">كل حركات المادة</button>',
+            (ed ? '<button class="kt-btn">حفظ</button>' : "") + (can("delete") ? '<button type="button" class="kt-btn is-quiet is-del" id="ktEX">مسح السطر</button>' : ""));
+        var run = async function (ops, act, text) {
+            if (saving) return; saving = true;
+            try { await write(ops); log(act, "المطبخ، " + AR[t] + " " + dmy(d) + ": " + it.n + " " + text); root.ktClose(); st.fresh = act === "edit" ? ops[ops.length - 1].id : ""; rows(); msg(act === "edit" ? "تم التعديل" : "انمسح السطر"); }
+            catch (e) { console.error("kitchen edit", e); if ($("ktErr")) $("ktErr").textContent = why(e); }
+            saving = false;
+        };
+        $("ktEC").onclick = function () { root.ktCard(x.i); };
+        if ($("ktEX")) $("ktEX").onclick = function () { if (guard(function () {}, "delete") && root.confirm("تمسح " + it.n + " " + fmt(x.q) + " " + it.u + " من " + AR[t] + " بيوم " + dmy(d) + "؟")) run([{ d: d, t: t, id: l, v: null }], "delete", fmt(x.q)); };
+        o.firstChild.addEventListener("submit", function () {
+            if (!ed) return;
+            var n = parseQty($("ktEQ").value), nd = $("ktED").value, v = { i: x.i, q: n, n: clean($("ktEN").value) };
+            if (!n || !nd || nd > today()) { $("ktErr").textContent = !n ? "الكمية لازم تكون رقم أكبر من صفر." : "اختر تاريخ لحد اليوم."; return; }
+            if (!guard(function () {}, "edit") || overdraw(x.i, t === "out" ? n - x.q : x.q - n)) return;
+            if (t === "in") v.e = $("ktEE").value || "";
+            // نقل لتاريخ ثاني: معرّف جديد حتى ما يغطي سطر موجود بذاك اليوم
+            if (nd === d) run([{ d: d, t: t, id: l, v: v }], "edit", fmt(x.q) + " صارت " + fmt(n)); else { var id = "s" + Date.now().toString(36); run([{ d: d, t: t, id: l, v: null }, { d: nd, t: t, id: id, v: v }], "edit", "انتقلت إلى " + dmy(nd)); }
+        });
+        if (ed) { $("ktEQ").focus(); $("ktEQ").select(); }
     }
     // الجهات المكتوبة سابقاً، الأكثر استعمالاً أولاً
     function dests() {
         var c = {}; days.forEach(function (d) { Object.keys(d.out).forEach(function (l) { var n = d.out[l].n; if (n) c[n] = (c[n] || 0) + 1; }); });
         return Object.keys(c).sort(function (a, b) { return c[b] - c[a]; }).slice(0, 30).map(function (n) { return '<option value="' + esc(n) + '">'; }).join("");
     }
-    root.ktStep = function (n) { root.ktGo(shift(st.date, n)); };
-    root.ktGo = function (d) { d = d || today(); if (d > today()) d = today(); st.date = d; st.q = ""; hab(); if (st.view !== "day") { st.view = "day"; draw(); } else { $("ktSearch").value = ""; sheet(); } };
-    root.ktType = function (t) { st.type = t; st.q = ""; $("ktSearch").value = ""; hab(); sheet(); };
+    // ---------- الإحصائيات ----------
+    var SPANS = [["1", "اليوم"], ["7", "7 أيام"], ["m", "هذا الشهر"], ["", "الكل"]];
+    root.ktSpan = function (v) { st.span = v; draw(); };
+    function statView(b) {
+        var from = st.span === "1" ? today() : st.span === "7" ? shift(today(), -6) : st.span === "m" ? today().slice(0, 7) + "-01" : "", s = spend(items, days, from), low = Object.keys(items).filter(function (i) { return use[i] > 0 && !same[i] && Math.floor(T[i].bal / use[i]) <= 3; }).sort(function (x, y) { return T[x].bal / use[x] - T[y].bal / use[y]; });
+        var bars = function (title, l, unit) {
+            return '<section class="kt-panel s-box"><h3>' + title + "</h3>" + l.slice(0, 8).map(function (x) { return '<div class="s-row"><div><span>' + esc(x.n) + "</span><b>" + fmt(x.q) + " " + esc(unit) + '</b></div><i style="width:' + Math.max(2, Math.round(x.q / l[0].q * 100)) + '%"></i></div>'; }).join("") + (l.length > 8 ? '<p class="s-more">و' + (l.length - 8) + " غيرها</p>" : "") + "</section>";
+        };
+        b.innerHTML = '<div class="s-seg">' + SPANS.map(function (x) { return '<button type="button" aria-pressed="' + (st.span === x[0]) + '" onclick="ktSpan(\'' + x[0] + "')\">" + x[1] + "</button>"; }).join("") + '</div><div class="s-nums"><div><b>' + s.days + "</b><span>يوم مسجل</span></div><div><b>" + s.count + "</b><span>مادة انصرفت</span></div><div><b" + (low.length ? ' class="is-low"' : "") + ">" + low.length + "</b><span>قربت تخلص</span></div></div>" +
+            (low.length ? '<section class="kt-panel s-box"><h3>قربت تخلص</h3>' + low.slice(0, 10).map(function (i) { var n = Math.max(0, Math.floor(T[i].bal / use[i])); return '<div class="s-low"><span>' + esc(items[i].n) + '</span><b><bdi dir="ltr">' + fmt(T[i].bal) + "</bdi> " + esc(items[i].u) + "</b><small>" + (T[i].bal <= 0 ? "خلصت" : n === 0 ? "أقل من يوم" : n === 1 ? "تكفي يوم" : n === 2 ? "تكفي يومين" : "تكفي " + n + " أيام") + "</small></div>"; }).join("") + (low.length > 10 ? '<p class="s-more">و' + (low.length - 10) + " غيرها برصيد المواد</p>" : "") + "</section>" : "") +
+            s.units.slice(0, 4).map(function (u) { return bars("أكثر صرف بوحدة " + esc(u.u), u.list, u.u); }).join("") + (s.dests.length ? bars("أكثر الجهات استلاماً", s.dests, "حركة") : "") + (s.count ? "" : '<p class="kt-empty">ماكو مصروف بهاي الفترة.</p>');
+    }
 
-    // أسطر الجدول: مواد اليوم + المعتادة؛ ومع البحث كل المواد المطابقة
-    function buildRows() {
-        var S = saved(st.date, st.type), D = dr(st.date, st.type), L = {}, map = {}, q = norm(st.q);
-        Object.keys(S).forEach(function (id) { L[id] = { i: S[id].i, q: String(S[id].q), n: S[id].n || "", e: S[id].e || "" }; });
-        Object.keys(D).forEach(function (id) { L[id] = Object.assign({}, L[id], D[id]); });
-        Object.keys(L).forEach(function (id) { var x = L[id]; if (items[x.i]) (map[x.i] = map[x.i] || []).push(Object.assign({ id: id }, x)); });
-        var rank = function (i) { return H[i] ? H[i].c : 0; }, ids;
-        if (q) ids = Object.keys(items).filter(function (i) { return norm(items[i].n).indexOf(q) !== -1; }).sort(function (a, b) { var x = norm(items[a].n).indexOf(q) ? 1 : 0, y = norm(items[b].n).indexOf(q) ? 1 : 0; return x - y || rank(b) - rank(a) || (items[a].n < items[b].n ? -1 : 1); }).slice(0, 25);
-        else {
-            var usual = can("add") ? Object.keys(H).filter(function (i) { return items[i] && !items[i].x && H[i].c >= (st.type === "out" ? 4 : 3); }) : [];
-            if (!usual.length && can("add")) usual = Object.keys(items).slice(0, 60);
-            ids = usual.concat(Object.keys(map).filter(function (i) { return usual.indexOf(i) === -1; })).sort(function (a, b) { return rank(b) - rank(a) || (items[a].n < items[b].n ? -1 : 1); });
-        }
-        return ids.map(function (i) {
-            // السطر الأساسي أولاً، ثم الجهات الإضافية
-            var ls = (map[i] || []).sort(function (a, b) { return (a.n ? 1 : 0) - (b.n ? 1 : 0) || (a.id < b.id ? -1 : 1); });
-            if (!ls.length || (ls[0].n && ls[0].id[0] !== "m")) ls.unshift({ id: "m" + i, i: i, q: "", n: "", e: "" });
-            return { i: i, lines: ls };
-        });
+    // ---------- إرسال PDF ليوم أو أكثر عبر نافذة المشاركة ----------
+    function sendDays() { var f = $("ktFrom").value, t = $("ktTo").value; return f && t && f <= t ? days.filter(function (d) { return d.date >= f && d.date <= t; }) : []; }
+    root.ktSend = function () {
+        var o = modal("إرسال PDF بالواتساب", '<div class="s-seg" id="ktQuick">' + [["اليوم", 0, 0], ["أمس", 1, 1], ["اليوم وأمس", 1, 0]].map(function (x) { return '<button type="button" data-f="' + shift(today(), -x[1]) + '" data-t="' + shift(today(), -x[2]) + '" onclick="ktDays(this.dataset.f,this.dataset.t)">' + x[0] + "</button>"; }).join("") +
+            '</div><div class="p-dates"><label>من يوم<input type="date" id="ktFrom" max="' + today() + '" onchange="ktDays()"></label><label>إلى يوم<input type="date" id="ktTo" max="' + today() + '" onchange="ktDays()"></label></div><p id="ktCount" role="status"></p>', '<button type="button" class="kt-btn" id="ktGo" onclick="ktPdf()">إرسال</button><button type="button" class="kt-btn is-quiet" onclick="ktClose()">رجوع</button>');
+        var d = isMove() && st.add.d ? st.add.d : today(); root.ktDays(d, d); return o;
+    };
+    root.ktDays = function (f, t) {
+        if (f) { $("ktFrom").value = f; $("ktTo").value = t; }
+        f = $("ktFrom").value; t = $("ktTo").value;
+        document.querySelectorAll("#ktQuick button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.f === f && b.dataset.t === t); });
+        var l = sendDays(), n = l.length ? rangeTable(items, l, f, t).length : 0; $("ktGo").disabled = !n;
+        $("ktCount").textContent = f > t ? "تاريخ البداية بعد النهاية." : n ? "بالملف " + n + (n < 11 && n > 2 ? " مواد" : " مادة") + (l.length > 1 ? " من " + (l.length === 2 ? "يومين مسجلين" : l.length + (l.length < 11 ? " أيام مسجلة" : " يوم مسجل")) : "") : "ماكو حركات محفوظة بهذا التاريخ.";
+    };
+    function pdfModel(f, t) {
+        var l = sendDays(), z = function (v) { return v ? fmt(v) : ""; }, sec = function (a, b, head) { return { heading: head, columns: ["المادة", "الوحدة", "الوارد", "المصروف", "الراجع", "الرصيد"], rows: rangeTable(items, days, a, b).map(function (x) { return [items[x.i].n, items[x.i].u, z(x.in), z(x.out), z(x.ret), fmt(x.bal)]; }) }; };
+        var S = l.length <= 7 ? l.map(function (d) { return sec(d.date, d.date, dayName(d.date) + " " + dmy(d.date)); }) : [sec(f, t, "مجموع الفترة")], notes = [];
+        l.forEach(function (d) { TYPES.forEach(function (k) { Object.keys(d[k]).forEach(function (id) { var x = d[k][id]; if (x.n && items[x.i]) notes.push([dmy(d.date), AR[k], items[x.i].n, fmt(x.q), items[x.i].u, x.n]); }); }); });
+        if (notes.length) S.push({ heading: "الجهات والملاحظات", columns: ["التاريخ", "الحركة", "المادة", "الكمية", "الوحدة", "الجهة أو الملاحظة"], rows: notes });
+        return { title: "حركة مخزن المطبخ — " + (f === t ? dayName(f) + " " + dmy(f) : dmy(f) + " إلى " + dmy(t)), subtitle: "الرصيد محسوب لنهاية " + (l.length <= 7 ? "كل يوم" : "الفترة"), sections: S.filter(function (s) { return s.rows.length; }) };
     }
-    function sheet() {
-        var t = st.type, p = $("ktSheet"), w = can("add");
-        $("ktDate").value = st.date; $("ktDate").max = today(); $("ktDayName").textContent = dayName(st.date);
-        $("ktNext").disabled = st.date >= today(); $("ktToday").hidden = st.date === today();
-        rowsNow = buildRows();
-        var note = { in: "المواد اللي وصلت اليوم", out: "المواد اللي طلعت للمطبخ", ret: "المواد اللي رجعت للمخزن" }[t], full = rowsNow.length;
-        p.className = "kt-panel is-" + t;
-        p.innerHTML = '<div class="kt-cols"><span>المادة</span><span>الكمية</span><span>آخر مرة</span><span>الرصيد</span><span>' + (t === "in" ? "ينصرف كله اليوم" : "") + "</span></div>" + rowsNow.map(rowHtml).join("") +
-            (!full ? '<p class="kt-empty">' + (st.q ? "ماكو مادة بهذا الاسم." : note + " تطلع هنا. ابحث عن المادة من فوق.") + "</p>" : "") +
-            (st.q && w && !Object.keys(items).some(function (i) { return norm(items[i].n) === norm(st.q); }) ? '<button type="button" class="kt-new" onclick="ktItem()">' + svg("plus") + "إضافة «" + esc(st.q.trim()) + "» مادة جديدة</button>" : "") +
-            (!st.q && full ? '<p class="kt-tip">أي مادة ثانية ابحث عنها من فوق.</p>' : "");
-        status();
-    }
-    function rowHtml(r) {
-        var x = items[r.i], h = H[r.i], t = st.type;
-        return '<div class="kt-row" data-i="' + r.i + '">' + r.lines.map(function (l, n) { return lineHtml(r, l, n, x, h, t); }).join("") + "</div>";
-    }
-    function lineHtml(r, l, n, x, h, t) {
-        var old = !!saved(st.date, t)[l.id], ro = !(old ? can("edit") : can("add")), auto = l.id[0] === "a", first = !n, hasOut = !!saved(st.date, "out")["a" + r.i];
-        var extra = "";
-        if (t === "in" && first) {
-            var on = l.a !== undefined ? l.a : hasOut;
-            extra = '<label class="kt-check"><input type="checkbox" class="a"' + (on ? " checked" : "") + (ro ? " disabled" : "") + "><span>ينصرف كله اليوم</span></label>" + (l.e || l.xe ? '<label class="kt-exp">الانتهاء <input type="date" class="e" value="' + esc(l.e) + '"' + (ro ? " disabled" : "") + "></label>" : ro ? "" : '<button type="button" class="kt-link" data-act="exp">تاريخ انتهاء</button>');
-        } else if (auto) extra = '<span class="kt-auto">من وارد اليوم</span>';
-        else if (l.n || !first) extra = '<input class="n" list="ktDests" maxlength="80" placeholder="' + (t === "out" ? "لمن؟ مثلاً: سكن اطباء" : "ملاحظة") + '" aria-label="الجهة أو الملاحظة" value="' + esc(l.n) + '"' + (ro ? " disabled" : "") + ">";
-        else if (t === "out" && !ro) extra = '<button type="button" class="kt-link" data-act="dest">جهة ثانية</button>';
-        return '<div class="kt-line" data-l="' + esc(l.id) + '">' + (first ? "<b>" + esc(x.n) + "</b>" : '<b class="is-sub">' + esc(x.n) + "</b>") +
-            '<span class="kt-q"><input class="q" placeholder=" " inputmode="decimal" autocomplete="off" aria-label="كمية ' + esc(x.n) + '" value="' + esc(l.q === "0" ? "" : l.q) + '"' + (ro || auto ? " disabled" : "") + "><small>" + esc(x.u) + "</small></span>" +
-            "<span class=\"kt-last\">" + (first && h ? (ro ? fmt(h.last) : '<button type="button" data-act="last" title="' + dmy(h.at) + '" aria-label="نفس آخر مرة ' + fmt(h.last) + '">' + fmt(h.last) + "</button>") : "") + "</span>" +
-            '<span class="kt-bal">' + (first ? balHtml(r.i) : "") + '</span><span class="kt-extra">' + extra + "</span></div>";
-    }
-    function balHtml(i) { var b = balance(i); return '<i class="' + (b < 0 ? "is-bad" : b ? "" : "is-zero") + '">' + fmt(b) + "</i>"; }
-    function status() {
-        document.querySelectorAll(".kt-seg button").forEach(function (b) {
-            var k = b.dataset.k, s = saved(st.date, k), D = dr(st.date, k), seen = {};
-            Object.keys(s).forEach(function (id) { if (!D[id] || parseQty(D[id].q) !== 0) seen[s[id].i] = 1; });
-            Object.keys(D).forEach(function (id) { if (parseQty(D[id].q)) seen[D[id].i] = 1; });
-            b.setAttribute("aria-pressed", k === st.type); b.lastElementChild.textContent = Object.keys(seen).length || "";
-        });
-        var n = changes(st.date), bar = $("ktSave"); bar.hidden = !n;
-        bar.firstElementChild.textContent = n + (n === 1 ? " تغيير" : " تغييرات") + " بيوم " + dmy(st.date) + " بعدها ما محفوظة";
-    }
-    function onInput(e) {
-        var ln = e.target.closest(".kt-line"); if (!ln) return;
-        var i = ln.parentNode.dataset.i, id = ln.dataset.l, c = e.target.classList, p = { i: i };
-        if (c.contains("q")) {
-            p.q = e.target.value; e.target.classList.toggle("is-bad", parseQty(p.q) === null);
-            // أول كتابة لوارد مادة تنصرف عادةً بنفس اليوم: يتأشر تلقائياً
-            var box = ln.querySelector(".a");
-            if (box && !saved(st.date, "in")[id] && (dr(st.date, "in")[id] || {}).a === undefined && same[i] && parseQty(p.q)) { box.checked = true; p.a = true; }
-        } else if (c.contains("a")) p.a = e.target.checked; else if (c.contains("n")) p.n = e.target.value; else if (c.contains("e")) p.e = e.target.value; else return;
-        setDraft(id, p);
-        ln.parentNode.querySelector(".kt-bal").innerHTML = balHtml(i); status();
-    }
-    function onKey(e) {
-        if (!e.target.matches("input.q, input.n") || ["Enter", "ArrowDown", "ArrowUp"].indexOf(e.key) === -1) return;
-        if (e.target.matches(".n") && e.key !== "Enter") return;
-        e.preventDefault();
-        var s = $("ktSearch");
-        if (e.key === "Enter" && norm(st.q)) { st.q = s.value = ""; sheet(); s.focus(); return; }
-        var all = Array.prototype.slice.call(document.querySelectorAll("#ktSheet input.q:not(:disabled)")), at = all.indexOf(e.target.matches(".q") ? e.target : e.target.closest(".kt-line").querySelector(".q")), to = all[at + (e.key === "ArrowUp" ? -1 : 1)];
-        if (to) to.focus(); else if (e.key === "Enter") s.focus();
-    }
-    document.addEventListener("click", function (e) {
-        var b = e.target.closest && e.target.closest("#ktSheet [data-act]"); if (!b) return;
-        var ln = b.closest(".kt-line"), row = ln.parentNode, i = row.dataset.i, id = ln.dataset.l, f = ln.querySelector(".q");
-        if (b.dataset.act === "last") { f.value = String(H[i].last); f.dispatchEvent(new Event("input", { bubbles: true })); return; }
-        if (b.dataset.act === "exp") { setDraft(id, { i: i, q: f.value, xe: 1 }); redraw(i); var x = row = document.querySelector('.kt-row[data-i="' + i + '"] .e'); if (x) x.focus(); return; }
-        var nid = "s" + Date.now().toString(36); setDraft(nid, { i: i, q: "", n: "" }); redraw(i);
-        document.querySelector('.kt-line[data-l="' + nid + '"] .q').focus();
-    });
-    function redraw(i) { rowsNow = buildRows(); var r = rowsNow.find(function (x) { return x.i === i; }), el = document.querySelector('#ktSheet .kt-row[data-i="' + i + '"]'); if (r && el) el.outerHTML = rowHtml(r); status(); }
-    root.ktUndo = function () { if (!root.confirm("تمسح اللي كتبته وبعده ما محفوظ بيوم " + dmy(st.date) + "؟")) return; delete draft[st.date]; keep(); sheet(); };
-
-    root.ktSave = async function () {
-        if (saving) return;
-        var date = st.date, all = {}, need = {}, bad = "", touched = {};
-        TYPES.forEach(function (t) {
-            all[t] = changed(date, t);
-            all[t].forEach(function (c) {
-                if (c.q === null) bad = bad || items[c.x.i].n + " (" + AR[t] + ")";
-                need[!c.old ? "add" : c.q === 0 ? "delete" : "edit"] = 1; touched[c.x.i] = 1;
-            });
-        });
-        if (bad) { msg("الكمية مو رقم صحيح: " + bad, "error"); return; }
-        var acts = Object.keys(need); if (!acts.length) return;
-        for (var a = 0; a < acts.length; a++) if (!guard(root.ktSave, acts[a])) return;
-        var neg = Object.keys(touched).filter(function (i) { return balance(i) < 0 && balance(i) < T[i].bal; });
-        if (neg.length && !root.confirm("المصروف أكثر من الموجود:\n" + neg.map(function (i) { return items[i].n + ": الرصيد يصير " + fmt(balance(i)); }).join("\n") + "\nتريد تحفظها هيج؟")) return;
-        saving = true; $("ktSaveBtn").disabled = true;
-        try {
-            if (typeof navigator !== "undefined" && navigator.onLine === false) throw new Error("offline");
-            var fs = await getFs(), m = date.slice(0, 7), k = "d" + date.slice(8), up = { s: 1, by: me() }, so = saved(date, "out"), next = {};
-            TYPES.forEach(function (t) { next[t] = Object.assign({}, saved(date, t)); });
-            var put = function (t, id, v) { (up[t] = up[t] || {})[id] = v || fs.deleteField(); if (v) next[t][id] = v; else delete next[t][id]; };
-            TYPES.forEach(function (t) {
-                all[t].forEach(function (c) {
-                    var x = c.x, v = { i: x.i, q: c.q, n: clean(x.n) }; if (t === "in") v.e = x.e || "";
-                    put(t, c.id, c.q ? v : null);
-                    if (t === "in") { var on = x.a !== undefined ? x.a : !!so["a" + x.i]; if (on && c.q) put("out", "a" + x.i, { i: x.i, q: c.q, n: "" }); else if (so["a" + x.i]) put("out", "a" + x.i, null); }
-                });
-            });
-            var d = {}; d[k] = up;
-            await fs.setDoc(fs.doc(root.firebaseDb, COL, m), { month: m, d: d, updatedAt: fs.serverTimestamp() }, { merge: true });
-            var M = months[m] || (months[m] = { month: m, d: {} }); M.d = M.d || {}; M.d[k] = Object.assign({ s: 1, by: up.by }, next);
-            var n = all.in.length + all.out.length + all.ret.length;
-            delete draft[date]; keep(); reindex(); sheet(); msg("تم حفظ " + n + (n === 1 ? " مادة" : " مواد"));
-            log(need.add ? "add" : need.edit ? "edit" : "delete", "مخزن المطبخ " + dmy(date) + ": " + TYPES.filter(function (t) { return all[t].length; }).map(function (t) { return AR[t] + " " + all[t].length; }).join("، "));
-        } catch (e) { console.error("kitchen save", e); msg(why(e), "error"); if ($("ktSaveBtn")) $("ktSaveBtn").disabled = false; }
-        saving = false; if ($("ktSaveBtn")) $("ktSaveBtn").disabled = false;
+    root.ktPdf = function () {
+        var f = $("ktFrom").value, t = $("ktTo").value, b = $("ktGo"); if (!sendDays().length) return;
+        b.disabled = true; b.textContent = "جارٍ التجهيز…";
+        root.ReportKit.pdf(pdfModel(f, t), "مخزن المطبخ " + f + (f === t ? "" : " إلى " + t)).then(root.ktClose, function (e) { console.error(e); msg("تعذر إنشاء ملف PDF", "error"); root.ktClose(); });
     };
 
     // ---------- الرصيد ----------
     function stockRows() {
-        var q = norm(st.bq), soon = {}; expiring(days, T, shift(today(), 60)).forEach(function (x) { if (!soon[x.i]) soon[x.i] = x; });
+        var q = norm(st.q), soon = {}; expiring(days, T, shift(today(), 60)).forEach(function (x) { if (!soon[x.i]) soon[x.i] = x; });
         var list = Object.keys(items).map(function (i) { var t = T[i], u = use[i] || 0; return { i: i, n: items[i].n, u: items[i].u, t: t, d: u > 0 && t.bal > 0 ? Math.floor(t.bal / u) : null, e: soon[i] }; });
         var F = { "": function (x) { return x.t.bal !== 0; }, low: function (x) { return x.t.bal > 0 && x.d !== null && x.d <= 3; }, neg: function (x) { return x.t.bal < 0; }, exp: function (x) { return !!x.e; }, all: function () { return true; } };
         var out = { count: {}, list: [] }; Object.keys(F).forEach(function (k) { out.count[k] = list.filter(F[k]).length; });
-        out.list = list.filter(function (x) { return q ? norm(x.n).indexOf(q) !== -1 : F[st.bf](x); }).sort(function (a, b) {
-            if (st.bf === "exp") return a.e.e < b.e.e ? -1 : 1;
-            return (a.t.bal < 0 ? 0 : 1) - (b.t.bal < 0 ? 0 : 1) || (use[b.i] || 0 ? 1 : 0) - (use[a.i] || 0 ? 1 : 0) || a.n.localeCompare(b.n, "ar");
-        });
+        out.list = list.filter(function (x) { return (!q || norm(x.n).indexOf(q) !== -1) && (st.cat === null || catOf(x.i) === st.cat) && F[st.bf](x); }).sort(function (a, b) { return st.bf === "exp" ? (a.e.e < b.e.e ? -1 : 1) : +a.i.slice(1) - +b.i.slice(1); });
         return out;
     }
-    function stockView(b) {
-        b.innerHTML = '<div class="kt-bar"><div class="kt-chips" id="ktChips"></div><input type="search" id="ktBq" autocomplete="off" aria-label="بحث عن مادة" placeholder="ابحث عن مادة">' + (can("add") ? '<button type="button" class="kt-btn is-quiet" onclick="ktItem()">مادة جديدة</button>' : "") + '</div><div class="kt-panel"><table class="kt-table"><thead><tr><th>المادة</th><th>الوحدة</th><th>أول المدة</th><th>الوارد</th><th>المصروف</th><th>الراجع</th><th>المتبقي</th><th>يكفي تقريباً</th></tr></thead><tbody id="ktStock"></tbody></table></div><p class="kt-tip">«يكفي تقريباً» محسوب من معدل الصرف بآخر 30 يوم مسجل.</p>';
-        var s = $("ktBq"); s.value = st.bq; s.addEventListener("input", function () { st.bq = s.value; stock(); });
-        stock();
-    }
-    function stock() {
-        var r = stockRows(), C = [["", "الموجود"], ["low", "قرب يخلص"], ["neg", "ناقص بالحساب"], ["exp", "قرب تنتهي صلاحيته"], ["all", "كل المواد"]];
-        $("ktChips").innerHTML = C.map(function (c) { return '<button type="button" aria-pressed="' + (st.bf === c[0]) + '" onclick="ktFilter(\'' + c[0] + "')\">" + c[1] + " <i>" + r.count[c[0]] + "</i></button>"; }).join("");
-        $("ktStock").innerHTML = r.list.map(function (x) {
-            var t = x.t, n = function (v) { return "<td" + (v ? "" : ' class="is-zero"') + ">" + fmt(v) + "</td>"; };
-            return '<tr tabindex="0" role="button" onclick="ktCard(\'' + x.i + "')\" onkeydown=\"if(event.key==='Enter')this.click()\"><td>" + esc(x.n) + "</td><td>" + esc(x.u) + "</td>" + n(t.open) + n(t.in) + n(t.out) + n(t.ret) + '<td class="kt-left' + (t.bal < 0 ? " is-bad" : "") + '"><b dir="ltr">' + fmt(t.bal) + "</b></td><td class=\"kt-days" + (x.d !== null && x.d <= 3 ? " is-low" : "") + '">' + (st.bf === "exp" && x.e ? fmt(x.e.q) + " " + (x.e.e < today() ? "انتهى " : "ينتهي ") + dmy(x.e.e) : x.d === null ? "" : x.d < 1 ? "أقل من يوم" : x.d === 1 ? "يوم" : x.d === 2 ? "يومين" : x.d <= 10 ? x.d + " أيام" : x.d + " يوم") + "</td></tr>";
-        }).join("") || '<tr><td colspan="8" class="kt-empty">ماكو مواد هنا.</td></tr>';
-    }
-    root.ktFilter = function (f) { st.bf = f; st.bq = $("ktBq").value = ""; stock(); };
-
-    // ---------- السجل: كل أيام الشهر، حتى اليوم المنسي يبين ----------
-    function logView(b) {
-        var ms = Object.keys(months).concat(today().slice(0, 7), st.month).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort().reverse(), by = {}, y = +st.month.slice(0, 4), mo = +st.month.slice(5), n = new Date(y, mo, 0).getDate(), first = days.length ? days[0].date : today(), h = "";
-        days.forEach(function (d) { by[d.date] = d; });
-        for (var i = n; i >= 1; i--) {
-            var date = st.month + "-" + pad(i), d = by[date]; if (date > today() || (date < first && !d)) continue;
-            h += '<tr tabindex="0" role="button" onclick="ktGo(\'' + date + "')\" onkeydown=\"if(event.key==='Enter')this.click()\"" + (d ? "" : ' class="is-miss"') + "><td><b>" + dmy(date) + "</b> " + dayName(date) + "</td>" + (d ? ["in", "out", "ret"].map(function (t) { var c = Object.keys(d[t]).length; return '<td class="' + (c ? "is-" + t : "is-zero") + '">' + c + "</td>"; }).join("") + "<td>" + esc(d.by || "") + "</td>" : '<td colspan="4">ما مسجل بيه شي</td>') + "</tr>";
-        }
-        b.innerHTML = '<div class="kt-bar"><select id="ktMonth" aria-label="الشهر" onchange="ktMonthPick(this.value)">' + ms.map(function (m) { return '<option value="' + m + '"' + (m === st.month ? " selected" : "") + ">" + monthName(m) + "</option>"; }).join("") + '</select></div><div class="kt-panel"><table class="kt-table is-log"><thead><tr><th>اليوم</th><th>الوارد</th><th>المصروف</th><th>الراجع</th><th>سجّله</th></tr></thead><tbody>' + (h || '<tr><td colspan="5" class="kt-empty">ماكو أيام مسجلة بهذا الشهر.</td></tr>') + '</tbody></table></div><p class="kt-tip">الأرقام عدد الحركات. اضغط على اليوم حتى تشوفه أو تعدله. <button type="button" class="kt-link" onclick="ktOpenOld()">سجل المطبخ السابق بالموقع</button></p>';
-    }
-    root.ktMonthPick = function (m) { st.month = m; draw(); };
-
     // ---------- النوافذ ----------
     function modal(title, body, foot) {
         root.ktClose();
@@ -438,7 +473,7 @@
         o.addEventListener("keydown", function (e) { if (e.key === "Escape") root.ktClose(); });
         o.addEventListener("click", function (e) { if (e.target === o) root.ktClose(); });
         o.firstChild.addEventListener("submit", function (e) { e.preventDefault(); });
-        document.body.appendChild(o); return o;
+        document.body.appendChild(o); o.querySelector("header button").focus(); return o;
     }
     root.ktClose = function () { var o = $("ktOverlay"); if (o) o.remove(); };
     // بطاقة المادة: آخر حركاتها
@@ -449,21 +484,26 @@
             mv.map(function (m) { return "<tr><td>" + dmy(m[0]) + '</td><td><span class="kt-kind is-' + m[1] + '">' + AR[m[1]] + "</span></td><td><b>" + fmt(m[2].q) + "</b></td><td>" + esc([m[2].n, m[2].e ? "ينتهي " + dmy(m[2].e) : ""].filter(Boolean).join("، ")) + "</td></tr>"; }).join("") + "</tbody></table>" + (mv.length >= 60 ? '<p class="kt-tip">آخر الحركات فقط.</p>' : ""),
             can("edit") ? '<button type="button" class="kt-btn is-quiet" onclick="ktItem(\'' + i + "')\">تعديل المادة</button>" : "");
     };
-    root.ktItem = function (id) {
-        if (!guard(function () { root.ktItem(id); }, id ? "edit" : "add")) return;
-        var x = id ? items[id] : { n: st.view === "day" ? clean(st.q) : clean(st.bq), u: "عدد", o: "" }, units = Object.keys(items).map(function (k) { return items[k].u; }).concat(["عدد", "كيلو", "كارتون", "كيس", "باكيت", "طبقة", "علبة", "رولة", "لتر"]).filter(function (u, n, a) { return a.indexOf(u) === n; });
-        var o = modal(id ? "تعديل المادة" : "مادة جديدة", '<label>اسم المادة<input id="ktN" maxlength="80" value="' + esc(x.n) + '"></label><label>الوحدة<select id="ktU">' + units.concat(units.indexOf(x.u) < 0 ? [x.u] : []).map(function (u) { return "<option" + (u === x.u ? " selected" : "") + ">" + esc(u) + "</option>"; }).join("") + '</select></label><label>رصيد أول المدة<input id="ktO" inputmode="decimal" value="' + esc(x.o || "") + '"></label><p class="kt-err" id="ktErr" role="alert"></p>',
+    // يرجع معرّف المادة إذا انحفظت، وإلا يعرض السبب عبر fail
+    async function saveItem(id, cat, name, unit, open, fail) {
+        var n = clean(name), op = parseQty(open), dup = Object.keys(items).find(function (k) { return k !== id && norm(items[k].n) === norm(n); });
+        if (!n || dup || op === null) { fail(!n ? "اكتب اسم المادة." : dup ? "هاي المادة موجودة: " + items[dup].n : "رصيد أول المدة لازم يكون رقم."); return ""; }
+        if (!guard(function () {}, id ? "edit" : "add")) return "";
+        var k = id || "k" + (Object.keys(items).reduce(function (m, z) { return Math.max(m, +z.slice(1) || 0); }, 0) + 1), v = { n: n, u: unit, o: op, c: cat, f: 1 }, up = {}; up[k] = v;
+        try {
+            var fs = await getFs(); await fs.setDoc(fs.doc(root.firebaseDb, META, "items"), { m: up, updatedAt: fs.serverTimestamp() }, { merge: true });
+            items[k] = v; log(id ? "edit" : "add", "مادة مطبخ: " + n); reindex(); msg("تم حفظ المادة"); return k;
+        } catch (e) { console.error("kitchen item", e); fail(why(e)); return ""; }
+    }
+    root.ktItem = function (id, name, then) {
+        if (!guard(function () { root.ktItem(id, name, then); }, id ? "edit" : "add")) return;
+        var x = id ? items[id] : { n: name || "", u: "عدد", o: "" };
+        var o = modal(id ? "تعديل المادة" : "مادة جديدة", '<label>اسم المادة<input id="ktN" maxlength="80" value="' + esc(x.n) + '"></label><label>الصنف<select id="ktC">' + catOptions(x.c || (st.view === "info" || st.view === "main" ? st.cat : "")) + '</select></label><label>الوحدة<select id="ktU">' + units().map(function (u) { return "<option" + (u === x.u ? " selected" : "") + ">" + esc(u) + "</option>"; }).join("") + '</select></label><label>رصيد أول المدة<input id="ktO" inputmode="decimal" value="' + esc(x.o || "") + '"></label><p class="kt-err" id="ktErr" role="alert"></p>',
             '<button class="kt-btn">حفظ المادة</button><button type="button" class="kt-btn is-quiet" onclick="ktClose()">رجوع</button>');
         o.firstChild.addEventListener("submit", async function () {
-            var n = clean($("ktN").value), op = parseQty($("ktO").value), dup = Object.keys(items).find(function (k) { return k !== id && norm(items[k].n) === norm(n); });
-            if (!n || dup || op === null) { $("ktErr").textContent = !n ? "اكتب اسم المادة." : dup ? "هاي المادة موجودة: " + items[dup].n : "رصيد أول المدة لازم يكون رقم."; return; }
-            var k = id || "k" + (Object.keys(items).reduce(function (m, z) { return Math.max(m, +z.slice(1) || 0); }, 0) + 1), v = { n: n, u: $("ktU").value, o: op, f: 1 }, up = {}; up[k] = v;
-            try {
-                var fs = await getFs(); await fs.setDoc(fs.doc(root.firebaseDb, META, "items"), { m: up, updatedAt: fs.serverTimestamp() }, { merge: true });
-                items[k] = v; log(id ? "edit" : "add", "مادة مطبخ: " + n); root.ktClose(); reindex();
-                if (st.view === "day" && !id && $("ktSheet")) { st.q = $("ktSearch").value = n; sheet(); var f = document.querySelector("#ktSheet .q"); if (f) f.focus(); } else { st.q = st.view === "day" ? n : ""; draw(); }
-                msg("تم حفظ المادة");
-            } catch (e) { console.error("kitchen item", e); $("ktErr").textContent = why(e); }
+            if (saving) return; saving = true;
+            var k = await saveItem(id, $("ktC").value, $("ktN").value, $("ktU").value, $("ktO").value, function (t) { if ($("ktErr")) $("ktErr").textContent = t; }); saving = false;
+            if (!k) return; root.ktClose(); if (then) then(k); else draw();
         });
         $("ktN").focus();
     };
@@ -497,7 +537,7 @@
             b.set(fs.doc(db, META, "items"), { m: list, updatedAt: fs.serverTimestamp() }, { merge: true });
             Object.keys(mix).forEach(function (m) { b.set(fs.doc(db, COL, m), Object.assign({ updatedAt: fs.serverTimestamp() }, mix[m])); });
             await b.commit();
-            items = list; Object.assign(months, mix); pending = null; reindex(); st.view = "stock"; root.ktClose(); draw(); msg("تمت إضافة الملف");
+            items = list; Object.assign(months, mix); pending = null; reindex(); st.view = "main"; root.ktClose(); draw(); msg("تمت إضافة الملف");
             log("add", "مخزن المطبخ من Excel: " + (only ? Object.keys(list).length + " مادة" : p.days.length + " يوم"));
         } catch (e) { console.error("kitchen import save", e); $("ktDo").disabled = false; msg(why(e), "error"); }
     };
@@ -509,14 +549,15 @@
             var K = Object.keys(items), mv = function (t) { var o = []; days.forEach(function (d) { Object.keys(d[t]).forEach(function (l) { var x = d[t][l]; if (items[x.i]) o.push([dt(d.date), items[x.i].n, items[x.i].u, x.q, x.n || ""].concat(t === "in" ? [x.e ? dt(x.e) : ""] : [])); }); }); return o; };
             add("المخزن", ["المادة", "الوحدة", "رصيد أول المدة", "الوارد", "المصروف", "الراجع", "المتبقي"], K.map(function (i) { var t = T[i]; return [items[i].n, items[i].u, t.open, t.in, t.out, t.ret, t.bal]; }), []);
             add("الراجع", ["التاريخ", "المادة", "الوحدة", "الكمية", "ملاحظات"], mv("ret"), [0]); add("المصروف", ["التاريخ", "المادة", "الوحدة", "الكمية", "الجهة"], mv("out"), [0]);
-            add("المشتريات", ["التاريخ", "المادة", "الوحدة", "الكمية", "ملاحظات", "تاريخ الانتهاء"], mv("in"), [0, 5]); add("معلومات", ["المادة", "الوحدة", "رصيد أول المدة"], K.map(function (i) { return [items[i].n, items[i].u, items[i].o || 0]; }), []);
+            add("المشتريات", ["التاريخ", "المادة", "الوحدة", "الكمية", "ملاحظات", "تاريخ الانتهاء"], mv("in"), [0, 5]); add("معلومات", ["المادة", "الوحدة", "رصيد أول المدة", "الصنف"], K.map(function (i) { return [items[i].n, items[i].u, items[i].o || 0, catOf(i) ? CATN[catOf(i)] : ""]; }), []);
             wb.Workbook = { Views: [{ RTL: true }] }; X.writeFile(wb, "kitchen-store_" + today() + ".xlsx");
         } catch (e) { console.error(e); msg("تعذر إنشاء ملف Excel", "error"); }
     };
     root.ktPrint = function () {
-        if (st.view === "day") {
-            var col = ["ت", "المادة", "الكمية", "الوحدة", "الجهة أو الملاحظة"];
-            root.ReportKit.print({ title: "حركة مخزن المطبخ", subtitle: dayName(st.date) + " " + dmy(st.date), sections: TYPES.map(function (t) { var s = saved(st.date, t); return { heading: AR[t], columns: col, rows: Object.keys(s).map(function (l, n) { var x = s[l]; return [n + 1, items[x.i].n, fmt(x.q), items[x.i].u, x.n || ""]; }) }; }) });
-        } else root.ReportKit.print({ title: "رصيد مخزن المطبخ", subtitle: days.length ? "لحد " + dmy(days[days.length - 1].date) : "", sections: [{ heading: "المواد", columns: ["المادة", "الوحدة", "أول المدة", "الوارد", "المصروف", "الراجع", "المتبقي"], rows: stockRows().list.map(function (x) { var t = x.t; return [x.n, x.u, fmt(t.open), fmt(t.in), fmt(t.out), fmt(t.ret), fmt(t.bal)]; }) }] });
+        if (isMove()) {
+            // المعروض حالياً؛ وبلا شهر أو بحث: آخر يوم مسجل
+            var l = lines(st.view); if (!st.month && !st.q && l.length) { var d0 = l[0].d; l = l.filter(function (r) { return r.d === d0; }); }
+            root.ReportKit.print({ title: "مخزن المطبخ — " + SHEETS.filter(function (s) { return s[0] === st.view; })[0][1], subtitle: st.month ? monthName(st.month) : l.length && !st.q ? dayName(l[0].d) + " " + dmy(l[0].d) : st.q, sections: [{ heading: "الحركات", columns: COLS[st.view], rows: l.map(function (r) { var x = r.x, a = [dmy(r.d), items[x.i].n, items[x.i].u, fmt(x.q)]; if (st.view !== "ret") a.push(x.n || ""); if (st.view === "in") a.push(x.e ? dmy(x.e) : ""); return a; }) }] });
+        } else root.ReportKit.print({ title: "رصيد مخزن المطبخ", subtitle: days.length ? "لحد " + dmy(days[days.length - 1].date) : "", sections: byCat(stockRows().list).map(function (g) { return { heading: CATN[g.c], columns: ["المادة", "الوحدة", "أول المدة", "الوارد", "المصروف", "الراجع", "المتبقي"], rows: g.list.map(function (x) { var t = x.t; return [x.n, x.u, fmt(t.open), fmt(t.in), fmt(t.out), fmt(t.ret), fmt(t.bal)]; }) }; }) });
     };
 })(typeof window !== "undefined" ? window : this);

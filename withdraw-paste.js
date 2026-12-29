@@ -35,9 +35,9 @@
     }
 
     // ---------- الكلمات المعروفة ----------
-    var UNITS = { "قطعه": "قطعة", "متر": "متر", "م": "متر", "كغم": "كغم", "كيلو": "كغم", "لتر": "لتر", "علبه": "علبة", "كارتون": "كارتون", "كارتونه": "كارتون", "رول": "رول", "كيس": "كيس", "باكيت": "باكيت", "باكيتات": "باكيت", "سيت": "سيت", "طن": "طن", "سطل": "سطل", "بطل": "بطل", "درزن": "درزن", "عدد": "عدد" };
+    var UNITS = { "قطعه": "قطعة", "متر": "متر", "م": "متر", "كغم": "كغم", "كيلو": "كغم", "لتر": "لتر", "علبه": "علبة", "كارتون": "كارتون", "كارتونه": "كارتون", "رول": "رول", "كيس": "كيس", "باكيت": "باكيت", "باكيتات": "باكيت", "سيت": "سيت", "طن": "طن", "سطل": "سطل", "بطل": "بطل", "درزن": "درزن", "بند": "بند", "عدد": "عدد" };
     var MEASURE = { "ملم": 1, "سم": 1, "انج": 1, "واط": 1, "امبير": 1, "فولت": 1 };   // قياس من اسم المادة، مو كمية
-    var DESTS = [["اداره مقر المستشفي", "إدارة مقر المستشفى"], ["اداره المقر", "إدارة مقر المستشفى"], ["اداره المستشفي", "إدارة المستشفى"], ["المطبخ"], ["المطعم"], ["المحرقه", "المحرقة"], ["الاستشاريه", "الاستشارية"], ["استشاريه", "الاستشارية"], ["استشاري", "الاستشارية"], ["الاستشاري", "الاستشارية"], ["الصيانه", "الصيانة"], ["الحدائق"], ["الكفتيريا"], ["الكافتريا", "الكفتيريا"], ["الطوارئ"], ["قسم الطوارئ"], ["العمليات"], ["المختبر"], ["الصيدليه", "الصيدلية"], ["الاشعه", "الأشعة"], ["الردهات"], ["التنظيف"], ["الكهرباء"], ["الميكانيك"]];
+    var DESTS = [["اداره مقر المستشفي", "إدارة مقر المستشفى"], ["اداره المقر", "إدارة المقر"], ["اداره المستشفي", "إدارة المستشفى"], ["المطبخ"], ["المطعم"], ["المحرقه", "المحرقة"], ["الاستشاريه", "الاستشارية"], ["استشاريه", "الاستشارية"], ["استشاري", "الاستشارية"], ["الاستشاري", "الاستشارية"], ["الصيانه", "الصيانة"], ["الحدائق"], ["الكفتيريا"], ["الكافتريا", "الكفتيريا"], ["الطوارئ"], ["قسم الطوارئ"], ["العمليات"], ["المختبر"], ["الصيدليه", "الصيدلية"], ["الاشعه", "الأشعة"], ["الردهات"], ["التنظيف"], ["الكهرباء"], ["الميكانيك"]];
     var PLACE = /^(حمام|حمامات|غرفه|صاله|ردهه|طابق|الطابق|بنايه|البنايه|البوابه|ممر|سطح)$/;
     var COLOR = /^(اسود|اصفر|احمر|ازرق|اخضر|ابيض|رصاصي|برتقالي|شفاف)$/;
     var SKIP = /^(لم يتم ادراج|تم حذف هذه الرساله|لقد حذفت|لقد ازلت|لقد انشات|الرسائل والمكالمات|.{0,50} اضاف |.*(غادر|omitted$|end-to-end encrypted))/;
@@ -159,7 +159,16 @@
         var p = (ctx.people || []).find(function (x) { return person(x) === person(receiver); }); if (p) receiver = p;
 
         var hasQty = out.some(function (o) { return o.qty !== null; }), hasKnown = false;
+        // «قاصر بطل ... خاولي مسح جام عدد 1»: اسمان مسجلان ملصوقان = مادتان، والعدد للأخيرة
+        out = out.reduce(function (all, o) {
+            for (var k = 2; k < o.w.length - 1; k++) {
+                var a = known(o.w.slice(0, k).join(" "), items), b = known(o.w.slice(k).join(" "), items);
+                if (a && a.exact && b && b.exact) return all.concat({ w: o.w.slice(0, k), qty: null, unit: "" }, { w: o.w.slice(k), qty: o.qty, unit: o.unit });
+            }
+            return all.concat(o);
+        }, []);
         var list = out.map(function (o) {
+            if (!o.unit && o.w.length > 1 && norm(o.w[0]) === "بند") o = { w: o.w.slice(1), qty: o.qty, unit: "بند" };
             var name = tidy(o.w), k = known(name, items), r = { name: name, qty: o.qty, unit: o.unit || "عدد" };
             if (k && k.many) warn.push("«" + name + "» ممكن " + k.many.slice(0, 3).map(function (i) { return "«" + i.name + "»"; }).join(" أو ") + "، اختار الاسم");
             else if (k) {
@@ -180,25 +189,36 @@
 
     // ---------- المسجل قبل ----------
     function mins(t) { return t ? +t.slice(0, 2) * 60 + +t.slice(3) : null; }
-    function sameItems(a, b) {
-        if (a.length !== b.length) return false;
-        var rest = b.slice();
-        return a.every(function (i) {
-            var k = rest.findIndex(function (j) { var x = words(i.name), y = words(j.name); return (i.qty === null || i.qty === j.qty) && (inside(x, y) || inside(y, x)); });
-            if (k < 0) return false; rest.splice(k, 1); return true;
-        });
-    }
-    // يضيف لكل حركة same: { row, sure }. كل حركة مسجلة تتطابق مع رسالة وحدة فقط، فسحبتان متشابهتان ما يصيرن وحدة.
+    function sameItem(i, j) { var x = words(i.name), y = words(j.name); return (i.qty === null || i.qty === j.qty) && (inside(x, y) || inside(y, x)); }
+    // اسمان مكتوبان وما بيناتهم كلمة مشتركة = شخصان
+    function sameWho(a, b) { if (!a || !b) return true; var y = person(b).split(" "); return person(a).split(" ").some(function (w) { return w.length > 2 && y.indexOf(w) >= 0; }); }
+    // المقارنة مادة مادة، لأن رسالة وحدة ممكن تكون مسجلة بعدة حركات. كل مادة مسجلة تنحسب لرسالة وحدة فقط.
+    // same: { row, sure } إذا كل الرسالة مسجلة (sure = نفس اليوم والوقت). وإذا قسم منها فقط، تبقى الناقصة وينذكر المسجل بـ warn.
     function match(list, rows, timeOf) {
         var used = {}, T = timeOf || function (r) { return r.time || ""; };
-        function kindOf(r) { return r.kind === "in" ? "in" : "take"; }
         function gap(m, r) { var a = mins(m.time), b = mins(T(r)); return a === null || b === null ? 9999 : Math.abs(a - b); }
+        function find(m, i, sure, taken) {
+            var best = null;
+            rows.forEach(function (r) {
+                if ((r.kind === "in" ? "in" : "take") !== m.kind || (m.date && r.date !== m.date) || (sure && (!m.date || gap(m, r) > 5)) || !sameWho(m.receiver, r.receiver)) return;
+                r.items.forEach(function (j, n) {
+                    var key = r.id + "|" + n; if (used[key] || taken[key] || !sameItem(i, j)) return;
+                    var c = { key: key, row: r, gap: gap(m, r), exact: norm(i.name) === norm(j.name) ? 0 : 1 };
+                    if (!best || c.row.date > best.row.date || (c.row.date === best.row.date && (c.gap - best.gap || c.exact - best.exact) < 0)) best = c;
+                });
+            });
+            return best;
+        }
         [true, false].forEach(function (sure) {
             list.forEach(function (m) {
-                if (m.same) return;
-                var c = rows.filter(function (r) { return !used[r.id] && kindOf(r) === m.kind && (!m.date || r.date === m.date) && sameItems(m.items, r.items) && (!sure || (m.date && gap(m, r) <= 5)); })
-                    .sort(function (a, b) { return a.date === b.date ? gap(m, a) - gap(m, b) : a.date < b.date ? 1 : -1; })[0];
-                if (c) { m.same = { row: c, sure: sure }; used[c.id] = 1; }
+                if (m.same || (!sure && m.part)) return;
+                var taken = {}, hit = m.items.map(function (i) { var c = find(m, i, sure, taken); if (c) taken[c.key] = 1; return c; }), got = hit.filter(Boolean);
+                if (!got.length || (!sure && got.length < hit.length)) return;
+                Object.keys(taken).forEach(function (k) { used[k] = 1; });
+                if (got.length === hit.length) { m.same = { row: got[0].row, sure: sure }; return; }
+                m.part = m.items.filter(function (i, n) { return hit[n]; });
+                m.items = m.items.filter(function (i, n) { return !hit[n]; });
+                m.warn = m.warn.concat("من نفس الرسالة مسجل قبل: " + m.part.map(function (i) { return i.name; }).join("، "));
             });
         });
         return list;

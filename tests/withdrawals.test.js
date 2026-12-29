@@ -30,3 +30,5 @@ assert.deepEqual(C.ofStore(so, "مخزن  المقيم").map(r => r.id), ["1"]);
 const old = C.fromMaterial("x", { item: " دهن ", unit: "لتر", quantity: "7", actionType: "withdraw", actionDate: "2026-10-01", notes: "س" }, "القاعة");
 assert.deepEqual([old.id, old.kind, old.date, old.store, old.items[0]], ["m:x", "take", "2026-10-01", "القاعة", { name: "دهن", qty: 7, unit: "لتر" }]);
 assert.equal(C.fromMaterial("x", { quantity: "0", actionDate: "2026-10-01" }, "القاعة"), null); assert.equal(C.fromMaterial("x", { quantity: 1 }, "القاعة"), null);
+const sx = C.stats([{ kind: "take", receiver: "احمد", items: [{ name: "دهن", qty: 2, unit: "لتر" }, { name: "كفوف", qty: 5, unit: "عدد" }] }, { kind: "take", receiver: "أحمد", items: [{ name: "دهن", qty: 1.5, unit: "لتر" }] }, { kind: "take", receiver: "", items: [{ name: "كفوف", qty: 1, unit: "باكيت" }] }, { kind: "in", receiver: "س", items: [{ name: "دهن", qty: 9, unit: "لتر" }] }]);
+assert.deepEqual([sx.count, sx.items[0], sx.items.length, sx.people], [3, { name: "دهن", unit: "لتر", times: 2, qty: 3.5 }, 3, [{ name: "احمد", times: 2 }]]);

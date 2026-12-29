@@ -9,4 +9,7 @@ const e = { "2025-12": { d: { d09: { s: 1, in: { mk1: { i: "k1", q: 9 } } } } } 
 const dd = [1, 2, 3].map(n => ({ date: "2026-01-0" + n, in: { a: { i: "k", q: 5 }, b: { i: "z", q: 5 } }, out: { a: { i: "k", q: 5 } }, ret: {} })); assert.deepEqual(K.sameDay(dd, "2026-01-09"), { k: true });
 assert.deepEqual(K.expiring([{ in: { a: { i: "k", q: 5, e: "2026-02-01" } } }, { in: { a: { i: "k", q: 4, e: "2027-02-01" } } }], { k: { bal: 6 } }, "2026-03-01").map(x => x.q), [2]);
 const bo = K.balancesOnly(f); assert.deepEqual([bo.items.k1.o, bo.items.k3.o, bo.neg], [6, 0, ["برغر -2"]]);
+const it2 = { a: { n: "رز", u: "كيلو", o: 10 }, b: { n: "خس", u: "عدد", o: 0 } }, d2 = [{ date: "2026-01-01", in: { x: { i: "a", q: 5 } }, out: { y: { i: "a", q: 3 } }, ret: {} }, { date: "2026-01-02", in: { x: { i: "b", q: 4 } }, out: { y: { i: "a", q: 6, n: "سكن" } }, ret: { z: { i: "a", q: 1 } } }];
+assert.deepEqual(K.rangeTable(it2, d2, "2026-01-01", "2026-01-01"), [{ i: "a", in: 5, out: 3, ret: 0, bal: 12 }]); assert.equal(K.rangeTable(it2, d2, "2026-01-02", "2026-01-02").find(x => x.i === "a").bal, 7);
+const sp = K.spend(it2, d2, ""); assert.deepEqual([sp.days, sp.count, sp.units, sp.dests], [2, 1, [{ u: "كيلو", list: [{ n: "رز", q: 8 }] }], [{ n: "سكن", q: 1 }]]);
 console.log("kitchen: ok");

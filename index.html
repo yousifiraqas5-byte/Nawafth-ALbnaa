@@ -62,6 +62,11 @@ content="default"
 
   <link
     rel="stylesheet"
+    href="medical-ui.css"
+  >
+
+  <link
+    rel="stylesheet"
     href="medwaste.css"
   >
 
@@ -86,6 +91,8 @@ content="default"
 <link rel="stylesheet" href="engineer-reports.css">
 <link rel="stylesheet" href="attendance.css">
 <link rel="stylesheet" href="kitchen.css">
+<link rel="stylesheet" href="lifts.css">
+<link rel="stylesheet" href="plan3d.css">
 <link rel="stylesheet" href="inventory-ui.css">
 <link rel="stylesheet" href="tasks-ui.css">
 <link rel="stylesheet" href="polish.css">
@@ -2376,6 +2383,31 @@ content="default"
   <button
     type="button"
     class="main-card"
+    onclick="openLifts()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon gray">🛗</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>المصاعد</h3>
+
+      <p>الحالة والأعطال والصيانة الدورية</p>
+
+    </div>
+
+  </button>
+
+
+  <button
+    type="button"
+    class="main-card"
     onclick="openMechanics()"
   >
 
@@ -2423,6 +2455,31 @@ content="default"
   </button>
 
 
+  <button
+    type="button"
+    class="main-card"
+    onclick="openPlan3d()"
+  >
+
+    <div class="card-top">
+
+      <div class="main-icon gray">🧊</div>
+
+      <div class="card-arrow">←</div>
+
+    </div>
+
+    <div class="card-text">
+
+      <h3>مجسم المستشفى</h3>
+
+      <p>الطابق الأرضي والأول ثلاثي الأبعاد</p>
+
+    </div>
+
+  </button>
+
+
   
 
 
@@ -2449,7 +2506,7 @@ content="default"
 
       <h3>النظام</h3>
 
-      <p>المشتريات والتقارير وجدول الدوام</p>
+      <p>المشتريات والتقارير وجدول الدوام وأعمال EMS</p>
 
     </div>
 
@@ -3360,7 +3417,20 @@ content="default"
       >
         📋 Device Inventory
       </button>
+
+      <button
+        type="button"
+        id="medicalStatsBtn"
+        class="device-inventory-btn"
+        aria-expanded="false"
+        aria-controls="medicalStats"
+        onclick="toggleMedicalStats()"
+      >
+        📊 Statistics
+      </button>
     </section>
+
+    <section id="medicalStats" hidden></section>
 
     <!-- FAULT REGISTRATION FORM (existing workflow, English labels) -->
     <section
@@ -3401,7 +3471,7 @@ content="default"
           </div>
 
           <div class="fault-field">
-            <label for="faultSerial">Serial Number <span class="required-mark">*</span></label>
+            <label for="faultSerial">Serial Number (optional)</label>
             <input type="text" id="faultSerial" class="medical-input" placeholder="Enter the device serial number" autocomplete="off" oninput="clearFaultFieldError(this)">
             <span id="error-faultSerial" class="field-error"></span>
           </div>
@@ -4719,10 +4789,6 @@ content="default"
         <div class="card-top"><div class="main-icon green">💧</div><div class="card-arrow">←</div></div>
         <div class="card-text"><h3>معالجة المياه</h3><p>الفلاتر والملح والمواد الكيميائية</p></div>
       </button>
-      <button type="button" class="main-card" onclick="openEms()">
-        <div class="card-top"><div class="main-icon gray">🛠️</div><div class="card-arrow">←</div></div>
-        <div class="card-text"><h3>أعمال EMS</h3><p>سجل الأعمال اليومية</p></div>
-      </button>
     </section>
     </div>
 
@@ -4784,6 +4850,12 @@ content="default"
     #hospitalBuildingsPage .hb-head-icon { width:54px; height:54px; flex-shrink:0; display:flex; align-items:center; justify-content:center; border-radius:17px; background:#e2f0e9; font-size:28px; }
     #hospitalBuildingsPage .hb-head h2 { margin:0; font-size:23px; font-weight:850; color:var(--hb-dark); }
     #hospitalBuildingsPage .hb-head p { margin:4px 0 0; font-size:12px; color:var(--hb-muted); }
+    #hospitalBuildingsPage .hb-3d { display:flex; align-items:center; gap:12px; width:calc(100% - 32px); margin:0 16px 12px; padding:12px 14px; border:1px solid #bfe0cf; border-radius:15px; background:#eef8f3; font:inherit; text-align:right; cursor:pointer; box-sizing:border-box; }
+    #hospitalBuildingsPage .hb-3d-ico { font-size:26px; }
+    #hospitalBuildingsPage .hb-3d-t { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+    #hospitalBuildingsPage .hb-3d-t b { font-size:15px; color:var(--hb-dark); }
+    #hospitalBuildingsPage .hb-3d-t small { font-size:12px; color:#66736c; }
+    #hospitalBuildingsPage .hb-3d-go { padding:9px 14px; border-radius:11px; background:var(--hb-green); color:#fff; font-size:13px; font-weight:800; white-space:nowrap; }
     #hospitalBuildingsPage .hb-floors { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:0 16px 12px; }
     #hospitalBuildingsPage .hb-floor { display:flex; flex-direction:column; gap:4px; padding:13px 12px; border:1px solid var(--hb-border); border-top:4px solid #cbd5e1; border-radius:15px; background:#fff; text-align:right; font:inherit; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,.05); }
     #hospitalBuildingsPage .hb-floor.is-active { border-top-color:var(--hb-green); outline:2px solid var(--hb-green); }
@@ -4850,6 +4922,11 @@ content="default"
       </div>
     </header>
 
+    <button type="button" class="hb-3d perm-card" onclick="openPlan3d()">
+      <span class="hb-3d-ico">🧊</span>
+      <span class="hb-3d-t"><b>مجسم المستشفى</b><small>الطابق الأرضي والأول ثلاثي الأبعاد</small></span>
+      <span class="hb-3d-go">فتح ←</span>
+    </button>
     <div id="hbState" class="hb-state" hidden></div>
     <div class="hb-floors" id="hbFloors"></div>
     <div class="hm" id="hbMap" hidden></div>
@@ -5916,7 +5993,7 @@ content="default"
     <div class="navigation"><button type="button" onclick="goHome()">→ الرئيسية</button></div>
     <section class="intro">
       <h2>النظام</h2>
-      <p>المشتريات والتقارير وجدول الدوام</p>
+      <p>المشتريات والتقارير وجدول الدوام وأعمال EMS</p>
     </section>
     <section class="main-grid">
 <button
@@ -5988,6 +6065,10 @@ content="default"
     </div>
 
   </button>
+      <button type="button" class="main-card" onclick="openEms()">
+        <div class="card-top"><div class="main-icon gray">🛠️</div><div class="card-arrow">←</div></div>
+        <div class="card-text"><h3>أعمال EMS</h3><p>سجل الأعمال اليومية</p></div>
+      </button>
     </section>
   </main>
 
@@ -6046,6 +6127,20 @@ content="default"
     <div id="kitchenContent"></div>
   </main>
 
+  <!-- ELEVATORS (المصاعد) -->
+
+  <main id="liftsPage" class="page">
+    <div class="navigation"><button type="button" onclick="goHome()">→ الرئيسية</button></div>
+    <div id="liftsContent"></div>
+  </main>
+
+  <!-- مجسم المستشفى -->
+
+  <main id="plan3dPage" class="page">
+    <div class="navigation"><button type="button" id="plan3dBack" onclick="plan3dBack()">→ ابنية المستشفى</button></div>
+    <div id="plan3dContent"></div>
+  </main>
+
   <!-- MEDICAL WASTE (النفايات الطبية) -->
 
   <main
@@ -6072,39 +6167,7 @@ content="default"
 
   <!-- EMS WORK LOG (أعمال EMS — عرض فقط) -->
 
-  <main
-    id="emsPage"
-    class="page"
-  >
-
-<div class="navigation">
-
-  <button
-    type="button"
-    onclick="openMechanics()"
-  >
-    → الميكانيك
-  </button>
-
-</div>
-
-<section class="intro">
-
-  <div class="intro-icon">🛠️</div>
-
-  <div>
-
-    <h2>أعمال EMS</h2>
-
-    <p>سجل الأعمال اليومية وملاحظات المنظومات (للعرض فقط)</p>
-
-  </div>
-
-</section>
-
-<div id="emsContent"></div>
-
-  </main>
+  <main id="emsPage" class="page"><div id="emsContent"></div></main>
 
   <!-- FUEL TANKS (خزانات الكاز) -->
 
@@ -6377,7 +6440,7 @@ FIREBASE
     // ملفات الأقسام الثانوية: تُحمَّل بعد script.js بالتوازي وتُنفَّذ بنفس الترتيب
     window.__lazyDone = false;
     window.__loadLazy = function () {
-      var list = ["oxygen-seed.js", "oxygen-gauge.js", "oxygen.js", "hospital-map-data.js", "hospital-map.js", "electricity-data.js", "electricity.js", "fuel-report.js", "fuel-stats.js", "fuel-deliveries.js", "withdraw-paste.js", "withdrawals.js", "engineer-topics.js", "engineer-reports.js", "attendance.js", "kitchen.js", "water-seed.js", "water.js", "water-report.js", "tasks-ui.js", "ems.js", "medwaste-data.js", "medwaste-stats.js", "medwaste.js", "medwaste-entry.js"];
+      var list = ["oxygen-seed.js", "oxygen-gauge.js", "oxygen.js", "hospital-map-data.js", "hospital-map.js", "electricity-data.js", "electricity.js", "fuel-report.js", "fuel-stats.js", "fuel-deliveries.js", "withdraw-paste.js", "withdrawals.js", "engineer-topics.js", "engineer-reports.js", "attendance.js", "kitchen.js", "lifts.js", "plan3d.js", "water-seed.js", "water.js", "water-report.js", "tasks-ui.js", "ems.js", "medical-ui.js", "medwaste-data.js", "medwaste-stats.js", "medwaste.js", "medwaste-entry.js"];
       var left = list.length;
       var done = function () {
         window.__lazyDone = true;
