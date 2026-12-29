@@ -6,7 +6,8 @@
 .p3-top>*,.p3-bot>*{pointer-events:auto}
 #plan3dContent select,#plan3dContent input,#plan3dContent button{font:inherit;font-size:16px;color:#17302f;background:#fff;border:1px solid #d7dfde;border-radius:10px;min-height:44px;padding:0 12px;margin:0;box-sizing:border-box}
 #p3dep{flex:1.2;min-width:0;max-width:340px}#p3q{flex:1;min-width:0;max-width:240px;text-align:right}
-.p3-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:520px}
+#p3fl{flex:none;width:auto;font-weight:700!important}@media(max-width:560px){.p3-top{flex-wrap:wrap}#p3fl{flex:1 1 40%}#p3dep{flex:1 1 40%}#p3q{flex:1 1 100%;max-width:none}}
+.p3-row [hidden]{display:none}.p3-row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;max-width:520px}
 #plan3dContent .p3-row button{padding:0 4px;font-size:14px;font-weight:700;cursor:pointer}
 #plan3dContent .p3-row button[aria-pressed=true]{background:#14724e;color:#fff;border-color:#14724e}
 #plan3dContent :focus-visible{outline:3px solid #e07a1f;outline-offset:1px}
