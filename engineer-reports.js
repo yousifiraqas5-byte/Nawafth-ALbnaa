@@ -349,7 +349,7 @@
         } finally { st.busy = false; draw(); }
     }
 
-    root.EngReports = {
+    root.EngReports = { unzipText: unzipText,
         Calc: Calc, importFile: importFile,
         show: function () { reset(""); draw(); loadIndex(); },
         back: function () { reset(""); draw(); root.scrollTo(0, 0); },

@@ -302,7 +302,7 @@
         $("withdrawalsContent").innerHTML =
             '<header class="wd-head"><div><h2>' + esc(st.store || "سحب مواد") + '</h2><p>' + (st.store ? "مواد هذا المخزن وكل ما دخله وطلع منه" : "السجل العام لكل المخازن: شنو دخل، وشنو طلع ومنو استلمه") + '</p></div><div class="wd-acts">' +
             (can("add") ? '<button type="button" class="wd-btn" onclick="wdForm(\'take\')">تسجيل سحب</button><button type="button" class="wd-btn is-in" onclick="wdForm(\'in\')">' + (st.store ? "إضافة مواد" : "تسجيل إيداع") + '</button>' : "") +
-            (canPaste() ? '<button type="button" class="wd-btn is-in" onclick="wdPaste()">لصق من الواتساب</button>' : "") +
+            (canPaste() ? '<button type="button" class="wd-btn is-in" onclick="wdPaste()">رسائل الواتساب</button>' : "") +
             '<button type="button" class="wd-btn is-quiet" onclick="wdPrint()">طباعة كشف</button><button type="button" class="wd-btn is-quiet" onclick="wdExcel()">Excel</button></div></header>' +
             '<section class="wd-hero" id="wdHero"></section>' + (st.store ? '<h3 class="wd-h">المواد الموجودة</h3><div id="wdStock"></div><h3 class="wd-h">حركة المواد: السحب والإضافة</h3>' : "") +
             '<div class="wd-tools"><div class="wd-tabs" role="tablist"><button type="button" role="tab" data-t="" onclick="wdTab(\'\')">الكل</button><button type="button" role="tab" data-t="take" onclick="wdTab(\'take\')">سحب</button><button type="button" role="tab" data-t="in" onclick="wdTab(\'in\')">' + (st.store ? "إضافة" : "إيداع") + '</button>' + (st.store ? "" : '<button type="button" role="tab" data-t="items" onclick="wdTab(\'items\')">المواد</button>') + '</div>' +
@@ -450,11 +450,24 @@
         if (!canPaste()) return;
         root.wdClose();
         var o = document.createElement("div"); o.className = "wd-overlay"; o.id = "wdOverlay";
-        o.innerHTML = '<div class="wd-modal" role="dialog" aria-modal="true" aria-labelledby="wdPasteT"><header><h3 id="wdPasteT">لصق من الواتساب</h3><button type="button" class="wd-icon" aria-label="إغلاق" onclick="wdClose()">' + svg("x") + '</button></header><div class="wd-fields">' +
-            '<label>الصق رسالة وحدة أو أكثر<textarea id="wdText" rows="4" placeholder="مثال: بولبرن عربة عدد 8 الصيانة م. محمد مخزن المقيم">' + esc(paste.text) + '</textarea></label><button type="button" class="wd-btn" onclick="wdPasteRead()">قراءة الرسائل</button><div id="wdFound" aria-live="polite"></div></div></div>';
+        o.innerHTML = '<div class="wd-modal" role="dialog" aria-modal="true" aria-labelledby="wdPasteT"><header><h3 id="wdPasteT">رسائل الواتساب</h3><button type="button" class="wd-icon" aria-label="إغلاق" onclick="wdClose()">' + svg("x") + '</button></header><div class="wd-fields">' +
+            '<label class="wd-btn wd-file">اختيار ملف الدردشة<input type="file" accept=".zip,.txt,application/zip,text/plain" onchange="wdPasteFile(this)"></label><label>أو الصق رسالة وحدة أو أكثر<textarea id="wdText" rows="4" placeholder="مثال: بولبرن عربة عدد 8 الصيانة م. محمد مخزن المقيم">' + esc(paste.text) + '</textarea></label><button type="button" class="wd-btn" onclick="wdPasteRead()">قراءة الرسائل</button><div id="wdFound" aria-live="polite"></div></div></div>';
         o.addEventListener("keydown", function (e) { if (e.key === "Escape") root.wdClose(); });
         document.body.appendChild(o);
         if (paste.res) drawPaste(); else $("wdText").focus();
+    };
+    // ملف «تصدير الدردشة» (zip أو txt): ينقرأ بالمتصفح فقط وما ينرفع لأي مكان
+    root.wdPasteFile = async function (input) {
+        var f = input.files && input.files[0]; input.value = "";
+        if (!f) return;
+        try {
+            var buf = await f.arrayBuffer(), h = new Uint8Array(buf.slice(0, 2)), text = h[0] === 0x50 && h[1] === 0x4b ? await root.EngReports.unzipText(buf) : new TextDecoder().decode(buf);
+            if (!$("wdText")) return;
+            $("wdText").value = text; root.wdPasteRead();
+        } catch (e) {
+            console.error("withdrawals chat file", e);
+            if ($("wdFound")) $("wdFound").innerHTML = '<p class="wd-err">' + (e.message === "no-unzip" ? "متصفحك ما يفتح zip. افتح الملف واختار ‎_chat.txt" : "ما انقرأ الملف. اختار ملف تصدير الدردشة من واتساب.") + "</p>";
+        }
     };
     root.wdPasteRead = function () {
         paste.text = $("wdText").value;
