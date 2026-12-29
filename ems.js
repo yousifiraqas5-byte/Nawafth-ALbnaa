@@ -183,7 +183,7 @@
         else if (state.error) body = '<p class="ems-muted">تعذر تحميل البيانات. تأكد من الإنترنت وحاول مرة ثانية.</p><button type="button" class="ems-btn" onclick="emsRetry()">إعادة المحاولة</button>';
         else body = state.tab === "notes" ? notesHtml() : state.tab === "cal" ? calHtml() : state.tab === "stats" ? statsHtml() : '<div id="emsResults"></div>';
         var tabs = state.tab === "notes" ? "" : '<div class="ems-tabs" role="tablist">' + ["works", "cal", "stats", "nosys"].map(function (k) { return '<button type="button" role="tab" aria-selected="' + (state.tab === k) + '" class="ems-btn' + (state.tab === k ? " is-on" : "") + '" onclick="emsSetTab(\'' + k + "')\">" + TITLES[k] + "</button>"; }).join("") + "</div>";
-        host.innerHTML = '<div class="ems">' + sideHtml() + '<div class="ems-main"><header class="ems-top"><button type="button" class="ems-burger" aria-label="القائمة" onclick="emsMenu(true)">' + svg("menu") + "</button><h2>" + TITLES[state.tab] + "</h2><span>شركة نوافذ البناء</span></header>" +
+        host.innerHTML = '<div class="ems">' + sideHtml() + '<div class="ems-main"><header class="ems-top"><button type="button" class="ems-back" onclick="openSystem()">' + svg("back") + 'رجوع</button><button type="button" class="ems-burger" aria-label="القائمة" onclick="emsMenu(true)">' + svg("menu") + "</button><h2>" + TITLES[state.tab] + "</h2><span>شركة نوافذ البناء</span></header>" +
             '<div class="ems-body">' + tabs + (authed() && state.tab !== "notes" ? barHtml() : "") + body + "</div></div></div>";
         if (document.getElementById("emsResults")) renderResults();
     }
