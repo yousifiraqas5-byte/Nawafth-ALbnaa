@@ -18,7 +18,7 @@
     var OPENERS = {
         openStorage: "storage", openWithdrawals: "withdrawals", openKitchen: "kitchen", openFuelTanks: "fuel", openWater: "water", openOxygen: "oxygen", openElectricity: "electricity",
         openEms: "ems", openMedWaste: "medwaste", openMedicalDevices: "medical", openMechanics: "mechanics",
-        openHospitalBuildings: "buildings", openReports: "reports", openPurchases: "purchases", openTasks: "tasks", openAttendance: "attendance", openLifts: "elevators"
+        openHospitalBuildings: "buildings", openReports: "reports", openPurchases: "purchases", openTasks: "tasks", openAttendance: "attendance", openLifts: "elevators", openPlan3d: "plan3d"
     };
 
     var state = {

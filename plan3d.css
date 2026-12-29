@@ -1,0 +1,19 @@
+/* مجسم المستشفى */
+#plan3dContent{position:relative;height:calc(100vh - 96px);height:calc(100dvh - 96px);min-height:420px;margin:0 10px 10px;border-radius:16px;overflow:hidden;background:#e8edec;color:#17302f}
+#p3c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.p3-top,.p3-bot{position:absolute;right:0;left:0;z-index:1;padding:10px;display:flex;gap:8px;pointer-events:none}
+.p3-top{top:0}.p3-bot{bottom:0;flex-direction:column}
+.p3-top>*,.p3-bot>*{pointer-events:auto}
+#plan3dContent select,#plan3dContent input,#plan3dContent button{font:inherit;font-size:16px;color:#17302f;background:#fff;border:1px solid #d7dfde;border-radius:10px;min-height:44px;padding:0 12px;margin:0;box-sizing:border-box}
+#p3dep{flex:1.2;min-width:0;max-width:340px}#p3q{flex:1;min-width:0;max-width:240px;text-align:right}
+.p3-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:520px}
+#plan3dContent .p3-row button{padding:0 4px;font-size:14px;font-weight:700;cursor:pointer}
+#plan3dContent .p3-row button[aria-pressed=true]{background:#14724e;color:#fff;border-color:#14724e}
+#plan3dContent :focus-visible{outline:3px solid #e07a1f;outline-offset:1px}
+.p3-card{background:#fff;border:1px solid #d7dfde;border-radius:12px;padding:10px 14px;max-width:520px;min-height:70px;box-sizing:border-box}
+.p3-card b{display:block;font-size:16px;line-height:1.45}.p3-card span{display:block;color:#5b6f6e;font-size:14px;line-height:1.6}.p3-card bdi{unicode-bidi:isolate}
+.p3-msg{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;font-size:16px;box-sizing:border-box}
+.p3-msg p{margin:0}
+.p3-file{position:relative;display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:12px;background:#14724e;color:#fff;font-weight:700;cursor:pointer;overflow:hidden}
+#plan3dContent .p3-file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;max-width:none;cursor:pointer}
+.p3-file:focus-within{outline:3px solid #e07a1f;outline-offset:2px}
