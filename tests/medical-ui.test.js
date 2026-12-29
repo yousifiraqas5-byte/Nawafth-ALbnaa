@@ -1,0 +1,10 @@
+const assert = require("node:assert/strict"), M = require("../medical-ui.js");
+const has = (r, w) => r.toLowerCase().includes(w.toLowerCase());
+assert.deepEqual(M.find(["Infusion Pump B.Braun", "Syringe Pump", "ECG"], "pump braun", has), ["Infusion Pump B.Braun"]); assert.equal(M.find(["a", "b"], " ", has).length, 2);
+const t = (y, m, d) => +new Date(y, m - 1, d), up = s => s, now = t(2026, 12, 29);
+const F = [{ id: "1", device: "ECG", brand: "GE", location: "ICU", status: "COMPLETE", createdAt: t(2026, 12, 1), completedAt: t(2026, 12, 3) }, { id: "2", device: "ecg ", brand: "", location: "", status: "NEW", createdAt: t(2026, 12, 20) }, { id: "3", device: "Pump", status: "COMPLETE", createdAt: t(2026, 10, 1), completedAt: t(2026, 10, 5) }, { id: "4", device: "Pump", status: "NEW", createdAt: t(2025, 5, 1) }];
+let s = M.faultStats(F, "month", now, up); assert.deepEqual([s.total, s.open, s.done, s.rate, s.avg], [2, 1, 1, 50, 2]); assert.deepEqual(s.devices, [{ name: "ECG", n: 2 }]); assert.equal(s.waiting[0].days, 9);
+s = M.faultStats(F, "", now, up); assert.deepEqual([s.total, s.avg, s.waiting[0].id], [4, 3, "4"]); assert.deepEqual(s.months.map(m => m.n), [0, 0, 0, 1, 0, 2]); assert.equal(M.faultStats(F, "year", now, up).total, 3);
+assert.deepEqual([M.duration(null), M.duration(.25), M.duration(1), M.duration(2.46)], ["—", "6 h", "1 day", "2.5 days"]);
+assert.deepEqual(M.group([{ b: "GE", q: 2 }, { b: "ge", q: 3 }, { b: "" }], x => x.b, x => x.q), [{ name: "GE", n: 5 }]);
+console.log("medical-ui: ok");

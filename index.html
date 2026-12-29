@@ -62,6 +62,11 @@ content="default"
 
   <link
     rel="stylesheet"
+    href="medical-ui.css"
+  >
+
+  <link
+    rel="stylesheet"
     href="medwaste.css"
   >
 
@@ -3360,7 +3365,20 @@ content="default"
       >
         📋 Device Inventory
       </button>
+
+      <button
+        type="button"
+        id="medicalStatsBtn"
+        class="device-inventory-btn"
+        aria-expanded="false"
+        aria-controls="medicalStats"
+        onclick="toggleMedicalStats()"
+      >
+        📊 Statistics
+      </button>
     </section>
+
+    <section id="medicalStats" hidden></section>
 
     <!-- FAULT REGISTRATION FORM (existing workflow, English labels) -->
     <section
@@ -3401,7 +3419,7 @@ content="default"
           </div>
 
           <div class="fault-field">
-            <label for="faultSerial">Serial Number <span class="required-mark">*</span></label>
+            <label for="faultSerial">Serial Number (optional)</label>
             <input type="text" id="faultSerial" class="medical-input" placeholder="Enter the device serial number" autocomplete="off" oninput="clearFaultFieldError(this)">
             <span id="error-faultSerial" class="field-error"></span>
           </div>
@@ -6345,7 +6363,7 @@ FIREBASE
     // ملفات الأقسام الثانوية: تُحمَّل بعد script.js بالتوازي وتُنفَّذ بنفس الترتيب
     window.__lazyDone = false;
     window.__loadLazy = function () {
-      var list = ["oxygen-seed.js", "oxygen-gauge.js", "oxygen.js", "hospital-map-data.js", "hospital-map.js", "electricity-data.js", "electricity.js", "fuel-report.js", "fuel-stats.js", "fuel-deliveries.js", "withdrawals.js", "engineer-topics.js", "engineer-reports.js", "attendance.js", "kitchen.js", "water-seed.js", "water.js", "water-report.js", "tasks-ui.js", "ems.js", "medwaste-data.js", "medwaste-stats.js", "medwaste.js", "medwaste-entry.js"];
+      var list = ["oxygen-seed.js", "oxygen-gauge.js", "oxygen.js", "hospital-map-data.js", "hospital-map.js", "electricity-data.js", "electricity.js", "fuel-report.js", "fuel-stats.js", "fuel-deliveries.js", "withdrawals.js", "engineer-topics.js", "engineer-reports.js", "attendance.js", "kitchen.js", "water-seed.js", "water.js", "water-report.js", "tasks-ui.js", "ems.js", "medical-ui.js", "medwaste-data.js", "medwaste-stats.js", "medwaste.js", "medwaste-entry.js"];
       var left = list.length;
       var done = function () {
         window.__lazyDone = true;

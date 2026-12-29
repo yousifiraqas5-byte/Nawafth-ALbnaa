@@ -4914,7 +4914,6 @@ function resetFaultLocationUI() {
 // الحقول المطلوبة ورسالة التحقق الإنجليزية الخاصة بكل حقل
 const FAULT_REQUIRED_FIELDS = [
     { id: "faultDevice", message: "Device Name is required." },
-    { id: "faultSerial", message: "Serial Number is required." },
     { id: "faultDescription", message: "Fault Description is required." },
     { id: "faultReportedBy", message: "Reported By is required." },
     { id: "faultPriority", message: "Priority is required." },
@@ -5038,6 +5037,8 @@ function closeFaultForm() {
     // مسح حالة التحميل/الخطأ الخاصة بقائمة أجهزة Excel
     const faultDeviceHint = document.getElementById("faultDeviceHint");
     if (faultDeviceHint) faultDeviceHint.innerHTML = "";
+
+    if (window.MedicalUI) window.MedicalUI.sync();
 }
 
 // جلب الأعطال (قراءة أولية)
@@ -5237,6 +5238,7 @@ async function addFault() {
 function renderMedicalDevicesPage() {
     renderDashboard();
     renderFaultsLists();
+    if (window.MedicalUI) window.MedicalUI.stats();
 }
 
 // توحيد قيمة الحالة القادمة من Firestore
