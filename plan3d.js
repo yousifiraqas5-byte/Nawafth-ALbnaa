@@ -64,7 +64,17 @@
         return ready;
     }
     root.plan3dCheckFile = checkFile;
-    root.openPlan3d = function () { showPage("plan3dPage"); return start(); };
+    // المجسم داخل «ابنية المستشفى». من ليست له صلاحية الأبنية يفتحه من الرئيسية ويرجع إليها.
+    function inBuildings() { return !root.permCan || root.permCan("buildings", "view"); }
+    root.plan3dBack = function () {
+        if (!inBuildings()) return root.goHome();
+        var f = document.getElementById("hbFloors");
+        if (f && f.children.length) showPage("hospitalBuildingsPage"); else root.openHospitalBuildings();
+    };
+    root.openPlan3d = function () {
+        var b = document.getElementById("plan3dBack"); if (b) b.textContent = inBuildings() ? "→ ابنية المستشفى" : "→ الرئيسية";
+        showPage("plan3dPage"); return start();
+    };
 
     function build(D) {
     const $=i=>document.getElementById('p3'+i),cv=$('c'),W=()=>cv.clientWidth||1,HH=()=>cv.clientHeight||1;

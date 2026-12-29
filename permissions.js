@@ -267,13 +267,15 @@
         // بعد معرفة الصلاحيات نُظهر الأقسام (قبلها تكون مخفية حتى لا تظهر ثم تختفي)
         if (state.loaded) document.documentElement.classList.add("perms-ready");
 
-        var cards = document.querySelectorAll(".main-card[onclick], .storage-card[onclick]");
+        var cards = document.querySelectorAll(".main-card[onclick], .storage-card[onclick], .perm-card[onclick]");
         var anyVisible = false;
         Array.prototype.forEach.call(cards, function (card) {
             var m = (card.getAttribute("onclick") || "").match(/^\s*([A-Za-z0-9_]+)\s*\(/);
             var section = m && OPENERS[m[1]];
             if (!section) return;                              // بطاقات أخرى (مثل الصلاحيات نفسها) لا تُمسّ
             var ok = window.permCan(section, "view");
+            // المجسم داخل «ابنية المستشفى»؛ بطاقته بالرئيسية تبقى فقط لمن لا يرى الأبنية
+            if (section === "plan3d" && card.classList.contains("main-card") && window.permCan("buildings", "view")) ok = false;
             card.style.display = ok ? "" : "none";
             if (ok && card.closest("#homePage")) anyVisible = true;
         });

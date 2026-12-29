@@ -42,7 +42,7 @@
         { key: "medwaste",  name: "النفايات الطبية",           group: "الأقسام الرئيسية" },
         { key: "medical",   name: "الأجهزة الطبية",            group: "الأقسام الرئيسية" },
         { key: "buildings", name: "أبنية المستشفى",            group: "الأقسام الرئيسية" },
-        { key: "plan3d",    name: "مجسم المستشفى", viewOnly: true, group: "الأقسام الرئيسية" },
+        { key: "plan3d",    name: "مجسم المستشفى (ضمن الأبنية)", viewOnly: true, group: "الأقسام الرئيسية" },
         { key: "tasks",     name: "المهام",                   group: "الأقسام الرئيسية" },
         { key: "elevators", name: "المصاعد",                  group: "الأقسام الرئيسية" },
         { key: "electricity", name: "الكهرباء (والبوردات)",    group: "الكهرباء" },
