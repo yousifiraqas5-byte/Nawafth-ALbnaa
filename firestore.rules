@@ -219,6 +219,18 @@ service cloud.firestore {
       allow create, update: if canWrite('attendance', 'add') || canWrite('attendance', 'edit');
     }
 
+    // المصاعد: وثيقة list للقائمة (تحديث فقط بلا حذف)، وسجل الأعطال والصيانة
+    match /elevators/{documentId} {
+      allow read: if canRead('elevators');
+      allow create, update: if canWrite('elevators', 'add') || canWrite('elevators', 'edit');
+    }
+    match /elevator_log/{documentId} {
+      allow read: if canRead('elevators');
+      allow create: if canWrite('elevators', 'add');
+      allow update: if canWrite('elevators', 'edit');
+      allow delete: if canWrite('elevators', 'delete');
+    }
+
     // المشتريات
     match /purchases/{documentId} {
       allow read: if canRead('purchases');
