@@ -302,6 +302,7 @@
         $("withdrawalsContent").innerHTML =
             '<header class="wd-head"><div><h2>' + esc(st.store || "سحب مواد") + '</h2><p>' + (st.store ? "مواد هذا المخزن وكل ما دخله وطلع منه" : "السجل العام لكل المخازن: شنو دخل، وشنو طلع ومنو استلمه") + '</p></div><div class="wd-acts">' +
             (can("add") ? '<button type="button" class="wd-btn" onclick="wdForm(\'take\')">تسجيل سحب</button><button type="button" class="wd-btn is-in" onclick="wdForm(\'in\')">' + (st.store ? "إضافة مواد" : "تسجيل إيداع") + '</button>' : "") +
+            (canPaste() ? '<button type="button" class="wd-btn is-in" onclick="wdPaste()">لصق من الواتساب</button>' : "") +
             '<button type="button" class="wd-btn is-quiet" onclick="wdPrint()">طباعة كشف</button><button type="button" class="wd-btn is-quiet" onclick="wdExcel()">Excel</button></div></header>' +
             '<section class="wd-hero" id="wdHero"></section>' + (st.store ? '<h3 class="wd-h">المواد الموجودة</h3><div id="wdStock"></div><h3 class="wd-h">حركة المواد: السحب والإضافة</h3>' : "") +
             '<div class="wd-tools"><div class="wd-tabs" role="tablist"><button type="button" role="tab" data-t="" onclick="wdTab(\'\')">الكل</button><button type="button" role="tab" data-t="take" onclick="wdTab(\'take\')">سحب</button><button type="button" role="tab" data-t="in" onclick="wdTab(\'in\')">' + (st.store ? "إضافة" : "إيداع") + '</button>' + (st.store ? "" : '<button type="button" role="tab" data-t="items" onclick="wdTab(\'items\')">المواد</button>') + '</div>' +
@@ -398,26 +399,27 @@
     }
     function dl(id, list) { return '<datalist id="' + id + '">' + list.map(function (x) { return '<option value="' + esc(x) + '">'; }).join("") + "</datalist>"; }
     root.wdEdit = function (id) { var r = rows.find(function (x) { return x.id === id; }); if (r) root.wdForm(isIn(r) ? "in" : "take", id); };
-    root.wdForm = function (kind, id, key) {
-        if (!guard(function () { root.wdForm(kind, id, key); }, id ? "edit" : "add")) return;
+    root.wdForm = function (kind, id, key, fill) {
+        if (!guard(function () { root.wdForm(kind, id, key, fill); }, id ? "edit" : "add")) return;
         var r = id ? rows.find(function (x) { return x.id === id; }) : null;
         if (id && !r) return;
         var pick = key ? byItem(view()).find(function (x) { return x.key === key; }) : null;
-        editing = id || null;
+        editing = id || null; var v = r || fill;
         root.wdClose();
         var o = document.createElement("div"); o.className = "wd-overlay"; o.id = "wdOverlay";
-        o.innerHTML = '<form class="wd-modal" role="dialog" aria-modal="true" aria-labelledby="wdFormT" novalidate><header><h3 id="wdFormT">' + (r ? "تعديل الحركة" : "تسجيل حركة") + '</h3><button type="button" class="wd-icon" aria-label="إغلاق" onclick="wdClose()">' + svg("x") + "</button></header><div class=\"wd-fields\">" +
+        o.innerHTML = '<form class="wd-modal" role="dialog" aria-modal="true" aria-labelledby="wdFormT" novalidate><header><h3 id="wdFormT">' + (r ? "تعديل الحركة" : "تسجيل حركة") + '</h3><button type="button" class="wd-icon" aria-label="إغلاق" onclick="wdBack()">' + svg("x") + "</button></header><div class=\"wd-fields\">" + (fill ? '<div class="wd-src"><p>' + esc(fill.text) + "</p>" + warnHtml(fill) + "</div>" : "") +
             '<div class="wd-seg" role="group" aria-label="نوع الحركة"><button type="button" data-k="take" onclick="wdKind(\'take\')">سحب</button><button type="button" data-k="in" onclick="wdKind(\'in\')">إيداع</button></div>' +
-            '<div class="wd-grid"><div class="wd-when"><label>التاريخ<input type="date" id="wdDate" max="' + today() + '" value="' + esc(r ? r.date : today()) + '"></label><label>الوقت<input type="time" id="wdTime" value="' + (r ? timeOf(r) : nowTime()) + '"></label></div><label>الشخص المستلم<input id="wdReceiver" list="wdPeople" maxlength="60" value="' + esc(r ? r.receiver : kind === "in" ? me() : "") + '"></label>' +
-            '<label><span id="wdWhere"></span><input id="wdDest" list="wdDests" maxlength="80" value="' + esc(r ? r.dest : "") + '"></label><label><span id="wdStoreL"></span><input id="wdStore" list="wdStores" maxlength="60" placeholder="مثال: مخزن كرفان 6 متر" value="' + esc(r ? r.store : st.store || lastStore()) + '"></label><label>رقم الوصل (اختياري)<input id="wdRef" maxlength="30" value="' + esc(r ? r.ref : "") + '"></label></div>' +
-            '<fieldset><legend>المواد</legend><div id="wdRows">' + ((r ? r.items : [pick ? { name: pick.name, unit: pick.unit, qty: "" } : null]).map(rowHtml).join("")) + '</div><button type="button" class="wd-add" onclick="wdRowAdd()">إضافة مادة جديدة</button><div id="wdPick"></div></fieldset>' +
-            '<label>ملاحظة (اختياري)<input id="wdNote" maxlength="300" value="' + esc(r ? r.note : "") + '"></label>' +
+            '<div class="wd-grid"><div class="wd-when"><label>التاريخ<input type="date" id="wdDate" max="' + today() + '" value="' + esc(v && v.date || today()) + '"></label><label>الوقت<input type="time" id="wdTime" value="' + (r ? timeOf(r) : fill && fill.time || nowTime()) + '"></label></div><label>الشخص المستلم<input id="wdReceiver" list="wdPeople" maxlength="60" value="' + esc(v ? v.receiver : kind === "in" ? me() : "") + '"></label>' +
+            '<label><span id="wdWhere"></span><input id="wdDest" list="wdDests" maxlength="80" value="' + esc(v ? v.dest : "") + '"></label><label><span id="wdStoreL"></span><input id="wdStore" list="wdStores" maxlength="60" placeholder="مثال: مخزن كرفان 6 متر" value="' + esc(v ? v.store : st.store || lastStore()) + '"></label><label>رقم الوصل (اختياري)<input id="wdRef" maxlength="30" value="' + esc(r ? r.ref : "") + '"></label></div>' +
+            '<fieldset><legend>المواد</legend><div id="wdRows">' + ((v ? v.items : [pick ? { name: pick.name, unit: pick.unit, qty: "" } : null]).map(rowHtml).join("")) + '</div><button type="button" class="wd-add" onclick="wdRowAdd()">إضافة مادة جديدة</button><div id="wdPick"></div></fieldset>' +
+            '<label>ملاحظة (اختياري)<input id="wdNote" maxlength="300" value="' + esc(v ? v.note : "") + '"></label>' +
             dl("wdNames", byItem(rows).map(function (x) { return x.name; })) + dl("wdUnits", uniq(UNITS.concat(byItem(rows).map(function (x) { return x.unit; })))) + dl("wdPeople", uniq(rows.map(function (x) { return x.receiver; }))) + dl("wdStores", uniq(rows.map(function (x) { return x.store; }).concat(STORES))) + dl("wdDests", uniq(rows.map(function (x) { return x.dest; }))) +
-            '<p class="wd-err" id="wdErr" role="alert"></p></div><footer><button class="wd-btn" id="wdSave">حفظ</button><button type="button" class="wd-btn is-quiet" onclick="wdClose()">رجوع</button></footer></form>';
+            '<p class="wd-err" id="wdErr" role="alert"></p></div><footer><button class="wd-btn" id="wdSave">حفظ</button><button type="button" class="wd-btn is-quiet" onclick="wdBack()">رجوع</button></footer></form>';
+        fromPaste = fill || null;
         o.firstChild.addEventListener("submit", save);
         // Enter داخل المواد يضيف سطراً جديداً بدل الحفظ
         o.addEventListener("keydown", function (e) {
-            if (e.key === "Escape") root.wdClose();
+            if (e.key === "Escape") root.wdBack();
             if (e.key === "Enter" && e.target.closest(".wd-row") && e.target.tagName === "INPUT") { e.preventDefault(); root.wdRowAdd(); }
         });
         o.addEventListener("input", function (e) {
@@ -432,7 +434,54 @@
         balances();
         $("wdStore").addEventListener("input", balances);
         root.wdKind(kind);
-        ($("wdReceiver").value ? o.querySelector(pick ? ".wd-row .q" : ".wd-row .n") : $("wdReceiver")).focus();
+        // من الواتساب: يبقى نص الرسالة ظاهراً فوق للمقارنة
+        if (fill) $("wdSave").focus(); else ($("wdReceiver").value ? o.querySelector(pick ? ".wd-row .q" : ".wd-row .n") : $("wdReceiver")).focus();
+    };
+    // ---------- لصق من الواتساب ----------
+    // القراءة بـ withdraw-paste.js. كل حركة تنفتح بنفس نموذج التسجيل، وما تنحفظ إلا بزر الحفظ. حالياً لحساب صاحب الموقع فقط.
+    var fromPaste = null, paste = { text: "", res: null };
+    function canPaste() { return isOwnerAccount() && can("add") && !!root.WithdrawPaste; }
+    function warnHtml(m) {
+        var w = (m.same ? [(m.same.sure ? "مسجلة قبل: " : "يمكن مسجلة قبل: ") + dmy(m.same.row.date) + " " + time12(timeOf(m.same.row)) + (m.same.row.receiver ? "، " + m.same.row.receiver : "")] : []).concat(m.warn);
+        return w.length ? "<ul>" + w.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "";
+    }
+    root.wdBack = function () { var back = fromPaste; root.wdClose(); if (back) root.wdPaste(); };
+    root.wdPaste = function () {
+        if (!canPaste()) return;
+        root.wdClose();
+        var o = document.createElement("div"); o.className = "wd-overlay"; o.id = "wdOverlay";
+        o.innerHTML = '<div class="wd-modal" role="dialog" aria-modal="true" aria-labelledby="wdPasteT"><header><h3 id="wdPasteT">لصق من الواتساب</h3><button type="button" class="wd-icon" aria-label="إغلاق" onclick="wdClose()">' + svg("x") + '</button></header><div class="wd-fields">' +
+            '<label>الصق رسالة وحدة أو أكثر<textarea id="wdText" rows="4" placeholder="مثال: بولبرن عربة عدد 8 الصيانة م. محمد مخزن المقيم">' + esc(paste.text) + '</textarea></label><button type="button" class="wd-btn" onclick="wdPasteRead()">قراءة الرسائل</button><div id="wdFound" aria-live="polite"></div></div></div>';
+        o.addEventListener("keydown", function (e) { if (e.key === "Escape") root.wdClose(); });
+        document.body.appendChild(o);
+        if (paste.res) drawPaste(); else $("wdText").focus();
+    };
+    root.wdPasteRead = function () {
+        paste.text = $("wdText").value;
+        if (!paste.text.trim()) { paste.res = null; $("wdFound").innerHTML = '<p class="wd-err">الصق الرسالة أول.</p>'; return; }
+        // بلا السجل ما نعرف المسجل قبل، فلا نعرض «جديدة» بالغلط
+        if (!st.loaded || st.failed) { $("wdFound").innerHTML = '<p class="wd-err">السجل بعده ما محمّل. انتظر لحظة وجرب مرة ثانية.</p>'; return; }
+        paste.res = root.WithdrawPaste.read(paste.text, { items: byItem(rows), dests: uniq(rows.filter(function (r) { return !isIn(r); }).map(function (r) { return r.dest; })), people: uniq(rows.map(function (r) { return r.receiver; })) }, rows, timeOf);
+        drawPaste();
+    };
+    function drawPaste() {
+        var R = paste.res, fresh = [], old = [];
+        R.moves.forEach(function (m, n) { (m.done || (m.same && m.same.sure) ? old : fresh).push(n); });
+        function card(n) {
+            var m = R.moves[n], state = m.done ? "انحفظت" : m.same ? (m.same.sure ? "مسجلة قبل" : "يمكن مسجلة قبل") : "جديدة";
+            return '<li class="' + (m.done || m.same ? "is-old" : "") + '"><div><b>' + state + "</b> <span>" + [kindName(m), m.date ? dmy(m.date) : "", time12(m.time)].filter(Boolean).join(" ") + "</span></div><p>" +
+                m.items.map(function (i) { return "<strong>" + esc(i.name) + "</strong> " + (i.qty === null ? "؟" : fmt(i.qty)) + " " + esc(i.unit); }).join("، ") + "</p><small>" + esc([m.receiver, m.dest, m.store].filter(Boolean).join("، ")) + "</small>" + (m.done ? "" : warnHtml(m) + '<button type="button" class="wd-btn' + (m.same ? " is-quiet" : "") + '" onclick="wdPasteOpen(' + n + ')">مراجعة وحفظ</button>') + "</li>";
+        }
+        $("wdFound").innerHTML = (R.moves.length ? '<p class="wd-count">' + (fresh.length ? "تحتاج مراجعة: " + fresh.length : "ماكو حركات جديدة") + "</p>" : '<p class="wd-err">ما لكيت سحب بهذا النص. تأكد من الرسالة، أو سجلها من «تسجيل سحب».</p>') +
+            (fresh.length ? '<ul class="wd-found">' + fresh.map(card).join("") + "</ul>" : "") +
+            (old.length ? '<details class="wd-more2"><summary>مسجلة: ' + old.length + '</summary><ul class="wd-found">' + old.map(card).join("") + "</ul></details>" : "") +
+            (R.skipped.length ? '<details class="wd-more2"><summary>رسائل بلا سحب: ' + R.skipped.length + "</summary><ul>" + R.skipped.map(function (s) { return "<li>" + esc(s.text) + "</li>"; }).join("") + "</ul></details>" : "");
+    }
+    root.wdPasteOpen = function (n) {
+        var m = paste.res && paste.res.moves[n]; if (!m || m.done) return;
+        var by = m.sender && !/^[+\d\s]+$/.test(m.sender) ? "كتبها بالواتساب " + m.sender : "";
+        paste.text = $("wdText") ? $("wdText").value : paste.text;
+        root.wdForm(m.kind, null, null, Object.assign({}, m, { move: m, note: [m.note, by].filter(Boolean).join("، "), items: m.items.map(function (i) { return { name: i.name, qty: i.qty === null ? "" : i.qty, unit: i.unit }; }) }));
     };
     // الرصيد يُحسب من المخزن المكتوب بالنموذج؛ بلا مخزن = كل الحركات
     function balances() {
@@ -479,7 +528,7 @@
         });
         drawPick();
     }
-    root.wdClose = function () { var o = $("wdOverlay"); if (o) o.remove(); };
+    root.wdClose = function () { fromPaste = null; var o = $("wdOverlay"); if (o) o.remove(); };
     root.wdRowAdd = function () { $("wdRows").insertAdjacentHTML("beforeend", rowHtml()); $("wdRows").lastElementChild.querySelector(".n").focus(); showLeft(); };
     root.wdRowDel = function (b) { var r = b.closest(".wd-row"); if ($("wdRows").children.length > 1) r.remove(); else r.querySelectorAll(".n,.q").forEach(function (i) { i.value = ""; }); showLeft(); };
 
@@ -523,8 +572,9 @@
             }
             log(id ? "edit" : "add", kindName(data) + " " + dmy(data.date) + " — " + data.receiver + ": " + summary(data));
             if (!id) try { localStorage.setItem(STORE_KEY, data.store); } catch (x) {}
-            root.wdClose();
+            var src = fromPaste; root.wdClose();
             if (st.month) st.month = data.date.slice(0, 7);
+            if (src) { src.move.done = true; root.wdPaste(); }
             draw(); msg(id ? "تم حفظ التعديل" : data.kind === "in" ? "تم تسجيل الإيداع" : "تم تسجيل السحب");
         } catch (x) { console.error("withdrawals save", x); err.textContent = why(x); btn.disabled = false; }
         saving = false;
