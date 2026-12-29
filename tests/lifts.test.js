@@ -23,4 +23,6 @@ const m = (e, at, d) => ({ k: "m", e, at, d: d || "2026-12-20", t: "x", w: "س" 
 t("الصيانة المسجلة سوية سطر واحد", B.map(g => g.ids), [["h1"], ["h1", "h2"], ["h3"], ["h4"]]);
 t("مواصفات كل مصعد", ids.map(i => { const p = C.spec(L[i]); return p ? p.rows[2][1].split(" ")[0] : ""; }), ["1,275", "1,275", "1,275", "1,275", "1,600", "1,600", "1,275", "1,275", "1,275", "1,275", "1,275", "1,275", "630", "630", "630", "630"]);
 t("حمولة بلا عرض", [C.spec({ p: "h", kg: 1000 }), C.spec({ p: "g", kg: 1275 }), C.spec()], [null, null, null]);
+t("رموز الأعطال", [C.code("108")[5], C.code("Error ١٠٨")[0], C.code("Blocking Fault 108")[0], C.code("5")[1], C.code("66")[2], C.code("34"), C.code("119"), C.code("999"), C.code(""), C.code("abc")], [1, 108, 108, 31, "e", null, null, null, null, null]);
+t("بلا تكرار وبالترتيب", C.CODES.every((c, i, a) => c[0] <= c[1] && (!i || c[0] > a[i - 1][1]) && "efl".includes(c[2]) && c[3] && c[4]), true);
 console.log("المصاعد: ", ok, "نجح،", bad, "فشل"); if (bad) process.exit(1);

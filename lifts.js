@@ -26,6 +26,86 @@
         return SPECS[x.p + (+x.kg || 0)] || null;
     }
 
+    // رموز كنترول MoviLift (BR): [من، إلى، النوع e يرجع وحده | f يحتاج ريست | l عطل قفل، المعنى، الفحص، 1 = خطر]
+    // المصدر: MoviLift Controller Installation Manual V1.20 (05/03/2021)، جدول 5.3
+    var RS = "افحص مكان المغناطيس وشغل حساس RS", RD = "افحص مكان المغناطيس وشغل حساس RD", BR = "افحص سويچات البريك", KON = "افحص كونتاكترات الحركة", ENC = "افحص الإنكودر وكارت BR-ENC", CAN = "افحص الكارت وتوصيل كيبل CAN";
+    var CODES = [
+        [0, 31, "e", "قفل باب الطابق ما سد بعد 4 محاولات (رقم الرمز هو رقم الطابق)", "افحص كونتاكت القفل CS بذاك الطابق"],
+        [32, 32, "e", "قفل الباب فصل والمصعد يمشي", "افحص دائرة الأمان ولد CS وباراميتر D9"],
+        [33, 33, "e", "دائرة أمان الباب ترجف والمصعد يمشي", "لد CS لازم يبقى شاغل بالحركة. باراميتر D28"],
+        [36, 36, "e", "ما قرا حساسات IF وICV", "افحص مكان مغناطيس الطوابق"],
+        [37, 37, "e", "حساس الصعود RS بغير مكانه", "افحص مكان وشغل حساس RS"],
+        [38, 38, "e", "حساس النزول RD بغير مكانه", "افحص مكان وشغل حساس RD"],
+        [39, 39, "e", "حساسات IF وICV معكوسة عند الطابق", "IF لازم يكون الأعلى وICV الأسفل"],
+        [40, 40, "e", "ما قرا حساس IF بالصعود", "افحص مكان وشغل حساس IF"],
+        [41, 41, "e", "ما قرا حساس IF بالنزول", "افحص مكان وشغل حساس IF"],
+        [42, 42, "e", "ما قرا حساس ICV بالصعود", "افحص مكان وشغل حساس ICV"],
+        [43, 43, "e", "ما قرا حساس ICV بالنزول", "افحص مكان وشغل حساس ICV"],
+        [44, 44, "e", "حساس الصعود RS ما اشتغل قبل الطابق الأعلى", RS + "، وعدد الوقفات بباراميتر A2"],
+        [45, 45, "e", "حساس النزول RD ما اشتغل قبل الطابق الأسفل", RD + "، وعدد الوقفات بباراميتر A2"],
+        [46, 46, "e", "حساس النزول RD ما اشتغل بعد الطابق الأسفل", RD],
+        [47, 47, "e", "حساس الصعود RS ما اشتغل بعد الطابق الأعلى", RS],
+        [48, 48, "e", "حساس النزول RD ما فصل بالمنطقة السفلى", RD],
+        [49, 49, "e", "خلل بحساس الصعود RS بعد الطابق الأعلى", RS],
+        [50, 50, "l", "دائرة الأمان انفتحت والمصعد يمشي", "افحص دائرة الأمان كلها ولد EXC قبل الريست", 1],
+        [51, 51, "f", "تجاوز وقت الرحلة بالصعود", "افحص سرعة الكابينة ومكان المغناطيس وباراميتر D4"],
+        [52, 52, "f", "تجاوز وقت الرحلة بالنزول", "افحص سرعة الكابينة ومكان المغناطيس وباراميتر D4"],
+        [53, 53, "e", "السرعة البطيئة طولت بالصعود", "افحص سرعة الكابينة ومكان المغناطيس وباراميتر D2"],
+        [54, 54, "e", "السرعة البطيئة طولت بالنزول", "افحص سرعة الكابينة ومكان المغناطيس وباراميتر D2"],
+        [55, 55, "f", "السرعة العالية طولت بالصعود", "افحص سرعة الكابينة ومكان المغناطيس وباراميتر D3. يرجع وحده بعد دقيقتين، وإذا تكرر 3 مرات يقفل"],
+        [56, 56, "f", "تجاوز الوقت بالنزول", "افحص سرعة الكابينة ومكان المغناطيس وباراميتر D3. يرجع وحده بعد دقيقتين، وإذا تكرر 3 مرات يقفل"],
+        [57, 57, "e", "خلل بكونتاكتر السرعة العالية", "افحص حد فتح الباب APG وكونتاكتر الفتح وباراميتر C1 وG5"],
+        [58, 58, "e", "خلل بكونتاكتر السرعة البطيئة", "افحص حد الباب CPP وكونتاكتر الفتح وباراميتر C1 وG5"],
+        [59, 59, "l", "كونتاكت الباب مجسّر (يبقى موصل والباب مفتوح)", "شيل أي تجسير وافحص كونتاكتات باب الطابق والكابينة", 1],
+        [60, 60, "e", "دخل ALT فاصل", "افحص دائرة الأمان ALT"], [61, 61, "e", "دخل ALT1 فاصل", "افحص دائرة الأمان ALT1"], [62, 62, "e", "دخل ALT2 فاصل", "افحص دائرة الأمان ALT2"],
+        [63, 63, "e", "الفوتوسيل مفتوح دائماً عند الطابق", "افحص الفوتوسيل على CM1 وCM2"],
+        [64, 64, "e", "زر فتح الباب عالق", "افحص زر PAP"],
+        [65, 65, "e", "الاستواء غلط بحدود 1 سم", "عاير الإنكودر، باراميتر N11"],
+        [66, 66, "e", "الكابينة عبرت مكان الوقوف", "افحص مسافة التبطيء والتحويل من السرعة العالية للبطيئة"],
+        [67, 67, "e", "ما يستوي بالطابق الأسفل (6 محاولات ورا بعض)", "افحص الاستواء ومغناطيس الطابق"],
+        [68, 68, "e", "ما يستوي بطابق وسطي (6 محاولات ورا بعض)", "افحص الاستواء ومغناطيس الطابق"],
+        [69, 69, "e", "يعدل الاستواء وما يوصل للطابق", "افحص باراميتر D15 وموديول الأمان NC80 ومغناطيس SEM وIF وICV"],
+        [70, 70, "e", "حساسات RS وRD معكوسة", "افحص مكان وشغل RS وRD"],
+        [71, 71, "e", "حساسات RS وRD مفتوحة سوية", "افحص مكان وشغل RS وRD"],
+        [72, 72, "l", "ما وصل منطقة الوقوف بعد 4 محاولات", "افحص الاستواء ومغناطيس الطابق الأسفل"],
+        [73, 73, "l", "انفتح بئر المصعد", "تأكد ماكو أحد بالبئر قبل الريست", 1],
+        [74, 74, "e", "انفتحت الحفرة السفلية", "تأكد ماكو أحد بالحفرة، وبعدها مفتاح الإنقاذ بالطابق الأسفل", 1],
+        [75, 75, "e", "حرارة الزيت 60 درجة", "افحص الحساس وباراميتر F1"],
+        [76, 76, "e", "حرارة الماطور", "افحص حساس حرارة الماطور وباراميتر F5"],
+        [77, 77, "e", "الكابينة ما تحركت خلال دقيقة", "افحص الوزن الزايد ودائرة الأمان"],
+        [78, 78, "e", "ما طلع من منطقة الوقوف بالصعود", "يلغي الطلب وينتظر طلب جديد. إذا تكرر افحص الحركة"],
+        [79, 79, "e", "ما طلع من منطقة الوقوف بالنزول", "يلغي الطلب وينتظر طلب جديد. إذا تكرر افحص الحركة"],
+        [80, 80, "e", "كونتاكتر السرعة العالية TS ما اشتغل بالصعود", KON], [81, 81, "e", "كونتاكتر السرعة البطيئة TD ما اشتغل بالنزول", KON], [82, 82, "e", "كونتاكترات TS وTD عالقة", KON],
+        [83, 83, "e", "حد غلق باب الكابينة CPP ما يفصل", "افحص حد الغلق وكونتاكت مراقبة باب الكابينة (C12)"],
+        [84, 84, "e", "حد الباب APG يبقى موصل وقت الفتح", "افحص حدود مشغل الباب ومراقبة باب الكابينة"],
+        [85, 85, "e", "الباب ما كمل الغلق بالوقت", "افحص كهرباء مشغل الباب وباراميتر C3"],
+        [86, 86, "e", "الباب سد بس كونتاكت CS ما وصل", "افحص كونتاكت CS بمشغل الباب"],
+        [87, 87, "e", "الباب يفتح ودائرة الأمان بعدها موصلة", "افحص قفل الباب وكهرباء المشغل", 1],
+        [88, 88, "e", "الباب ما كمل الفتح بالوقت", "افحص كهرباء مشغل الباب وباراميتر C2"],
+        [89, 89, "e", "خطأ بحفظ الذاكرة EEPROM", "أعد الحفظ، وإذا تكرر افحص الكارت"],
+        [90, 90, "e", "انقطع الاتصال بكارت CHM0", CAN + " والدب سويچ"], [91, 91, "e", "انقطع الاتصال بكارت CHM1", CAN + " والدب سويچ"], [92, 92, "e", "انقطع الاتصال بكارت CHM2", CAN + " والدب سويچ"], [93, 93, "e", "انقطع الاتصال بكارت CHM3", CAN + " والدب سويچ"],
+        [94, 94, "e", "انقطع الاتصال بلوحة الكابينة COP", CAN], [95, 95, "e", "انقطع الاتصال بكارت طلبات الطوابق CHM2S", CAN],
+        [96, 96, "e", "زر طلب عالق", "افحص الأزرار وتوصيلها"], [97, 97, "e", "انقطع الاتصال بجهاز nZEN", "افحص التوصيلات"], [98, 98, "e", "انقطع الاتصال بكارت الإنكودر", ENC], [99, 99, "e", "انقطع الاتصال بكارت CHM MAN", "افحص توصيله بالكارت الرئيسي"],
+        [103, 103, "l", "خلل بالاستواء والباب مفتوح (AR ما اشتغل)", "افحص موديول الأمان", 1],
+        [104, 104, "e", "فحص A3 ما صار خلال 24 ساعة (للهيدروليك)", "افحص كونتاكت CS"],
+        [105, 105, "l", "مراقبة البريك: سويچ BR1", BR + " BR1", 1], [106, 106, "l", "مراقبة البريك: سويچ BR2", BR + " BR2", 1],
+        [107, 107, "l", "مراقبة البريك: BR1 وBR2 لازم يشتغلون بالحركة", BR + " BR1 وBR2", 1],
+        [108, 108, "l", "مراقبة البريك: BR1 وBR2 ما يأشرون والمصعد واقف", BR + " BR1 وBR2", 1],
+        [109, 109, "l", "صمام V1 (للهيدروليك)", "افحص الصمام V1"], [110, 110, "l", "صمام V2 (للهيدروليك)", "افحص الصمام V2"],
+        [111, 111, "e", "تعلم الإنكودر ما نجح", ENC + "، وأعد التعلم"], [112, 113, "e", "وصل الطابق بمسافة غير المحفوظة، وحساس ZP ناقص", ENC + " وحساس ZP"], [114, 114, "e", "السرعة عالية عند حساسات إعادة الضبط", "افحص باراميتر N17"], [115, 115, "e", "الإنكودر ما متزامن", ENC],
+        [116, 116, "e", "نبضات الإنكودر ما تطابق حساس ZP", ENC], [117, 117, "e", "حساس ZP ما انقرا بمكانه", "افحص مغناطيس ZP"], [118, 118, "e", "فرق الإنكودر أكبر من المسموح", ENC + " وباراميتر N10"],
+        [120, 120, "e", "الإنكودر واقف عند بداية الحركة", ENC + " وإشارة السرعة من الإنفرتر (IN0)"], [121, 122, "e", "اتجاه الإنكودر معكوس", "اعكس اتجاه الإنكودر"],
+        [123, 123, "e", "الفوتوسيل انقطع 50 مرة وقت الغلق", "شوف إذا أكو شي يعيق الباب"],
+        [124, 124, "l", "كونتاكت أمان باب الطابق ما يفصل والباب مفتوح", "افحص كونتاكت أمان أبواب الطوابق", 1],
+        [125, 125, "e", "نبضات الإنكودر ما توصل بعد منطقة الوقوف", ENC], [126, 126, "e", "الكابينة ما تحركت (نبضات الإنكودر ناقصة)", ENC], [127, 127, "e", "حركة الكابينة غير منتظمة", ENC + " وإشارة السرعة من الإنفرتر"],
+        [128, 128, "e", "انقطع الاتصال بموديول Aladin", CAN], [130, 130, "e", "الكارت الرئيسي علّق وعاد التشغيل", "إذا تكرر افحص الكارت والكهرباء"], [131, 131, "e", "لوحة الكابينة COP علّقت وعادت التشغيل", "إذا تكرر افحص الكارت والكهرباء"],
+        [132, 132, "e", "بطء ببيانات CAN", "افحص مقاومة الخط 60 أوم والتأريض"]
+    ];
+    var KIND = { e: "يرجع وحده", f: "يحتاج ريست", l: "عطل قفل" };
+    // تنظيف الرمز: أرقام عربية وكلمات Error/Fault، وإرجاع معناه إذا موجود بالكتيب
+    function codeNo(t) { return String(t == null ? "" : t).replace(/[٠-٩]/g, function (c) { return c.charCodeAt(0) - 0x0660; }).replace(/blocking|error|err|fault/gi, "").replace(/\s+/g, " ").trim(); }
+    function code(t) { var n = codeNo(t); if (!/^\d{1,3}$/.test(n)) return null; return CODES.filter(function (c) { return +n >= c[0] && +n <= c[1]; })[0] || null; }
+
     // ---------- دوال نقية (تُختبر في Node) ----------
     function pad(n) { return String(n).padStart(2, "0"); }
     function clean(t) { return String(t == null ? "" : t).replace(/\s+/g, " ").trim(); }
@@ -83,7 +163,7 @@
         if (x.k === "m") return x.t || "تم صيانة المصعد";
         return x.done ? (x.fix || "تم التصليح") + (x.all ? "، وفحص جميع المصاعد" : "") : "";
     }
-    var Calc = { spec: spec, book: book, reportText: reportText, workText: workText, DEF: DEF, merge: merge, order: order, info: info, counts: counts, stats: stats, addMonths: addMonths, days: days };
+    var Calc = { CODES: CODES, code: code, codeNo: codeNo, spec: spec, book: book, reportText: reportText, workText: workText, DEF: DEF, merge: merge, order: order, info: info, counts: counts, stats: stats, addMonths: addMonths, days: days };
     if (typeof module === "object" && module.exports) { module.exports = Calc; return; }
     root.LiftsCalc = Calc;
 
@@ -189,6 +269,14 @@
     function seg(name, list, cur) { return '<div class="lf-seg">' + list.map(function (x) { return '<button type="button" aria-pressed="' + (cur === x[0]) + '" data-seg="' + name + '" data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>"; }
     function empty(t) { return '<div class="lf-panel lf-empty">' + t + "</div>"; }
     function faultList() { return log.filter(function (x) { return x.k === "f" && lifts[x.e] && (st.ff === "all" || !x.done); }); }
+    function codeBox(c) { return '<div class="lf-code' + (c[5] ? " is-danger" : "") + '"><b>' + esc(c[3]) + "</b><span>الفحص: " + esc(c[4]) + "</span><small>" + KIND[c[2]] + "</small>" + (c[5] ? "<strong>خطر: وقفوا المصعد ولا ترجعوه قبل ما يفحصه الفني.</strong>" : "") + "</div>"; }
+    function codesView() {
+        return '<label class="lf-find">ابحث بالرقم أو الكلمة<input id="lfFind" type="search" autocomplete="off" placeholder="مثلاً 108 أو بريك"></label><div class="lf-panel" id="lfCodes">' + codeRows("") + '</div><p class="lf-src">المصدر: كتيب MoviLift Controller Installation Manual، إصدار 1.20 بتاريخ 05/03/2021.</p>';
+    }
+    function codeRows(q) {
+        var n = codeNo(q), l = CODES.filter(function (c) { return !n || (/^\d+$/.test(n) ? +n >= c[0] && +n <= c[1] : (c[3] + " " + c[4]).toLowerCase().indexOf(n.toLowerCase()) !== -1); });
+        return l.length ? l.map(function (c) { return '<div class="lf-crow' + (c[5] ? " is-danger" : "") + '"><b class="n"><bdi>' + (c[0] === c[1] ? c[0] : c[0] + "-" + c[1]) + "</bdi></b><div><b>" + esc(c[3]) + "</b><span>" + esc(c[4]) + "</span><small>" + KIND[c[2]] + (c[5] ? "، خطر" : "") + "</small></div></div>"; }).join("") : '<p class="lf-empty">ماكو رمز بهذا الاسم.</p>';
+    }
     function isOpen(x) { return x.k === "f" && !x.done; }
     function when(d) { return d ? dayName(d) + " " + dmy(d) : ""; }
     // جدول السجل: بالحاسبة أعمدة، وبالموبايل كل سطر بطاقة بأسماء الخانات. one = سجل مصعد واحد (بلا اسمه)
@@ -197,7 +285,7 @@
         return '<div class="lf-panel lf-recs' + (one ? " is-one" : "") + '"><table class="lf-table"><thead><tr>' + (one ? "" : "<th>المصعد</th>") + '<th>التبليغ والعمل</th><th>تاريخ التبليغ</th><th>تاريخ التصليح</th><th>الفني</th></tr></thead><tbody>' + list.map(function (g) {
             var x = g.x, f = x.k === "f", w = f ? x.fixBy : x.w, t = workText(x);
             return '<tr data-log="' + x.id + '" tabindex="0">' + (one ? "" : td("a", "", "<b>" + esc(names(g.ids)) + "</b>")) +
-                td("b", "", (f ? "<div>تم التبليغ: " + esc(reportText(x)) + (x.f !== "" && x.f != null ? "، " + floor(x.f) : "") + "</div>" : "") + (t ? "<div>" + esc(t) + "</div>" : '<div class="lf-act">' + badge(x.s) + (can("edit") ? '<button type="button" class="lf-btn is-quiet" data-fix="' + x.id + '">تصلح</button>' : "") + "</div>")) +
+                td("b", "", (f ? "<div>تم التبليغ: " + esc(reportText(x)) + (x.f !== "" && x.f != null ? "، " + floor(x.f) : "") + (code(x.c) ? '<small class="' + (code(x.c)[5] ? "late" : "") + '">' + esc(code(x.c)[3]) + "</small>" : "") + "</div>" : "") + (t ? "<div>" + esc(t) + "</div>" : '<div class="lf-act">' + badge(x.s) + (can("edit") ? '<button type="button" class="lf-btn is-quiet" data-fix="' + x.id + '">تصلح</button>' : "") + "</div>")) +
                 td("d", "تاريخ التبليغ", f ? when(x.d) : "بلا تبليغ") +
                 td("d", "تاريخ التصليح", f ? when(x.done) || '<span class="late">بعده' + (days(x.d, today()) > 0 ? "، صارله " + plural(days(x.d, today())) : "") + "</span>" : when(x.d)) +
                 td("w", "الفني", esc(w || "")) + "</tr>";
@@ -205,7 +293,7 @@
     }
     function faultsView() {
         var l = book(lifts, faultList()), open = log.filter(function (x) { return lifts[x.e] && isOpen(x); }).length;
-        return seg("ff", [["open", "المفتوحة (" + open + ")"], ["all", "كل الأعطال"]], st.ff) + (l.length ? table(l) : empty(st.ff === "open" ? "ماكو أعطال مفتوحة." : "ما مسجل ولا عطل."));
+        return seg("ff", [["open", "المفتوحة (" + open + ")"], ["all", "كل الأعطال"], ["codes", "رموز الأعطال"]], st.ff) + (st.ff === "codes" ? codesView() : l.length ? table(l) : empty(st.ff === "open" ? "ماكو أعطال مفتوحة." : "ما مسجل ولا عطل."));
     }
     function dueList() { return order(lifts).sort(function (a, b) { var x = R[a].next || "9999", y = R[b].next || "9999"; return x < y ? -1 : x > y ? 1 : 0; }); }
     function maintView() {
@@ -245,14 +333,16 @@
         if (!guard(function () { faultForm(k, x); }, x ? "edit" : "add")) return;
         var e = x ? x.e : k || "", o = modal(x ? "تعديل العطل" : "تسجيل عطل", '<label>المصعد<select id="lfE">' + (e ? "" : '<option value="">اختر المصعد</option>') + options(e) + "</select></label>" +
             '<fieldset><legend>حالة المصعد</legend><div class="lf-pick">' + [["stop", "واقف"], ["rep", "بصيانة"], ["run", "شغال بعطل"]].map(function (s) { return '<label><input type="radio" name="lfS" value="' + s[0] + '"' + ((x ? x.s : "stop") === s[0] ? " checked" : "") + "><span>" + s[1] + "</span></label>"; }).join("") + "</div></fieldset>" +
-            '<label>شنو التبليغ أو العطل<textarea id="lfT" rows="2" maxlength="300">' + esc(x ? x.t : "") + '</textarea></label><div class="lf-two"><label>رمز الخطأ (Error)<input id="lfC" maxlength="20" autocomplete="off" value="' + esc(x && x.c || "") + '"></label><label id="lfFL">الطابق<select id="lfF"></select></label></div>' + dateField("lfD", "تاريخ التبليغ", x ? x.d : today()) +
+            '<label>شنو التبليغ أو العطل<textarea id="lfT" rows="2" maxlength="300">' + esc(x ? x.t : "") + '</textarea></label><div class="lf-two"><label>رمز الخطأ (Error)<input id="lfC" maxlength="20" autocomplete="off" inputmode="numeric" value="' + esc(x && x.c || "") + '"></label><label id="lfFL">الطابق<select id="lfF"></select></label></div><div id="lfCode" aria-live="polite"></div>' + dateField("lfD", "تاريخ التبليغ", x ? x.d : today()) +
             '<label class="lf-check"><input type="checkbox" id="lfDone"' + (x && x.done ? " checked" : "") + '><span>تصلح</span></label><div id="lfFix" class="lf-fix">' + fixFields(x) + "</div>", SAVE + (x && can("delete") ? DEL : ""));
         var fl = function () { var v = $("lfE").value; $("lfF").innerHTML = floorOptions(v, x ? x.f : ""); $("lfFL").hidden = !(v && lifts[v].fl); };
         fl(); $("lfE").addEventListener("change", fl);
+        var cd = function () { var v = $("lfC").value, c = code(v); $("lfCode").innerHTML = c ? codeBox(c) : codeNo(v) ? '<p class="lf-hint">هذا الرمز ما موجود بكتيب MoviLift. تأكد من الرقم.</p>' : ""; };
+        cd(); $("lfC").addEventListener("input", cd);
         var fx = function () { $("lfFix").hidden = !$("lfDone").checked; }; fx(); $("lfDone").addEventListener("change", fx);
         if ($("lfDel")) $("lfDel").onclick = function () { remove([x]); };
         o.firstChild.addEventListener("submit", function () {
-            var v = $("lfE").value, t = clean($("lfT").value), d = $("lfD").value, f = $("lfF").value, c = clean($("lfC").value).replace(/^error\s*/i, ""), done = $("lfDone").checked, y;
+            var v = $("lfE").value, t = clean($("lfT").value), d = $("lfD").value, f = $("lfF").value, c = codeNo($("lfC").value), done = $("lfDone").checked, y;
             if (!v) return err("اختر المصعد."); if (!t && !c) return err("اكتب شنو العطل أو رمز الخطأ."); if (!goodDate(d)) return err("اختر تاريخ صحيح، لحد اليوم."); y = done ? readFix(d) : { done: "", fix: "", fixBy: "", all: 0 }; if (!y) return;
             var rec = { e: v, s: document.querySelector("[name=lfS]:checked").value, t: t, c: c, d: d, f: f === "" ? "" : +f };
             Object.assign(rec, y);
@@ -329,7 +419,8 @@
     // ---------- PDF / Excel / طباعة: حسب التبويب المفتوح ----------
     function model() {
         var S, d = "بتاريخ " + dmy(today()), ids = order(lifts);
-        if (st.view === "faults") S = [{ heading: st.ff === "open" ? "الأعطال المفتوحة" : "كل الأعطال", columns: ["المصعد", "العطل", "الطابق", "الحالة", "تاريخ التبليغ", "تاريخ التصليح", "العمل", "الفني"], rows: faultList().map(function (x) { return [full(x.e), reportText(x), x.f === "" || x.f == null ? "" : FLOORS[x.f], x.done ? "تصلح" : STATES[x.s], dmy(x.d), dmy(x.done), workText(x), x.fixBy || ""]; }) }];
+        if (st.view === "faults" && st.ff === "codes") S = [{ heading: "رموز أعطال MoviLift", columns: ["الرمز", "المعنى", "الفحص", "النوع"], rows: CODES.map(function (c) { return [c[0] === c[1] ? c[0] : c[0] + "-" + c[1], c[3], c[4], KIND[c[2]] + (c[5] ? "، خطر" : "")]; }) }];
+        else if (st.view === "faults") S = [{ heading: st.ff === "open" ? "الأعطال المفتوحة" : "كل الأعطال", columns: ["المصعد", "العطل", "الطابق", "الحالة", "تاريخ التبليغ", "تاريخ التصليح", "العمل", "الفني"], rows: faultList().map(function (x) { return [full(x.e), reportText(x), x.f === "" || x.f == null ? "" : FLOORS[x.f], x.done ? "تصلح" : STATES[x.s], dmy(x.d), dmy(x.done), workText(x), x.fixBy || ""]; }) }];
         else if (st.view === "maint" && st.mf === "log") S = [{ heading: "سجل المصاعد", columns: ["المصعد", "التبليغ", "تاريخ التبليغ", "العمل", "تاريخ التصليح", "الفني"], rows: book(lifts, log).map(function (g) { var x = g.x, f = x.k === "f"; return [names(g.ids), f ? reportText(x) : "", f ? when(x.d) : "", workText(x), f ? when(x.done) : when(x.d), (f ? x.fixBy : x.w) || ""]; }) }];
         else if (st.view === "stat") { var s = stats(lifts, log, spanFrom()); S = [{ heading: SPANS.filter(function (x) { return x[0] === st.span; })[0][1], columns: ["البيان", "العدد"], rows: [["الأعطال", s.faults], ["تصلح", s.fixed], ["بعده مفتوح", s.open], ["الصيانات", s.maint], ["معدل أيام التصليح", s.avg === null ? "" : s.avg]] }, { heading: "أكثر المصاعد عطلاً", columns: ["المصعد", "عدد الأعطال"], rows: s.top.map(function (x) { return [full(x.e), x.q]; }) }]; }
         else S = PLACES.map(function (p) { return { heading: p[1], columns: ["المصعد", "الحمولة", "الحالة", "العطل", "آخر صيانة", "الصيانة الجاية"], rows: ids.filter(function (k) { return lifts[k].p === p[0]; }).map(function (k) { var r = R[k]; return [lifts[k].n + (lifts[k].b ? " (" + lifts[k].b + ")" : ""), kg(k), STATES[r.s], r.open.map(function (f) { return reportText(f); }).join("، "), dmy(r.last), dmy(r.next) + (r.late ? " متأخرة" : "")]; }) }; });
@@ -361,5 +452,6 @@
         if (d.a === "pdf" || d.a === "excel" || d.a === "print") out(d.a);
     }
     document.addEventListener("click", function (e) { var m = document.querySelector(".lf-menu[open]"); if (m && !e.target.closest(".lf-menu summary")) m.open = false; if (e.target.closest("#liftsContent")) act(e); });
+    document.addEventListener("input", function (e) { if (e.target.id === "lfFind") $("lfCodes").innerHTML = codeRows(e.target.value); });
     document.addEventListener("keydown", function (e) { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("#liftsContent tr[tabindex]")) { e.preventDefault(); act(e); } });
 })(typeof window !== "undefined" ? window : this);
