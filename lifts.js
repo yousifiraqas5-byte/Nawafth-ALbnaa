@@ -166,15 +166,13 @@
         var r = R[k], c = { ok: "#2f9a4a", run: "#dd9a35", rep: "#dd9a35", stop: "#d2574b", "": "#8b9891" }[r.s], o = r.s === "stop", w = o ? 22 : 28, f = r.open[0];
         var leaf = function (x) { return '<rect x="' + x + '" y="22" width="' + w + '" height="78" fill="#f7faf8" stroke="#94a39b" stroke-width="1.5"/>'; };
         return '<button type="button" class="lf-door" data-lift="' + k + '"><svg viewBox="0 0 80 104" aria-hidden="true"><rect x="2" y="2" width="76" height="100" rx="6" fill="#dfe6e2" stroke="#b5c1bb" stroke-width="2"/><rect x="27" y="7" width="26" height="9" rx="3" fill="#1c2822"/><circle cx="40" cy="11.5" r="3" fill="' + c + '"/>' +
-            (o ? '<rect x="33" y="22" width="14" height="78" fill="#3b4843"/>' : "") + leaf(11) + leaf(o ? 47 : 41) + "</svg><b>" + esc(lifts[k].n) + "</b><small>" + kg(k) + "</small>" + badge(r.s) + (f ? '<small class="txt">' + esc(reportText(f)) + "</small>" : "") + (r.late ? '<small class="late">صيانة متأخرة</small>' : "") + "</button>";
+            (o ? '<rect x="33" y="22" width="14" height="78" fill="#3b4843"/>' : "") + leaf(11) + leaf(o ? 47 : 41) + "</svg><b>" + esc(lifts[k].n) + "</b><small>" + kg(k) + "</small>" + (lifts[k].b ? '<bdi class="lf-bld">' + esc(lifts[k].b) + "</bdi>" : "") + badge(r.s) + (f ? '<small class="txt">' + esc(reportText(f)) + "</small>" : "") + (r.late ? '<small class="late">صيانة متأخرة</small>' : "") + "</button>";
     }
     function doorsView() {
         var ids = order(lifts);
         return PLACES.map(function (p) {
-            var l = ids.filter(function (k) { return lifts[k].p === p[0]; }), g = [];
-            // المصاعد المتتالية بنفس البناية مجموعة (4 بالأكثر حتى توسع بالموبايل) ورمز البناية جواهن
-            l.forEach(function (k) { var b = lifts[k].b || "", e = g[g.length - 1]; if (e && e.b === b && e.l.length < 4) e.l.push(k); else g.push({ b: b, l: [k] }); });
-            return l.length ? "<h3>" + p[1] + " (" + l.length + ')</h3><div class="lf-panel lf-doors">' + g.map(function (x) { return '<div class="lf-grp" style="--n:' + x.l.length + '">' + x.l.map(door).join("") + (x.b ? '<p class="lf-bld"><bdi>' + esc(x.b) + "</bdi></p>" : "") + "</div>"; }).join("") + "</div>" : "";
+            var l = ids.filter(function (k) { return lifts[k].p === p[0]; });
+            return l.length ? "<h3>" + p[1] + " (" + l.length + ')</h3><div class="lf-panel lf-doors">' + l.map(door).join("") + "</div>" : "";
         }).join("");
     }
     function seg(name, list, cur) { return '<div class="lf-seg">' + list.map(function (x) { return '<button type="button" aria-pressed="' + (cur === x[0]) + '" data-seg="' + name + '" data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>"; }
