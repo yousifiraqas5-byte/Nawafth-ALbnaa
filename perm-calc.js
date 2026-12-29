@@ -46,10 +46,10 @@
         { key: "electricity", name: "الكهرباء (والبوردات)",    group: "الكهرباء" },
         { key: "mechanics", name: "الميكانيك ومكافحة الحريق",  group: "الميكانيك" },
         { key: "water",     name: "معالجة المياه",             group: "الميكانيك" },
-        { key: "ems",       name: "أعمال EMS", viewOnly: true, group: "الميكانيك" },
         { key: "purchases", name: "المشتريات",                group: "النظام" },
         { key: "reports",   name: "التقارير اليومية",           group: "النظام" },
-        { key: "attendance", name: "جدول الدوام",              group: "النظام" }
+        { key: "attendance", name: "جدول الدوام",              group: "النظام" },
+        { key: "ems",       name: "أعمال EMS", viewOnly: true, group: "النظام" }
     ];
 
     function sectionKeys() { return SECTIONS.map(function (s) { return s.key; }); }

@@ -279,7 +279,7 @@
         });
 
         // بطاقة "النظام" تظهر إن وُجد عرض لأي من أقسامها
-        var sysOk = ["purchases", "reports", "attendance"].some(function (k) { return window.permCan(k, "view"); });
+        var sysOk = ["purchases", "reports", "attendance", "ems"].some(function (k) { return window.permCan(k, "view"); });
         Array.prototype.forEach.call(document.querySelectorAll('.main-card[onclick^="openSystem("]'), function (c) {
             c.style.display = sysOk ? "" : "none";
             if (sysOk) anyVisible = true;

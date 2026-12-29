@@ -2449,7 +2449,7 @@ content="default"
 
       <h3>النظام</h3>
 
-      <p>المشتريات والتقارير وجدول الدوام</p>
+      <p>المشتريات والتقارير وجدول الدوام وأعمال EMS</p>
 
     </div>
 
@@ -4719,10 +4719,6 @@ content="default"
         <div class="card-top"><div class="main-icon green">💧</div><div class="card-arrow">←</div></div>
         <div class="card-text"><h3>معالجة المياه</h3><p>الفلاتر والملح والمواد الكيميائية</p></div>
       </button>
-      <button type="button" class="main-card" onclick="openEms()">
-        <div class="card-top"><div class="main-icon gray">🛠️</div><div class="card-arrow">←</div></div>
-        <div class="card-text"><h3>أعمال EMS</h3><p>سجل الأعمال اليومية</p></div>
-      </button>
     </section>
     </div>
 
@@ -5916,7 +5912,7 @@ content="default"
     <div class="navigation"><button type="button" onclick="goHome()">→ الرئيسية</button></div>
     <section class="intro">
       <h2>النظام</h2>
-      <p>المشتريات والتقارير وجدول الدوام</p>
+      <p>المشتريات والتقارير وجدول الدوام وأعمال EMS</p>
     </section>
     <section class="main-grid">
 <button
@@ -5988,6 +5984,10 @@ content="default"
     </div>
 
   </button>
+      <button type="button" class="main-card" onclick="openEms()">
+        <div class="card-top"><div class="main-icon gray">🛠️</div><div class="card-arrow">←</div></div>
+        <div class="card-text"><h3>أعمال EMS</h3><p>سجل الأعمال اليومية</p></div>
+      </button>
     </section>
   </main>
 
@@ -6072,39 +6072,7 @@ content="default"
 
   <!-- EMS WORK LOG (أعمال EMS — عرض فقط) -->
 
-  <main
-    id="emsPage"
-    class="page"
-  >
-
-<div class="navigation">
-
-  <button
-    type="button"
-    onclick="openMechanics()"
-  >
-    → الميكانيك
-  </button>
-
-</div>
-
-<section class="intro">
-
-  <div class="intro-icon">🛠️</div>
-
-  <div>
-
-    <h2>أعمال EMS</h2>
-
-    <p>سجل الأعمال اليومية وملاحظات المنظومات (للعرض فقط)</p>
-
-  </div>
-
-</section>
-
-<div id="emsContent"></div>
-
-  </main>
+  <main id="emsPage" class="page"><div id="emsContent"></div></main>
 
   <!-- FUEL TANKS (خزانات الكاز) -->
 
