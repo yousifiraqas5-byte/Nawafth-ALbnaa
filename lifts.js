@@ -12,14 +12,20 @@
     var BLD = { 1: "B.2", 2: "B.2", 3: "B.2", 4: "B.2", 7: "B.1C", 8: "B.1B", 9: "B.14", 10: "B.14", 11: "B.14", 12: "B.14" }, DEF = {};
     (function () {
         for (var i = 1; i <= 12; i++) DEF["h" + i] = { p: "h", n: "مصعد " + i, kg: i === 5 || i === 6 ? 1600 : 1275, fl: 3, s: "", v: 1, b: BLD[i] || "" };
-        for (i = 1; i <= 4; i++) DEF["g" + i] = { p: "g", n: "مصعد " + i, kg: 630, fl: 0, s: "", v: 1, b: "" };
+        for (i = 1; i <= 4; i++) DEF["g" + i] = { p: "g", n: "مصعد " + i, kg: 630, fl: 3, s: "", v: 1, b: "" };
     })();
 
-    // مواصفات الشركة حسب رمز البناية (تنتقل وية الرمز إذا تعدل)، من عروض MoviLift بلا أسعار
+    // مواصفات الشركة من عروض MoviLift بلا أسعار: B.1B برمز البناية، والباقي بالمكان والحمولة (العرض عدده يطابق عدد المصاعد بهاي الحمولة)
     var SPECS = {
-        "B.1B": { src: "عرض شركة MoviLift لمصعد L1B بتاريخ 11/01/2023", rows: [["الشركة", "MoviLift، إيطاليا"], ["النوع", "مصعد أسرّة مرضى، بدون غرفة ماكينة"], ["الحمولة", "1,275 كغم، 17 شخص"], ["الوقفات", "3 (G، 1، 2)"], ["مسافة الصعود", "9.2 متر"], ["السرعة", "1 متر بالثانية"], ["الكابينة", "125 × 225 سم، ارتفاع 215 سم"], ["الباب", "110 × 210 سم، جانبي درفتين"], ["بئر المصعد", "210 × 360 سم"], ["الحفرة السفلية", "150 سم"], ["الارتفاع العلوي", "430 سم"], ["الماطور", "Alberto Sassi G400T1، 10 كيلوواط"], ["الإنفرتر", "Gefran ADL300"], ["لوحة التحكم", "MoviLift BR100"], ["الحبال", "Metal Press، 7 حبال 8 ملم"], ["مشغل الباب", "Fermator PM VF5+"], ["منظم السرعة", "SLC 2500HS"], ["السكك", "MARAZZI T90 + T50"], ["جهاز الإنقاذ", "ARD، MoviLift Nups"], ["الكهرباء", "400 فولت، 3 فيز"]] }
+        "B.1B": { src: "عرض شركة MoviLift لمصعد L1B بتاريخ 11/01/2023", rows: [["الشركة", "MoviLift، إيطاليا"], ["النوع", "مصعد أسرّة مرضى، بدون غرفة ماكينة"], ["الحمولة", "1,275 كغم، 17 شخص"], ["الوقفات", "3 (G، 1، 2)"], ["مسافة الصعود", "9.2 متر"], ["السرعة", "1 متر بالثانية"], ["الكابينة", "125 × 225 سم، ارتفاع 215 سم"], ["الباب", "110 × 210 سم، جانبي درفتين"], ["بئر المصعد", "210 × 360 سم"], ["الحفرة السفلية", "150 سم"], ["الارتفاع العلوي", "430 سم"], ["الماطور", "Alberto Sassi G400T1، 10 كيلوواط"], ["الإنفرتر", "Gefran ADL300"], ["لوحة التحكم", "MoviLift BR100"], ["الحبال", "Metal Press، 7 حبال 8 ملم"], ["مشغل الباب", "Fermator PM VF5+"], ["منظم السرعة", "SLC 2500HS"], ["السكك", "MARAZZI T90 + T50"], ["جهاز الإنقاذ", "ARD، MoviLift Nups"], ["الكهرباء", "400 فولت، 3 فيز"]] },
+        h1600: { src: "عرض شركة MoviLift رقم 2022/005 لمصعدين 1600 كغم بتاريخ 18/01/2022", rows: [["الشركة", "MoviLift، إيطاليا"], ["النوع", "مصعد أسرّة مرضى، بدون غرفة ماكينة"], ["الحمولة", "1,600 كغم، 21 شخص"], ["الوقفات", "3 (G، 1، 2)"], ["مسافة الصعود", "9.4 متر"], ["السرعة", "1 متر بالثانية"], ["المداخل", "بابين متقابلين (180 درجة)"], ["الكابينة", "140 × 240 سم، ارتفاع 225 سم"], ["الباب", "110 × 210 سم، جانبي درفتين"], ["بئر المصعد", "240 × 300 سم"], ["الحفرة السفلية", "150 سم"], ["الارتفاع العلوي", "430 سم"], ["الماطور", "Alberto Sassi أو Montanari (العرض يذكر الاثنين)"], ["الإنفرتر", "Gefran"], ["لوحة التحكم", "MoviLift"], ["الحبال", "Drako"], ["مشغل الباب", "Fermator"], ["منظم السرعة", "SLC"], ["السكك", "MARAZZI"], ["جهاز الإنقاذ", "ARD، MoviLift"], ["الكهرباء", "400 فولت، 3 فيز"]] },
+        g630: { src: "عرض شركة MoviLift رقم 2022/006rev1 لأربعة مصاعد 630 كغم بتاريخ 23/01/2023", rows: [["الشركة", "MoviLift، إيطاليا"], ["النوع", "مصعد أشخاص، بدون غرفة ماكينة"], ["الحمولة", "630 كغم، 8 أشخاص"], ["الوقفات", "3 (G، 1، 2)"], ["مسافة الصعود", "7 متر"], ["السرعة", "1 متر بالثانية"], ["الكابينة", "110 × 140 سم، ارتفاع 215 سم"], ["الباب", "90 × 200 سم، جانبي درفتين"], ["بئر المصعد", "180 × 180 سم"], ["الحفرة السفلية", "150 سم"], ["الارتفاع العلوي", "400 سم"], ["الماطور", "Alberto Sassi G200TS، 4.4 كيلوواط"], ["الإنفرتر", "Gefran ADL300"], ["لوحة التحكم", "MoviLift BR100"], ["الحبال", "Drako، 5 حبال 6.5 ملم"], ["مشغل الباب", "SELCOM Hydra Plus"], ["منظم السرعة", "SLC 2500HS"], ["السكك", "MARAZZI T82 + T50"], ["جهاز الإنقاذ", "ARD، MoviLift Nups"], ["الكهرباء", "400 فولت، 3 فيز"]] }
     };
-    function spec(b) { return SPECS[String(b || "").toUpperCase().replace(/[\s.]/g, "").replace(/^B/, "B.")] || null; }
+    function spec(x) {
+        if (!x) return null;
+        if (x.p === "g") return +x.kg === 630 ? SPECS.g630 : null;
+        return +x.kg === 1600 ? SPECS.h1600 : SPECS[String(x.b || "").toUpperCase().replace(/[\s.]/g, "").replace(/^B/, "B.")] || null;
+    }
 
     // ---------- دوال نقية (تُختبر في Node) ----------
     function pad(n) { return String(n).padStart(2, "0"); }
@@ -308,15 +314,15 @@
             save([{ lift: k, v: { p: x.p, n: n, kg: w ? +w : 0, fl: +$("lfFl").value, s: $("lfSt") ? $("lfSt").value : x.s || "", v: +$("lfV").value, b: clean($("lfB").value), note: clean($("lfT").value) } }], "edit", "مصعد " + n + " " + PN[x.p], "انحفظ المصعد");
         });
     }
-    function specHtml(b) {
-        var p = spec(b); if (!p) return "";
+    function specHtml(x) {
+        var p = spec(x); if (!p) return "";
         return '<details class="lf-spec"><summary>مواصفات المصعد</summary><dl class="lf-dl">' + p.rows.map(function (r) { return "<div><dt>" + r[0] + "</dt><dd>" + esc(r[1]) + "</dd></div>"; }).join("") + "</dl><p>المصدر: " + esc(p.src) + "</p></details>";
     }
     // سجل المصعد: كل أعطاله وصياناته بتواريخها، والمفتوح أول
     function card(k) {
         var x = lifts[k], r = R[k], h = book(lifts, log.filter(function (l) { return l.e === k; })), row = function (a, b) { return b ? "<div><dt>" + a + "</dt><dd>" + b + "</dd></div>" : ""; };
         h = h.filter(function (g) { return isOpen(g.x); }).concat(h.filter(function (g) { return !isOpen(g.x); }));
-        modal("سجل " + full(k), '<dl class="lf-dl">' + row("الحالة", badge(r.s)) + row("الحمولة", kg(k)) + row("الطوابق", x.fl || "") + row("آخر صيانة", dmy(r.last)) + row("الصيانة الجاية", r.next ? dmy(r.next) + (r.late ? ' <span class="late">متأخرة ' + plural(r.late) + "</span>" : "") : "") + row("ملاحظة", esc(x.note || "")) + "</dl>" + specHtml(x.b) +
+        modal("سجل " + full(k), '<dl class="lf-dl">' + row("الحالة", badge(r.s)) + row("الحمولة", kg(k)) + row("الطوابق", x.fl || "") + row("آخر صيانة", dmy(r.last)) + row("الصيانة الجاية", r.next ? dmy(r.next) + (r.late ? ' <span class="late">متأخرة ' + plural(r.late) + "</span>" : "") : "") + row("ملاحظة", esc(x.note || "")) + "</dl>" + specHtml(x) +
             (h.length ? table(h, true) : '<p class="lf-empty">ماكو شي مسجل على هذا المصعد.</p>'),
             (can("add") ? '<button type="button" class="lf-btn" data-a="fault" data-k="' + k + '">تسجيل عطل</button><button type="button" class="lf-btn is-quiet" data-a="maint" data-k="' + k + '">تسجيل صيانة</button>' : "") + (can("edit") ? '<button type="button" class="lf-btn is-quiet" data-a="edit" data-k="' + k + '">تعديل</button>' : ""));
     }
