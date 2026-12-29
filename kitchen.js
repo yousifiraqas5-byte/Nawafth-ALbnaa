@@ -204,7 +204,6 @@
         st.view = "main"; st.q = st.month = st.fresh = ""; st.bf = "all"; st.max = 100; st.add = { d: today() };
         draw(); load();
     };
-    root.ktOpenOld = function () { showInventory("kitchen"); };
 
     // ---------- الحفظ: كل سطر ينحفظ وحده بمجرد الإضافة ----------
     // ops: [{ d: التاريخ, t: النوع, id, v: السطر أو null للمسح }]
@@ -260,7 +259,7 @@
             isMove() ? '<select id="ktPick" aria-label="الشهر"><option value="">كل الأشهر</option>' + Object.keys(months).concat(today().slice(0, 7)).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort().reverse().map(function (m) { return '<option value="' + m + '"' + (st.month === m ? " selected" : "") + ">" + monthName(m) + "</option>"; }).join("") + "</select>" : "";
         b.innerHTML = '<div class="kt-bar"><input type="search" id="ktSearch" autocomplete="off" aria-label="بحث عن مادة" placeholder="بحث عن مادة">' + pick + '</div><div class="kt-panel"><table class="kt-sheet s-' + v + '"><thead><tr>' + COLS[v].map(function (h, n) { return '<th class="c' + n + '">' + h + "</th>"; }).join("") + "</tr></thead>" +
             (v !== "main" && can("add") ? '<tbody><tr class="kt-newrow"><td colspan="' + span() + '">' + addForm(v) + "</td></tr></tbody>" : "") + '<tbody id="ktRows"></tbody></table></div><div id="ktMore"></div><div id="ktSug" hidden></div>' +
-            (v === "main" ? '<p class="kt-tip">المتبقي ينحسب وحده: أول المدة + الوارد + الراجع − الصادر. اضغط على المادة حتى تشوف حركاتها. <button type="button" class="kt-link" onclick="ktOpenOld()">سجل المطبخ السابق بالموقع</button></p>' : (v === "info" ? can("edit") : can("edit") || can("delete")) ? '<p class="kt-tip">اضغط على أي سطر حتى تعدله' + (v === "info" ? "" : " أو تمسحه") + ".</p>" : "") + '<datalist id="ktDests">' + dests() + "</datalist>";
+            (v === "main" ? '<p class="kt-tip">المتبقي ينحسب وحده: أول المدة + الوارد + الراجع − الصادر. اضغط على المادة حتى تشوف حركاتها.</p>' : (v === "info" ? can("edit") : can("edit") || can("delete")) ? '<p class="kt-tip">اضغط على أي سطر حتى تعدله' + (v === "info" ? "" : " أو تمسحه") + ".</p>" : "") + '<datalist id="ktDests">' + dests() + "</datalist>";
         var s = $("ktSearch"); s.value = st.q;
         s.addEventListener("input", function () { st.q = s.value; st.max = 100; rows(); });
         if ($("ktPick")) $("ktPick").addEventListener("change", function () { if (v === "main") st.bf = this.value; else st.month = this.value; st.max = 100; rows(); });
