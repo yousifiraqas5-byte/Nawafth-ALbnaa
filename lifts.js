@@ -405,7 +405,7 @@
     }
     function specHtml(x) {
         var p = spec(x); if (!p) return "";
-        return '<details class="lf-spec"><summary>مواصفات المصعد</summary><dl class="lf-dl">' + p.rows.map(function (r) { return "<div><dt>" + r[0] + "</dt><dd>" + esc(r[1]) + "</dd></div>"; }).join("") + "</dl><p>المصدر: " + esc(p.src) + "</p></details>";
+        return '<details class="lf-spec"><summary>مواصفات المصعد</summary><dl class="lf-dl">' + p.rows.map(function (r) { return "<div><dt>" + r[0] + "</dt><dd>" + esc(r[1]) + "</dd></div>"; }).join("") + "</dl></details>";
     }
     // سجل المصعد: كل أعطاله وصياناته بتواريخها، والمفتوح أول
     function card(k) {
