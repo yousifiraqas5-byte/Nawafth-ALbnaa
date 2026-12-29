@@ -24,7 +24,10 @@ t("الصيانة المسجلة سوية سطر واحد", B.map(g => g.ids), [
 t("مواصفات كل مصعد", ids.map(i => { const p = C.spec(L[i]); return p ? p.rows[2][1].split(" ")[0] : ""; }), ["1,275", "1,275", "1,275", "1,275", "1,600", "1,600", "1,275", "1,275", "1,275", "1,275", "1,275", "1,275", "630", "630", "630", "630"]);
 t("حمولة بلا عرض", [C.spec({ p: "h", kg: 1000 }), C.spec({ p: "g", kg: 1275 }), C.spec()], [null, null, null]);
 t("رموز الأعطال", [C.code("108")[5], C.code("Error ١٠٨")[0], C.code("Blocking Fault 108")[0], C.code("5")[1], C.code("66")[2], C.code("34"), C.code("119"), C.code("999"), C.code(""), C.code("abc")], [1, 108, 108, 31, "e", null, null, null, null, null]);
-t("بلا تكرار وبالترتيب", C.CODES.every((c, i, a) => c[0] <= c[1] && (!i || c[0] > a[i - 1][1]) && "efl".includes(c[2]) && c[3] && c[4]), true);
+const has = n => !!C.code(String(n)), gaps = []; for (let i = 0; i <= 255; i++) if (!has(i)) gaps.push(i);
+const G = []; const add = (a, b) => { for (let i = a; i <= b; i++) G.push(i); }; add(34, 35); add(100, 102); add(119, 119); add(129, 129); add(138, 139); add(141, 149); add(152, 159); add(161, 199); add(232, 239); add(251, 254);
+t("كل رموز الكتيب موجودة", gaps, G);
+t("بلا تكرار وبالترتيب", C.CODES.every((c, i, a) => c[0] <= c[1] && (!i || c[0] > a[i - 1][1]) && "efln".includes(c[2]) && c[3] && c[4]), true);
 const LO = C.merge({ h3: { off: { d: "2026-12-29", t: "" } }, h5: { off: { d: "2026-12-29", t: "" }, s: "ok" }, h7: { off: "", s: "ok" } }), RO = C.info(LO, log, "2026-12-29"), CO = C.counts(RO);
 t("خارج الخدمة يغلب العطل، وما ينحسب متأخر", [RO.h3.s, RO.h3.open.length, RO.h5.s, RO.h7.s, CO.off, CO.late, CO.stop], ["off", 2, "off", "ok", 2, 0, 0]);
 console.log("المصاعد: ", ok, "نجح،", bad, "فشل"); if (bad) process.exit(1);
