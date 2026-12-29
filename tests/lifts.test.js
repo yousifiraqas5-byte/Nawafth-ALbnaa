@@ -10,7 +10,7 @@ const log = [
   { k: "f", e: "h4", d: "2026-12-01", s: "stop", t: "c", done: "2026-12-04" }, { k: "m", e: "h5", d: "2026-10-01", t: "" }, { k: "m", e: "h5", d: "2026-11-18", t: "" }, { k: "m", e: "h6", d: "2026-12-01", t: "" }, { k: "f", e: "zz", d: "2026-12-01", s: "stop" }];
 let R = C.info(L, log, "2026-12-29");
 t("الأسوأ يغلب", R.h3.s, "stop"); t("المتصلح ما يأثر", R.h4.s, ""); t("متأخرة", [R.h5.last, R.h5.next, R.h5.late], ["2026-11-18", "2026-12-18", 11]); t("قريبة", [R.h6.late, R.h6.soon], [0, true]); t("بلا صيانة", R.h1.next, "");
-t("العدد", C.counts(R), { all: 16, ok: 0, run: 0, rep: 0, stop: 1, "": 15, late: 1 });
+t("العدد", C.counts(R), { all: 16, ok: 0, run: 0, rep: 0, stop: 1, off: 0, "": 15, late: 1 });
 const M = C.merge({ h2: { p: "h", n: "x", x: 1 }, h13: { p: "h", n: "جديد", s: "ok" }, h1: { s: "ok" } });
 t("حذف وإضافة وتعديل", [M.h2, M.h13.n, M.h1.s, M.h5.kg, Object.keys(M).length], [undefined, "جديد", "ok", 1600, 16]);
 const S = C.stats(L, log, "2026-12-01");
@@ -25,4 +25,6 @@ t("مواصفات كل مصعد", ids.map(i => { const p = C.spec(L[i]); return 
 t("حمولة بلا عرض", [C.spec({ p: "h", kg: 1000 }), C.spec({ p: "g", kg: 1275 }), C.spec()], [null, null, null]);
 t("رموز الأعطال", [C.code("108")[5], C.code("Error ١٠٨")[0], C.code("Blocking Fault 108")[0], C.code("5")[1], C.code("66")[2], C.code("34"), C.code("119"), C.code("999"), C.code(""), C.code("abc")], [1, 108, 108, 31, "e", null, null, null, null, null]);
 t("بلا تكرار وبالترتيب", C.CODES.every((c, i, a) => c[0] <= c[1] && (!i || c[0] > a[i - 1][1]) && "efl".includes(c[2]) && c[3] && c[4]), true);
+const LO = C.merge({ h3: { off: { d: "2026-12-29", t: "" } }, h5: { off: { d: "2026-12-29", t: "" }, s: "ok" }, h7: { off: "", s: "ok" } }), RO = C.info(LO, log, "2026-12-29"), CO = C.counts(RO);
+t("خارج الخدمة يغلب العطل، وما ينحسب متأخر", [RO.h3.s, RO.h3.open.length, RO.h5.s, RO.h7.s, CO.off, CO.late, CO.stop], ["off", 2, "off", "ok", 2, 0, 0]);
 console.log("المصاعد: ", ok, "نجح،", bad, "فشل"); if (bad) process.exit(1);
