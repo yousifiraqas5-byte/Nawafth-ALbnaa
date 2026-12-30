@@ -1,7 +1,7 @@
 /* lifts.js — المصاعد: قائمة المصاعد وحالتها، الأعطال، والإحصائيات. الصيانة تتسجل كعطل.
  * التخزين:
  *   elevators/list      { m: { h1: { p: المكان h|g, n: الاسم, kg: الحمولة, fl: عدد الطوابق (0 = غير معروف), s: ""|ok|stop|rep, v: الصيانة كل كم شهر, b: رمز البناية مثل B.14, note, off: { d, t: السبب, by } إذا خارج الخدمة أو ""، x: 1 إذا انحذف } } }
- *   elevator_log/{id}   عطل:   { k: "f", e: المصعد, d: التاريخ, s: stop|rep|run, f: رقم الطابق (0 الأرضي) أو "", t: الوصف, by, at, c: رمز الخطأ, done: تاريخ التصليح, fix: شنو انعمل, fixBy: الفني, all: 1 إذا انفحصت جميع المصاعد، nt: ملاحظات }
+ *   elevator_log/{id}   عطل:   { k: "f", e: المصعد, d: التاريخ, s: stop|rep|run, f: رقم الطابق (0 الأرضي) أو "", t: الوصف, by, at, c: رمز الخطأ, done: تاريخ التصليح, fix: شنو انعمل, fixBy: الفني, all: 1 إذا انفحصت جميع المصاعد، nt: ملاحظات، h: وقت التبليغ "HH:MM" }
  *                       صيانة: { k: "m", e, d, t: شنو انعمل, w: منو سواها, by, at }
  *                       حركة:  { k: "s", e, d, a: الحالة قبل, b: الحالة بعد (off|ok|rep|stop|""), t: السبب, od: تاريخ التوقيف عند الإرجاع, by, at }
  * القائمة الأساسية DEF ثابتة هنا وما ينحفظ بالقاعدة إلا المصعد اللي يتعدل. */
@@ -321,7 +321,7 @@
             var x = g.x, f = x.k === "f", w = f ? x.fixBy : x.w, t = workText(x);
             return '<tr data-log="' + x.id + '" tabindex="0">' + (one ? "" : td("a", "", "<b>" + esc(names(g.ids)) + "</b>")) +
                 td("b", "", (f ? "<div>تم التبليغ: " + esc(reportText(x)) + (x.f !== "" && x.f != null ? "، " + floor(x.f) : "") + (code(x.c) ? '<small class="' + (code(x.c)[5] ? "late" : "") + '">' + esc(code(x.c)[3]) + "</small>" : "") + "</div>" : "") + (t ? "<div>" + esc(t) + "</div>" : '<div class="lf-act"><span class="lf-bd is-stop">مفتوح</span>' + badge(x.s) + (can("edit") ? '<button type="button" class="lf-btn is-quiet" data-fix="' + x.id + '">تصلح</button>' : "") + "</div>") + (x.nt ? '<small class="lf-nt">ملاحظات: ' + esc(x.nt) + "</small>" : "")) +
-                td("d", "تاريخ التبليغ", f ? when(x.d) : "بلا تبليغ") +
+                td("d", "تاريخ التبليغ", f ? when(x.d) + (timeOf(x) ? "، " + time12(timeOf(x)) : "") : "بلا تبليغ") +
                 td("d", "تاريخ التصليح", f ? when(x.done) || '<span class="late">بعده' + (days(x.d, today()) > 0 ? "، صارله " + plural(days(x.d, today())) : "") + "</span>" : when(x.d)) +
                 td("w", "الفني", esc(w || "")) + "</tr>";
         }).join("") + "</tbody></table></div>";
@@ -330,6 +330,10 @@
         var l = book(lifts, faultList()), open = log.filter(function (x) { return lifts[x.e] && isOpen(x); }).length;
         return seg("ff", [["all", "كل الأعطال" + (open ? " (" + open + " مفتوح)" : "")], ["codes", "رموز الأعطال"]], st.ff) + (st.ff === "codes" ? codesView() : l.length ? '<button type="button" class="lf-btn is-quiet lf-pdf" data-a="faultpdf">سجل الأعطال PDF</button>' + table(l) : empty("ما مسجل ولا عطل."));
     }
+    function nowTime() { var t = new Date(); return pad(t.getHours()) + ":" + pad(t.getMinutes()); }
+    // وقت التبليغ: المكتوب، وإلا وقت التسجيل إذا انسجل بنفس يومه
+    function timeOf(x) { if (x.h != null) return x.h; if (!x.at) return ""; var t = new Date(x.at); return t.getFullYear() + "-" + pad(t.getMonth() + 1) + "-" + pad(t.getDate()) === x.d ? pad(t.getHours()) + ":" + pad(t.getMinutes()) : ""; }
+    function time12(h) { var p = h.split(":"); return pad(+p[0] % 12 || 12) + ":" + p[1] + (+p[0] < 12 ? " ص" : " م"); }
     function clock(at, d) { // الوقت بس إذا انسجلت الحركة بنفس يومها
         if (!at) return ""; var t = new Date(at); if (t.getFullYear() + "-" + pad(t.getMonth() + 1) + "-" + pad(t.getDate()) !== d) return "";
         return pad(t.getHours() % 12 || 12) + ":" + pad(t.getMinutes()) + (t.getHours() < 12 ? " ص" : " م");
@@ -380,7 +384,7 @@
         if (!guard(function () { faultForm(k, x); }, x ? "edit" : "add")) return;
         var e = x ? x.e : k || "", o = modal(x ? "تعديل العطل" : "تسجيل عطل", '<label>المصعد<select id="lfE">' + (e ? "" : '<option value="">اختر المصعد</option>') + options(e) + "</select></label>" +
             '<fieldset><legend>حالة المصعد</legend><div class="lf-pick">' + [["stop", "عاطل"], ["rep", "بصيانة"], ["run", "شغال بعطل"]].map(function (s) { return '<label><input type="radio" name="lfS" value="' + s[0] + '"' + ((x ? x.s : "stop") === s[0] ? " checked" : "") + "><span>" + s[1] + "</span></label>"; }).join("") + "</div></fieldset>" +
-            '<label>شنو التبليغ أو العطل<textarea id="lfT" rows="2" maxlength="300">' + esc(x ? x.t : "") + '</textarea></label><div class="lf-two"><label>رمز الخطأ (Error)<input id="lfC" maxlength="20" autocomplete="off" inputmode="numeric" value="' + esc(x && x.c || "") + '"></label><label id="lfFL">الطابق<select id="lfF"></select></label></div><div id="lfCode" aria-live="polite"></div>' + dateField("lfD", "تاريخ التبليغ", x ? x.d : today()) +
+            '<label>شنو التبليغ أو العطل<textarea id="lfT" rows="2" maxlength="300">' + esc(x ? x.t : "") + '</textarea></label><div class="lf-two"><label>رمز الخطأ (Error)<input id="lfC" maxlength="20" autocomplete="off" inputmode="numeric" value="' + esc(x && x.c || "") + '"></label><label id="lfFL">الطابق<select id="lfF"></select></label></div><div id="lfCode" aria-live="polite"></div>' + '<div class="lf-two">' + dateField("lfD", "تاريخ التبليغ", x ? x.d : today()) + '<label>وقت التبليغ<input type="time" id="lfH" value="' + (x ? timeOf(x) : nowTime()) + '"></label></div>' +
             '<label class="lf-check"><input type="checkbox" id="lfDone"' + (x && x.done ? " checked" : "") + '><span>تصلح</span></label><div id="lfFix" class="lf-fix">' + fixFields(x) + '</div><label>ملاحظات (اختياري)<textarea id="lfNt" rows="2" maxlength="500">' + esc(x && x.nt || "") + "</textarea></label>", SAVE + (x && can("delete") ? DEL : ""));
         var fl = function () { var v = $("lfE").value; $("lfF").innerHTML = floorOptions(v, x ? x.f : ""); $("lfFL").hidden = !(v && lifts[v].fl); };
         fl(); $("lfE").addEventListener("change", fl);
@@ -391,7 +395,7 @@
         o.firstChild.addEventListener("submit", function () {
             var v = $("lfE").value, t = clean($("lfT").value), d = $("lfD").value, f = $("lfF").value, c = codeNo($("lfC").value), done = $("lfDone").checked, y;
             if (!v) return err("اختر المصعد."); if (!t && !c) return err("اكتب شنو العطل أو رمز الخطأ."); if (!goodDate(d)) return err("اختر تاريخ صحيح، لحد اليوم."); y = done ? readFix(d) : { done: "", fix: "", fixBy: "", all: 0 }; if (!y) return;
-            var rec = { e: v, s: document.querySelector("[name=lfS]:checked").value, t: t, c: c, d: d, f: f === "" ? "" : +f, nt: clean($("lfNt").value) };
+            var rec = { e: v, s: document.querySelector("[name=lfS]:checked").value, t: t, c: c, d: d, f: f === "" ? "" : +f, nt: clean($("lfNt").value), h: $("lfH").value };
             Object.assign(rec, y);
             if (!x) Object.assign(rec, { k: "f", by: me(), at: Date.now() });
             var ops = [{ log: x ? x.id : "", v: rec }];
@@ -470,7 +474,7 @@
 
     // ---------- PDF / Excel / طباعة: حسب التبويب المفتوح ----------
     function faultSection(l, one) {
-        return { heading: one ? "أعطال المصعد" : "كل الأعطال", columns: (one ? [] : ["المصعد"]).concat(["العطل", "الطابق", "الحالة", "تاريخ التبليغ", "تاريخ التصليح", "العمل", "الفني", "ملاحظات"]), rows: l.map(function (x) { return (one ? [] : [full(x.e)]).concat([reportText(x), x.f === "" || x.f == null ? "" : FLOORS[x.f], x.done ? "تصلح" : (x.s === "stop" ? "مفتوح" : "مفتوح، " + STATES[x.s]), dmy(x.d), dmy(x.done), workText(x), x.fixBy || "", x.nt || ""]); }) };
+        return { heading: one ? "أعطال المصعد" : "كل الأعطال", columns: (one ? [] : ["المصعد"]).concat(["العطل", "الطابق", "الحالة", "تاريخ التبليغ", "تاريخ التصليح", "العمل", "الفني", "ملاحظات"]), rows: l.map(function (x) { return (one ? [] : [full(x.e)]).concat([reportText(x), x.f === "" || x.f == null ? "" : FLOORS[x.f], x.done ? "تصلح" : (x.s === "stop" ? "مفتوح" : "مفتوح، " + STATES[x.s]), dmy(x.d) + (timeOf(x) ? " " + time12(timeOf(x)) : ""), dmy(x.done), workText(x), x.fixBy || "", x.nt || ""]); }) };
     }
     // سجل الأعطال PDF: كل المصاعد أو مصعد واحد، المفتوح أول وبعده الأحدث
     function faultPdf(k) {

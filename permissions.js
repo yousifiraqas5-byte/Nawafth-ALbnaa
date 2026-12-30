@@ -283,7 +283,7 @@
         });
 
         // بطاقة "النظام" تظهر إن وُجد عرض لأي من أقسامها
-        var sysOk = ["purchases", "reports", "attendance", "ems"].some(function (k) { return window.permCan(k, "view"); });
+        var sysOk = ["buildings", "mechanics", "electricity", "purchases", "reports", "attendance", "ems"].some(function (k) { return window.permCan(k, "view"); }) || state.isAdmin || isViewer() || hasNotifAccess();
         Array.prototype.forEach.call(document.querySelectorAll('.main-card[onclick^="openSystem("]'), function (c) {
             c.style.display = sysOk ? "" : "none";
             if (sysOk) anyVisible = true;

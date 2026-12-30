@@ -29,7 +29,7 @@
     var ACTIONS = ["view", "add", "edit", "delete"];
     var ACTION_LABELS = { view: "عرض", add: "إضافة", edit: "تعديل", delete: "حذف" };
 
-    // ترتيب الأقسام وتجميعها هنا مطابق لواجهة الموقع (الرئيسية ← الكهرباء ← الميكانيك ← النظام).
+    // ترتيب الأقسام وتجميعها هنا مطابق لواجهة الموقع (الرئيسية ← النظام).
     // عند إضافة قسم أو نقله أو تغيير اسمه: عدّل هذه القائمة + OPENERS في permissions.js + قواعد Firestore،
     // ويتحقق من ذلك الاختبار tests/perm-sync.test.js.
     // viewOnly: أقسام تُعرض فقط (بياناتها لا تُكتب من الموقع)
@@ -41,13 +41,13 @@
         { key: "oxygen",    name: "الأوكسجين",                group: "الأقسام الرئيسية" },
         { key: "medwaste",  name: "النفايات الطبية",           group: "الأقسام الرئيسية" },
         { key: "medical",   name: "الأجهزة الطبية",            group: "الأقسام الرئيسية" },
-        { key: "buildings", name: "أبنية المستشفى",            group: "الأقسام الرئيسية" },
-        { key: "plan3d",    name: "خريطة المستشفى (ضمن الأبنية)", viewOnly: true, group: "الأقسام الرئيسية" },
         { key: "tasks",     name: "المهام",                   group: "الأقسام الرئيسية" },
         { key: "elevators", name: "المصاعد",                  group: "الأقسام الرئيسية" },
-        { key: "electricity", name: "الكهرباء (والبوردات)",    group: "الكهرباء" },
-        { key: "mechanics", name: "الميكانيك ومكافحة الحريق",  group: "الميكانيك" },
-        { key: "water",     name: "معالجة المياه",             group: "الميكانيك" },
+        { key: "buildings", name: "أبنية المستشفى",            group: "النظام" },
+        { key: "plan3d",    name: "خريطة المستشفى (ضمن الأبنية)", viewOnly: true, group: "النظام" },
+        { key: "mechanics", name: "الميكانيك ومكافحة الحريق",  group: "النظام" },
+        { key: "water",     name: "معالجة المياه (ضمن الميكانيك)",             group: "النظام" },
+        { key: "electricity", name: "الكهرباء (والبوردات)",    group: "النظام" },
         { key: "purchases", name: "المشتريات",                group: "النظام" },
         { key: "reports",   name: "التقارير اليومية",           group: "النظام" },
         { key: "attendance", name: "جدول الدوام",              group: "النظام" },

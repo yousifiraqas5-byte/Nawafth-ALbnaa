@@ -8922,7 +8922,7 @@ function mechBack() {
     const inDetail = (tabHost && !tabHost.hidden) || (statView && !statView.hidden);
     if (inDetail) { mechGoDashboard(); return; }
     if (mechSub !== "home") { mechSubOpen("home"); return; }
-    goHome();
+    openSystem();
 }
 function openMechanics() {
     showPage("mechanicsPage");
