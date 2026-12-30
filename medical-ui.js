@@ -2,6 +2,7 @@
  * medical-ui.js — إضافات قسم «الأجهزة الطبية» (الواجهة إنكليزية مثل القسم):
  *   1) بحث داخل اختيار الجهاز بنموذج العطل. القائمة الأصلية #faultDevice تبقى مصدر القيمة والتحقق وهي مخفية.
  *   2) إحصائيات الأعطال والجرد.
+ *   4) التصنيف: الأعطال حسب نوع الجهاز (من اسمه) أو القسم (location)، والجرد وبحث الأجهزة والإحصائيات حسب النوع.
  *   3) إضافة جهاز جديد: ينحفظ بـ medical_devices ويندمج مع جرد الإكسل، أو يُستخدم لعطل واحد فقط.
  * يستخدم من script.js: medicalFaultsCache و medicalInventoryState ودوال التوحيد.
  * الدوال النقية: node tests/medical-ui.test.js
@@ -49,7 +50,36 @@
         return r;
     }
     function same(list, r) { return list.find(function (x) { return !x.once && x.searchName === r.searchName && x.searchBrand === r.searchBrand && x.searchOrigin === r.searchOrigin; }); }
-    var Calc = { device: device, same: same, find: find, group: group, faultStats: faultStats, duration: duration };
+    // نوع الجهاز من اسمه: أول قاعدة تطابق تفوز، فالترتيب مهم (الأخص قبل الأعم)
+    var TYPES = [
+        ["Dental", /dental/i],
+        ["Ophthalmology", /ophthal|opthal|retinoscope|corneal|biometry|slit lamp|tonometer|refractokerat|lense|phaco|perimetry|eye-test|\boct\b|a\/b scan/i],
+        ["Dermatology", /dermoscope|epiluminescence|uv cabinet/i],
+        ["ENT", /\bent\b|otoscope|audiometer/i],
+        ["Sterilization (CSSD)", /autoclave|steriliz|washer|rinser|water gun|packing device|storage, instrument/i],
+        ["Neonatal & Maternity", /neonat|infant|foetal|fetal|phototherapy|bilirubin meter|breast pump|cribs|vacuum extractor|colposcopy|\/ldr/i],
+        ["Physiotherapy", /therapy|physio|treadmill(?!.*ecg)|gym|exercis|exercise|eggsercizer|dumb|swiss ball|medicine ball|balance board|bars\b|wheel|wrislets|\btraction|cpm |massage|infra-red|high power laser/i],
+        ["Radiology & Imaging", /x-?ray|c-?arm|radiograph|fluoroscop|ultrasound|\becho\b|densitometer|apron|\bmri\b|\bct scan/i],
+        ["Cardiology & Neurology", /\becg\b|holter|\beeg\b|\bemg\b|pulmonary function/i],
+        ["Laboratory & Blood Bank", /anal[iy][zs]|anayl|centri?f|centerf|microscop(?!.*surg)|pipette|tissue|cryostat|microtome|stainer|shaker|vorte|cogal|cogaul|extraction device|coagul|hba1c|d-dimar|\bpcr\b|bacteria|humalyte|biobase|blood (bank|refrig)|plasma|precision|scales, lab|water, bath|thermometer|roller, tubes|containment|stirrer|laboratory|blood gas|act machine/i],
+        ["Surgery & Operating Room", /operating|surg|\bdrill\b|gypsum|tourniquet|instrument set|\bset\b.*|laminectomy|smoke evac|harmonic|an(a)?esthesia|suction|endoscop|broch?oscop|eswl/i],
+        ["Critical Care & Monitoring", /ventilator|monitor|defibrillator|infusion|syringe pump|pacemaker|iabp|cpap|warmer|laryngoscope|reanimation|resuscitat|nebulizer|flowmeter|regulator|compression unit|dialysis|renal|glucomet|vien viewer|blunder|sphygmo/i]
+    ];
+    function deviceType(name) {
+        var n = String(name || ""); if (/laryngoscope/i.test(n)) return "Critical Care & Monitoring";
+        for (var i = 0; i < TYPES.length; i++) if (TYPES[i][1].test(n)) return TYPES[i][0];
+        return "Other";
+    }
+    // مجموعات مرتبة بالأكثر، و«بلا تصنيف» آخر شي
+    function groupFaults(list, by) {
+        var last = by === "place" ? "No department" : "Other", map = {}, out = [];
+        list.forEach(function (f) {
+            var name = by === "place" ? String(f.location || "").replace(/\s+/g, " ").trim() || last : deviceType(f.device), k = name.toLowerCase();
+            if (!map[k]) out.push(map[k] = { name: name, list: [] }); map[k].list.push(f);
+        });
+        return out.sort(function (a, b) { return (a.name === last) - (b.name === last) || b.list.length - a.list.length || a.name.localeCompare(b.name); });
+    }
+    var Calc = { deviceType: deviceType, groupFaults: groupFaults, device: device, same: same, find: find, group: group, faultStats: faultStats, duration: duration };
     if (typeof module === "object" && module.exports) { module.exports = Calc; return; }
 
     function $(id) { return document.getElementById(id); }
@@ -67,7 +97,7 @@
         var q = $("mdSearch").value.trim() === label() ? "" : $("mdSearch").value, box = $("mdList");
         shown = find(records(), q, matchesMedicalInventoryQuery); at = 0;
         box.innerHTML = '<p>' + (shown.length ? shown.length + (shown.length === 1 ? " device" : " devices") : "No device matches your search.") + "</p>" + shown.map(function (r, i) {
-            var sub = [r.brand, r.origin].filter(Boolean).join(" · ");
+            var sub = [deviceType(r.name), r.brand, r.origin].filter(Boolean).join(" · ");
             return '<button type="button" role="option" tabindex="-1" data-id="' + esc(r.id) + '"' + (i ? "" : ' class="is-at"') + "><b>" + esc(r.name) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</button>";
         }).join("") + '<button type="button" class="md-new" data-new="1" tabindex="-1">+ Add new device</button>';
         box.hidden = false; box.scrollTop = 0; $("mdSearch").setAttribute("aria-expanded", "true");
@@ -112,6 +142,7 @@
     function bars(title, list, empty) {
         return '<section class="ms-box"><h4>' + title + "</h4>" + (list.length ? list.slice(0, 8).map(function (x) { return '<div class="ms-row"><span>' + esc(x.name) + "</span><b>" + x.n + '</b><i style="width:' + Math.max(3, x.n / list[0].n * 100) + '%"></i></div>'; }).join("") + (list.length > 8 ? "<small>+" + (list.length - 8) + " more</small>" : "") : "<small>" + empty + "</small>") + "</section>";
     }
+    function statList() { var d = new Date(), from = span === "month" ? +new Date(d.getFullYear(), d.getMonth(), 1) : span === "year" ? +new Date(d.getFullYear(), 0, 1) : 0; return medicalFaultsCache.filter(function (f) { return !from || !ms(f.createdAt) || ms(f.createdAt) >= from; }); }
     function drawStats() {
         var box = $("medicalStats"); if (!box || box.hidden) return;
         var s = faultStats(medicalFaultsCache, span, Date.now(), normalizeFaultStatus), inv = medicalInventoryState, max = Math.max.apply(null, s.months.map(function (m) { return m.n; }).concat(1));
@@ -119,10 +150,10 @@
         var ready = inv.status === "ready", rec = ready ? inv.records.filter(function (r) { return !r.once && FAULT_DEVICE_SELECTOR_EXCLUDED_NAMES.indexOf(r.searchName) === -1; }) : [];
         box.innerHTML = '<div class="ms-head"><h3>Statistics</h3><div class="ms-seg" role="group" aria-label="Period">' + [["month", "This month"], ["year", "This year"], ["", "All time"]].map(function (x) { return '<button type="button" aria-pressed="' + (span === x[0]) + '" onclick="medicalStatsSpan(\'' + x[0] + "')\">" + x[1] + "</button>"; }).join("") + "</div></div>" +
             '<div class="ms-tiles">' + tile(s.total, "Faults") + tile(s.open, "Open", s.open ? "is-open" : "") + tile(s.done, "Completed", "is-done") + tile(s.total ? s.rate + "%" : "—", "Completion rate") + tile(duration(s.avg), "Average repair time") + "</div>" +
-            (s.total ? '<div class="ms-boxes">' + bars("Devices with most faults", s.devices, "") + bars("Faults by location", s.places, "No location recorded.") + bars("Faults by brand", s.brands, "No brand recorded.") +
+            (s.total ? '<div class="ms-boxes">' + bars("Devices with most faults", s.devices, "") + bars("Faults by device type", group(statList(), function (f) { return deviceType(f.device); }), "") + bars("Faults by department", s.places, "No location recorded.") + bars("Faults by brand", s.brands, "No brand recorded.") +
                 '<section class="ms-box"><h4>Faults, last 6 months</h4><div class="ms-months">' + s.months.map(function (m) { return "<div><b>" + m.n + '</b><i style="height:' + Math.round(m.n / max * 74 + 2) + 'px"></i><span>' + new Date(m.at).toLocaleString("en", { month: "short" }) + "</span></div>"; }).join("") + "</div></section>" +
                 (s.waiting.length ? '<section class="ms-box"><h4>Longest open</h4>' + s.waiting.slice(0, 6).map(function (w) { return '<button type="button" class="ms-wait" onclick="scrollToFaultCard(\'' + esc(w.id) + "')\"><span>" + esc(w.device || "Unnamed device") + "<small>" + esc(w.ticket || "") + "</small></span><b>" + (w.days === 0 ? "Today" : w.days === 1 ? "1 day" : w.days + " days") + "</b></button>"; }).join("") + "</section>" : "") + "</div>" : '<p class="ms-none">No faults recorded in this period.</p>') +
-            '<div class="ms-head"><h3>Device inventory</h3></div>' + (ready ? '<div class="ms-tiles">' + tile(rec.length, "Inventory lines") + tile(rec.reduce(function (n, r) { return n + qty(r); }, 0).toLocaleString("en-US"), "Total quantity") + tile(group(rec, function (r) { return r.brand; }).length, "Brands") + "</div>" + '<div class="ms-boxes">' + bars("Quantity by brand", group(rec, function (r) { return r.brand; }, qty), "") + bars("Quantity by country", group(rec, function (r) { return COUNTRY[r.searchOrigin] || r.origin; }, qty), "") + "</div>" : '<p class="ms-none">' + (inv.status === "error" ? "Could not load the Excel inventory." : "Loading inventory...") + "</p>");
+            '<div class="ms-head"><h3>Device inventory</h3></div>' + (ready ? '<div class="ms-tiles">' + tile(rec.length, "Inventory lines") + tile(rec.reduce(function (n, r) { return n + qty(r); }, 0).toLocaleString("en-US"), "Total quantity") + tile(group(rec, function (r) { return r.brand; }).length, "Brands") + "</div>" + '<div class="ms-boxes">' + bars("Quantity by device type", group(rec, function (r) { return deviceType(r.name); }, qty), "") + bars("Quantity by brand", group(rec, function (r) { return r.brand; }, qty), "") + bars("Quantity by country", group(rec, function (r) { return COUNTRY[r.searchOrigin] || r.origin; }, qty), "") + "</div>" : '<p class="ms-none">' + (inv.status === "error" ? "Could not load the Excel inventory." : "Loading inventory...") + "</p>");
         if (!ready && inv.status !== "error") onMedicalInventoryReady(drawStats);
     }
     // نفس الدولة مكتوبة بشكلين بملف الإكسل
@@ -204,7 +235,32 @@
         finally { busy = false; $("mdfOk").disabled = false; labels(); }
     }
 
-    root.MedicalUI = { sync: sync, stats: drawStats, loadDevices: loadDevices, rowTools: rowTools };
-    if (medicalInventoryState.status === "ready") loadDevices();
+    // ---------- 4) تصنيف قائمة الأعطال ----------
+    var by = "type", shut = {}; try { by = localStorage.getItem("medGroupBy") || by; } catch (e) {}
+    function groupBar() {
+        var box = $("pendingFaults"); if (!box) return;
+        var bar = $("mgBar"); if (!bar) { box.insertAdjacentHTML("beforebegin", '<div id="mgBar" class="mg-bar"><span>Classify by</span><div class="ms-seg" role="group" aria-label="Classify by"></div></div>'); bar = $("mgBar"); }
+        bar.querySelector(".ms-seg").innerHTML = [["type", "Device type"], ["place", "Department"], ["none", "None"]].map(function (x) { return '<button type="button" aria-pressed="' + (by === x[0]) + '" onclick="medicalGroupBy(\'' + x[0] + "')\">" + x[1] + "</button>"; }).join("");
+    }
+    root.medicalGroupBy = function (v) { by = v; shut = {}; try { localStorage.setItem("medGroupBy", v); } catch (e) {} renderFaultsLists(); };
+    function groupHTML(list, card, side) {
+        groupBar(); if (by === "none") return list.map(card).join("");
+        return groupFaults(list, by).map(function (g) { var k = side + "|" + g.name; return '<details class="mg-group"' + (shut[k] ? "" : " open") + ' data-g="' + esc(k) + '"><summary><b>' + esc(g.name) + "</b><i>" + g.list.length + '</i></summary><div class="requests-grid">' + g.list.map(card).join("") + "</div></details>"; }).join("");
+    }
+    // جرد الأجهزة: قائمة اختيار النوع، والجدول مقسم بعناوين الأنواع
+    var invType = "";
+    function invRows(list, row, total) {
+        var G = groupFaults(list.map(function (r) { return { device: r.name, r: r }; }), "type"), all = groupFaults(total.map(function (r) { return { device: r.name }; }), "type"), tb = document.querySelector("#deviceInventoryPage .inventory-toolbar"), s = $("mgInv");
+        if (!s && tb) { tb.insertAdjacentHTML("afterbegin", '<select id="mgInv" class="inventory-btn" aria-label="Device type"></select>'); s = $("mgInv"); s.onchange = function () { invType = s.value; renderMedicalInventory(); }; }
+        if (s) { s.innerHTML = '<option value="">All types (' + total.length + ")</option>" + all.map(function (g) { return '<option value="' + esc(g.name) + '">' + esc(g.name) + " (" + g.list.length + ")</option>"; }).join(""); s.value = invType; }
+        if (invType) G = G.filter(function (g) { return g.name === invType; });
+        var n = 0, html = G.map(function (g) { return '<tr class="mg-row"><th colspan="5" scope="colgroup">' + esc(g.name) + "<i>" + g.list.length + "</i></th></tr>" + g.list.map(function (x) { return row(x.r, n++); }).join(""); }).join("");
+        return { html: html, n: n };
+    }
+    document.addEventListener("toggle", function (e) { if (e.target.dataset && e.target.dataset.g) shut[e.target.dataset.g] = !e.target.open; }, true);
+
+    root.MedicalUI = { invRows: invRows, clearType: function () { invType = ""; }, groupHTML: groupHTML, deviceType: deviceType, sync: sync, stats: drawStats, loadDevices: loadDevices, rowTools: rowTools };
+    if (medicalInventoryState.status === "ready") { renderMedicalInventory(); loadDevices(); }
+    if (medicalFaultsCache.length) renderFaultsLists();
     mountPicker();
 })(typeof window !== "undefined" ? window : this);

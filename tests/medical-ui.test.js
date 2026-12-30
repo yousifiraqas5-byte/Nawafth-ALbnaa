@@ -11,4 +11,6 @@ const low = x => String(x || "").toLowerCase(), D = M.device({ name: "  ECG   Ho
 assert.deepEqual([D.name, D.searchName, D.origin, D.qty], ["ECG Holter", "ecg holter", "", "2"]);
 assert.ok(M.same([D], M.device({ name: "ecg holter", brand: "ge" }, low))); assert.ok(!M.same([D], M.device({ name: "ecg holter", brand: "Philips" }, low))); assert.ok(!M.same([Object.assign({}, D, { once: true })], D));
 const rules = require("node:fs").readFileSync(__dirname + "/../firestore.rules", "utf8"); assert.match(rules, /match \/medical_devices\/\{documentId\} \{\s+allow read: if canRead\('medical'\);\s+allow create: if canWrite\('medical', 'add'\)/);
+assert.deepEqual(["ENT, Treatment Unit complete.", "Ultrasound Unit (Ob-Gyn)", "Infusion Pump", "Autoclave large (DOUBLE DOOR)", "Refrigerator, Laboratory, Blood Refrigeration", "Drill", "digital-ready slit lamp", "xyz", "Endoscopes Washer "].map(M.deviceType), ["ENT", "Radiology & Imaging", "Critical Care & Monitoring", "Sterilization (CSSD)", "Laboratory & Blood Bank", "Surgery & Operating Room", "Ophthalmology", "Other", "Sterilization (CSSD)"]);
+assert.deepEqual(M.groupFaults([{ location: "" }, { location: "NICU" }, { location: "ER" }, { location: " er" }], "place").map(g => [g.name, g.list.length]), [["ER", 2], ["NICU", 1], ["No department", 1]]);
 console.log("medical-ui: ok");

@@ -5504,7 +5504,7 @@ function renderFaultsLists() {
                 <p>${escapeHTML(emptyHint)}</p>
             </div>`;
     } else {
-        pendingContainer.innerHTML = pending.map(f => createFaultCardHTML(f)).join("");
+        pendingContainer.innerHTML = window.MedicalUI ? window.MedicalUI.groupHTML(pending, f => createFaultCardHTML(f), "open") : pending.map(f => createFaultCardHTML(f)).join("");
     }
 
     if (completed.length === 0) {
@@ -5522,7 +5522,7 @@ function renderFaultsLists() {
                 <p>${escapeHTML(emptyHint)}</p>
             </div>`;
     } else {
-        completedContainer.innerHTML = completed.map(f => createFaultCardHTML(f, true)).join("");
+        completedContainer.innerHTML = window.MedicalUI ? window.MedicalUI.groupHTML(completed, f => createFaultCardHTML(f, true), "done") : completed.map(f => createFaultCardHTML(f, true)).join("");
     }
 }
 
@@ -5605,6 +5605,10 @@ function createFaultCardHTML(fault, isCompleted = false) {
                 <div class="request-meta-item">
                     <span class="request-meta-label">Origin</span>
                     <span class="request-meta-value">${escapeHTML(fault.origin || "---")}</span>
+                </div>
+                <div class="request-meta-item">
+                    <span class="request-meta-label">Department</span>
+                    <span class="request-meta-value">${escapeHTML(fault.location || "---")}</span>
                 </div>
                 <div class="request-meta-item">
                     <span class="request-meta-label">Reported By</span>
@@ -6603,7 +6607,7 @@ function renderMedicalInventory() {
 
     }
 
-    const rowsHtml = filtered.map((record, index) => {
+    const rowHtml = (record, index) => {
 
         const refText =
             record.ref ? record.ref : String(index + 1);
@@ -6617,7 +6621,31 @@ function renderMedicalInventory() {
             "<td class=\"inventory-qty-cell\">" + (record.qty ? "<span class=\"inventory-qty\">" + escapeMedicalHtml(record.qty) + "</span>" : "<span class=\"inventory-cell-muted\">—</span>") + "</td>" +
             "</tr>";
 
-    }).join("");
+    };
+
+    // مقسم حسب نوع الجهاز (medical-ui.js)
+    const typed = window.MedicalUI
+        ? window.MedicalUI.invRows(filtered, rowHtml, listed)
+        : { html: filtered.map(rowHtml).join(""), n: filtered.length };
+
+    if (resultHint && typed.n < listed.length) {
+
+        resultHint.textContent =
+            "Showing " + typed.n + " of " + state.totalCount + " matching devices";
+
+    }
+
+    if (!typed.n) {
+
+        tableBody.innerHTML = "";
+
+        showMedicalInventoryPane("empty");
+
+        return;
+
+    }
+
+    const rowsHtml = typed.html;
 
     tableBody.innerHTML =
         rowsHtml;
@@ -6787,6 +6815,8 @@ function clearMedicalInventorySearch() {
 
     medicalInventoryState.query =
         "";
+
+    if (window.MedicalUI) window.MedicalUI.clearType();
 
     if (medicalInventoryState.status === "ready") {
 

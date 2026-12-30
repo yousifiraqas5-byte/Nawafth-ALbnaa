@@ -28,3 +28,10 @@
 #mdForm :focus-visible { outline: 3px solid #e07a1f; outline-offset: 1px; }
 .md-tag { display: inline-block; margin-inline-start: 6px; padding: 1px 8px; border-radius: 99px; background: #e0f0e8; color: #0f5c3e; font-size: 12px; font-weight: 700; } .md-del { min-height: 36px; margin-inline-start: 6px; padding: 0 10px; border: 1px solid #e3bab5; border-radius: 9px; background: #fff; color: #b03024; font: inherit; font-size: 13px; cursor: pointer; }
 #deviceInventoryPage .md-add { background: #14724e; border-color: #14724e; color: #fff; }
+
+/* تصنيف قائمة الأعطال */
+.mg-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; } .mg-bar > span { color: #35443d; font-size: 14px; font-weight: 700; }
+.mg-group { grid-column: 1 / -1; min-width: 0; } .mg-group > summary { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 14px; border-radius: 11px; background: #e6f0eb; color: #0f3d29; font-size: 15.5px; cursor: pointer; list-style: none; } .mg-group > summary::-webkit-details-marker { display: none; }
+.mg-group > summary::after { content: "▾"; margin-inline-start: auto; } .mg-group:not([open]) > summary::after { content: "▸"; } .mg-group > summary i { min-width: 26px; padding: 1px 8px; border-radius: 99px; background: #14724e; color: #fff; font-size: 13px; font-style: normal; font-weight: 700; text-align: center; } .mg-group > .requests-grid { margin-top: 12px; padding: 0; }
+#deviceInventoryPage .mg-row th { padding: 10px 14px; background: #e6f0eb; color: #0f3d29; font-size: 15px; font-weight: 800; text-align: left; text-transform: none; letter-spacing: 0; } .mg-row i { display: inline-block; min-width: 26px; margin-inline-start: 10px; padding: 1px 8px; border-radius: 99px; background: #14724e; color: #fff; font-size: 13px; font-style: normal; text-align: center; }
+#deviceInventoryPage #mgInv { max-width: 100%; font-weight: 700; }
