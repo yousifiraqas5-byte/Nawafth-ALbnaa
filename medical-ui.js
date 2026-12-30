@@ -7,6 +7,7 @@
  *   5) المواد المطلوبة: مادة لجهاز أو أكثر أو لأي جهاز، بتاريخ التوصية وتاريخ الوصول.
  *      medical_device_maintenance/{id} { kind: "material", name, qty, devices: [{ n, b }], any: للكل, ordered, arrived: "" أو تاريخ, notes, by }
  *   6) تعديل عطل مسجل بكل حقوله.
+ *   7) سلة مهملات الأعطال: 30 يوم ثم مسح نهائي.
  * يستخدم من script.js: medicalFaultsCache و medicalInventoryState ودوال التوحيد.
  * الدوال النقية: node tests/medical-ui.test.js
  * ============================================================ */
@@ -398,9 +399,33 @@
         finally { fBusy = false; $("mfOk").disabled = false; }
     }
 
-    root.MedicalUI = { loadMaterials: loadMaterials, invRows: invRows, clearType: function () { invType = ""; }, groupHTML: groupHTML, deviceType: deviceType, sync: sync, stats: drawStats, loadDevices: loadDevices, rowTools: rowTools };
+    // ---------- 7) سلة المهملات: العطل المحذوف يبقى 30 يوم وبعدها ينمسح نهائياً ----------
+    var KEEP = 30, purged = {};
+    function trashLeft(at, now) { return Math.max(0, KEEP - Math.floor((now - at) / DAY)); }
+    function drawTrash() {
+        var box = $("medicalTrash"); if (!box) return; var now = Date.now(), old = medicalFaultsTrash.filter(function (f) { return now - f.deletedAt >= KEEP * DAY; });
+        if (old.length && may("delete")) old.forEach(function (f) { if (!purged[f.id]) { purged[f.id] = 1; import(FS).then(function (fs) { return fs.deleteDoc(fs.doc(getFirestoreDB(), MEDICAL_FAULTS_COLLECTION, f.id)); }).catch(function (e) { console.warn("trash", e); }); } });
+        var l = medicalFaultsTrash.filter(function (f) { return old.indexOf(f) === -1; }).sort(function (a, b) { return b.deletedAt - a.deletedAt; }), was = box.querySelector("details");
+        box.hidden = !l.length || !may("delete"); if (box.hidden) { box.innerHTML = ""; return; }
+        box.innerHTML = '<details class="mt"' + (was && was.open ? " open" : "") + "><summary><b>🗑️ Trash</b><span>" + l.length + (l.length === 1 ? " fault" : " faults") + ", deleted permanently after 30 days</span></summary>" + l.map(function (f) {
+            var n = trashLeft(f.deletedAt, now), d = new Date(f.deletedAt);
+            return '<div class="mt-row"><div><b>' + esc(f.device || "Unnamed device") + "</b><small>" + esc([f.ticketID, "Deleted " + d.toLocaleDateString("en-GB"), f.deletedBy && "by " + f.deletedBy, n + (n === 1 ? " day left" : " days left")].filter(Boolean).join(" · ")) + '</small><p dir="auto">' + esc(f.description || "") + '</p></div><button type="button" onclick="medicalTrash(\'' + esc(f.id) + "',1)\">Restore</button><button type=\"button\" class=\"is-del\" onclick=\"medicalTrash('" + esc(f.id) + "',0)\">Delete Now</button></div>";
+        }).join("") + "</details>";
+    }
+    root.medicalTrash = async function (id, back) {
+        var f = medicalFaultsTrash.find(function (x) { return x.id === id; }); if (!f || !requireLoginForWrite(null, "medical", "delete")) return;
+        if (!back && !root.confirm("Delete this fault permanently? It cannot be restored.")) return;
+        try {
+            var fs = await import(FS), ref = fs.doc(getFirestoreDB(), MEDICAL_FAULTS_COLLECTION, id);
+            if (back) await fs.updateDoc(ref, { deletedAt: fs.deleteField(), deletedBy: fs.deleteField() }); else await fs.deleteDoc(ref);
+            showMessage(back ? "Fault restored." : "Fault deleted permanently."); note(back ? "edit" : "delete", (back ? "استرجاع عطل: " : "مسح عطل نهائياً: ") + f.device); await getMedicalFaults();
+        } catch (e) { console.error(e); showMessage("Could not complete this. Please try again.", "error"); }
+    };
+
+    root.MedicalUI = { trash: drawTrash, loadMaterials: loadMaterials, invRows: invRows, clearType: function () { invType = ""; }, groupHTML: groupHTML, deviceType: deviceType, sync: sync, stats: drawStats, loadDevices: loadDevices, rowTools: rowTools };
     if (medicalInventoryState.status === "ready") { renderMedicalInventory(); loadDevices(); }
     if (medicalFaultsCache.length) renderFaultsLists();
+    drawTrash();
     mountPicker();
     if ($("medicalDevicesPage") && $("medicalDevicesPage").offsetParent) loadMaterials();
 })(typeof window !== "undefined" ? window : this);

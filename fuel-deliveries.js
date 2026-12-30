@@ -186,6 +186,7 @@ async function saveFuelDelivery() {
             await withFuelTimeout(fs.addDoc(fs.collection(db, FUEL_DELIVERIES_COLLECTION), Object.assign({}, data, {
                 createdAt: fs.serverTimestamp(), createdBy: who
             })), FUEL_SAVE_TIMEOUT_MS);
+            try { window.ActivityLog.log("fuel", "add", "حمولة كاز جديدة بجدول التوريد"); } catch (x) {}
         }
         showMessage(editingId ? "تم تعديل الحمولة" : "تمت إضافة الحمولة إلى جدول التوريد", "success");
         resetFuelDlForm();

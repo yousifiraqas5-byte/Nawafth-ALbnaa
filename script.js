@@ -3988,6 +3988,7 @@ async function returnTask(
 // معرّفتان مرة واحدة فقط في أعلى الملف (قسم الثوابت).
 
 let medicalFaultsCache = [];
+let medicalFaultsTrash = [];
 let medicalFaultsUnsubscribe = null;
 
 // فلتر الأولوية النشط لقائمة الأعطال (null = عرض جميع الأعطال)
@@ -5042,6 +5043,14 @@ function closeFaultForm() {
     if (window.MedicalUI) window.MedicalUI.sync();
 }
 
+// العطل المحذوف (deletedAt) يروح لسلة المهملات وما يدخل بالقوائم ولا الإحصائيات
+function setMedicalFaults(snapshot) {
+    const all = [];
+    snapshot.forEach(doc => all.push({ id: doc.id, ...doc.data() }));
+    medicalFaultsCache = all.filter(f => !f.deletedAt);
+    medicalFaultsTrash = all.filter(f => f.deletedAt);
+}
+
 // جلب الأعطال (قراءة أولية)
 async function getMedicalFaults() {
     const db = getFirestoreDB();
@@ -5053,10 +5062,7 @@ async function getMedicalFaults() {
         const q = query(collection(db, MEDICAL_FAULTS_COLLECTION), orderBy("createdAt", "desc"));
         const snapshot = await getDocs(q);
         
-        medicalFaultsCache = [];
-        snapshot.forEach(doc => {
-            medicalFaultsCache.push({ id: doc.id, ...doc.data() });
-        });
+        setMedicalFaults(snapshot);
 
         renderMedicalDevicesPage();
     } catch (error) {
@@ -5077,10 +5083,7 @@ function subscribeMedicalFaults() {
             const q = query(collection(db, MEDICAL_FAULTS_COLLECTION), orderBy("createdAt", "desc"));
 
             medicalFaultsUnsubscribe = onSnapshot(q, snapshot => {
-                medicalFaultsCache = [];
-                snapshot.forEach(doc => {
-                    medicalFaultsCache.push({ id: doc.id, ...doc.data() });
-                });
+                setMedicalFaults(snapshot);
                 renderMedicalDevicesPage();
             }, error => {
                 console.error("Error subscribing to faults:", error);
@@ -5215,7 +5218,7 @@ async function addFault() {
         await notify(
             "الأجهزة الطبية",
             device
-                ? "تم تسجيل جهاز طبي جديد: " + device
+                ? ((window.permDisplayName && window.permDisplayName()) || "مستخدم") + ": عطل جديد، " + device
                 : "تم تسجيل جهاز طبي جديد",
             "medical",
             {
@@ -5239,7 +5242,7 @@ async function addFault() {
 function renderMedicalDevicesPage() {
     renderDashboard();
     renderFaultsLists();
-    if (window.MedicalUI) window.MedicalUI.stats();
+    if (window.MedicalUI) { window.MedicalUI.stats(); window.MedicalUI.trash(); }
 }
 
 // توحيد قيمة الحالة القادمة من Firestore
@@ -5676,18 +5679,21 @@ async function markAsComplete(id) {
 async function deleteFault(id) {
     if (!requireLoginForWrite(() => deleteFault(id), "medical", "delete")) return;
 
-    const confirmed = confirm("هل أنت متأكد من حذف هذا العطل؟");
+    const confirmed = confirm("تنقل هذا العطل لسلة المهملات؟ ينمسح نهائياً بعد 30 يوم.");
     if (!confirmed) return;
 
     const db = getFirestoreDB();
     if (!db) return;
 
     try {
-        const { doc, deleteDoc } = await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js");
+        const { doc, updateDoc } = await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js");
 
-        await deleteDoc(doc(db, MEDICAL_FAULTS_COLLECTION, id));
+        await updateDoc(doc(db, MEDICAL_FAULTS_COLLECTION, id), {
+            deletedAt: Date.now(),
+            deletedBy: (window.permDisplayName && window.permDisplayName()) || ""
+        });
 
-        showMessage("تم حذف العطل بنجاح.");
+        showMessage("انتقل العطل لسلة المهملات.");
         await getMedicalFaults();
     } catch (error) {
         console.error("Error deleting fault:", error);
@@ -7805,6 +7811,7 @@ async function saveFuelReading() {
             console.error("تعذر تسجيل القراءة في السجل:", historyError);
         }
 
+        try { window.ActivityLog.log("fuel", "add", "قراءة " + def.name); } catch (x) {}
         input.value = "";
         closeFuelReading();
         showMessage(historyOk
@@ -10989,6 +10996,7 @@ async function ffSaveUnit(e, editUnitId) {
                 createdAt: fs.serverTimestamp(),
                 changeLog: []
             });
+            try { window.ActivityLog.log("mechanics", "add", "معدة حريق: " + name); } catch (x) {}
             showMessage("تم تسجيل الوحدة الفردية بنجاح وحفظها في قاعدة البيانات.", "success");
         }
         ffCloseModal();
@@ -11134,6 +11142,7 @@ async function ffSaveInspection(e, equipmentId) {
             changeLog: [...(eqData.changeLog || []), ...changeRes.changes]
         });
 
+        try { window.ActivityLog.log("mechanics", "add", "فحص " + (eqData.name || "معدة حريق") + ": " + result); } catch (x) {}
         showMessage("تم تسجيل وتوثيق الفحص بنجاح، وتحديث حالة المعدة.", "success");
         ffCloseModal();
         renderFFStats();
@@ -11315,6 +11324,7 @@ async function ffSaveMaintenance(e, equipmentId) {
             changeLog: [...(eqData.changeLog || []), ...changeRes.changes]
         });
 
+        try { window.ActivityLog.log("mechanics", "add", "صيانة " + (eqData.name || "معدة حريق") + ": " + desc); } catch (x) {}
         showMessage("تم حفظ وتوثيق سجل الصيانة بنجاح.", "success");
         ffCloseModal();
         renderFFStats();
@@ -11432,6 +11442,7 @@ async function ffSaveFault(e, equipmentId) {
             changeLog: [...(eqData.changeLog || []), ...changeRes.changes]
         });
 
+        try { window.ActivityLog.log("mechanics", "add", "عطل " + (eqData.name || "معدة حريق") + ": " + title); } catch (x) {}
         showMessage(`تم تسجيل العطل برقم الأمر ${orderNum} وتحديث حالة المعدة.`, "success");
         ffCloseModal();
         renderFFStats();
@@ -11667,6 +11678,7 @@ async function ffSaveOrder(e) {
             createdAt: fs.serverTimestamp()
         });
 
+        try { window.ActivityLog.log("mechanics", "add", "أمر عمل: " + title); } catch (x) {}
         showMessage(`تم إنشاء أمر العمل برقم ${orderNum} بنجاح.`, "success");
         ffCloseModal();
         renderFFStats();

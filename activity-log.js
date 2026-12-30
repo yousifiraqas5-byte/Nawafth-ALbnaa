@@ -8,7 +8,7 @@
     "use strict";
     var FS_URL = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
     var COL = "activity_log";
-    var SECTION_NAMES = { storage: "المخازن", kitchen: "المطبخ", elevators: "المصاعد", plan3d: "خريطة المستشفى", medical: "الأجهزة الطبية", reports: "التقارير اليومية", purchases: "المشتريات", tasks: "المهام", fuel: "خزانات الكاز", water: "معالجة المياه", mechanics: "الميكانيك", buildings: "أبنية المستشفى", ems: "أعمال EMS", medwaste: "النفايات الطبية", withdrawals: "سحب مواد", attendance: "جدول الدوام" };
+    var SECTION_NAMES = { storage: "المخازن", kitchen: "المطبخ", elevators: "المصاعد", plan3d: "خريطة المستشفى", medical: "الأجهزة الطبية", reports: "التقارير اليومية", purchases: "المشتريات", tasks: "المهام", fuel: "خزانات الكاز", water: "معالجة المياه", mechanics: "الميكانيك", buildings: "أبنية المستشفى", ems: "أعمال EMS", oxygen: "الأوكسجين", electricity: "الكهرباء", medwaste: "النفايات الطبية", withdrawals: "سحب مواد", attendance: "جدول الدوام" };
     var ACTION_NAMES = { add: "إضافة", edit: "تعديل", delete: "حذف", export: "تصدير" };
 
     function clip(s, n) { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; }
@@ -48,8 +48,8 @@
             var fs = await import(FS_URL);
             entry.at = fs.serverTimestamp();
             await fs.addDoc(fs.collection(db, COL), entry);
-            // إشعار «أضاف مستخدم آخر شيئاً» لمن فعّل له المدير ذلك (يُفلتر عند العرض). المهام والمشتريات والأجهزة الطبية لها إشعاراتها الخاصة.
-            if (action === "add" && ["tasks", "purchases", "medical"].indexOf(section) === -1 && u && u.uid &&
+            // إشعار «أضاف مستخدم آخر شيئاً» لمن فعّل له المدير ذلك (يُفلتر عند العرض). المهام والمشتريات وأعطال الأجهزة الطبية لها إشعاراتها الخاصة.
+            if (action === "add" && ["tasks", "purchases"].indexOf(section) === -1 && u && u.uid &&
                 (!root.NotifCenter || (root.NotifCenter.allowSend("activity:" + section) && !root.NotifCenter.isDuplicate("activity:" + section, "إضافة جديدة — " + (SECTION_NAMES[section] || section), ((root.permDisplayName && root.permDisplayName()) || "مستخدم") + ": " + entry.text, root.__notifRaw || [])))) {
                 try {
                     var who = (root.permDisplayName && root.permDisplayName()) || "مستخدم";

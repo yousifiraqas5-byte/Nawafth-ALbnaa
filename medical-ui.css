@@ -50,3 +50,8 @@
 /* تعديل العطل */
 #mfForm :is(select, textarea) { width: 100%; min-height: 46px; margin: 0; padding: 8px 12px; box-sizing: border-box; border: 1px solid #c9d6cf; border-radius: 11px; background: #fff; color: inherit; font: inherit; font-size: 16px; font-weight: 500; } #mfForm textarea { resize: vertical; line-height: 1.6; }
 .mf-acts { display: flex; gap: 8px; } .mf-acts .request-complete-btn { flex: 1; } .mf-edit { min-width: 96px; min-height: 44px; padding: 0 18px; border: 1px solid #14724e; border-radius: 12px; background: #fff; color: #14724e; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.mf-acts { align-items: stretch; } .mf-acts .request-complete-btn { margin-top: 0; }
+
+/* سلة المهملات */
+.mt > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 48px; color: #1c2b25; font-size: 16px; cursor: pointer; } .mt > summary span { color: #5f6f68; font-size: 14px; }
+.mt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 0; border-top: 1px solid #e3eae6; } .mt-row > div { flex: 1 1 260px; min-width: 0; } .mt-row b { display: block; font-size: 15px; } .mt-row small { color: #5f6f68; font-size: 13px; } .mt-row p { margin-top: 4px; color: #46534c; font-size: 14px; } .mt-row button { min-height: 44px; padding: 0 16px; border: 1px solid #14724e; border-radius: 10px; background: #fff; color: #14724e; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; } .mt-row .is-del { border-color: #e3bab5; color: #b03024; }

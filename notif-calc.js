@@ -42,7 +42,7 @@
         { key: "general",   name: "إشعارات عامة", desc: "إشعارات النظام العامة", icon: "🔔", push: false }
     ];
     // إضافة مستخدم لشيء بقسم (تظهر فقط لمن حدّده المدير بـ «يصلني إشعار من»)
-    var ACTIVITY_SECTIONS = ["storage", "kitchen", "reports", "purchases", "tasks", "fuel", "water", "mechanics", "buildings", "ems", "medwaste", "oxygen", "electricity", "withdrawals"];
+    var ACTIVITY_SECTIONS = ["storage", "kitchen", "reports", "purchases", "tasks", "fuel", "water", "mechanics", "buildings", "ems", "medwaste", "oxygen", "electricity", "withdrawals", "medical", "elevators", "attendance"];
 
     function typeKey(n) {
         if (!n) return "general";

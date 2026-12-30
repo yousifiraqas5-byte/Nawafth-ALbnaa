@@ -151,6 +151,7 @@
             var a = await nApi(); if (!a) throw new Error("no-db");
             await a.fs.addDoc(a.fs.collection(a.db, NCOL), { text: text, by: nUser(), uid: (window.firebaseAuth && window.firebaseAuth.currentUser) ? window.firebaseAuth.currentUser.uid : "", at: Date.now() });
             ta.value = ""; nMsg("تمت إضافة الملاحظة"); nLoad();
+            try { window.ActivityLog.log("electricity", "add", "ملاحظة: " + text); } catch (x) {}
         } catch (e) {
             console.warn("electricity note add", e);
             nMsg("تعذّر الحفظ" + (e && e.code === "permission-denied" ? " — لا تملك صلاحية الإضافة" : ""), "error");
