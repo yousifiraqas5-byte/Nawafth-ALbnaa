@@ -32,3 +32,8 @@ assert.deepEqual([old.id, old.kind, old.date, old.store, old.items[0]], ["m:x", 
 assert.equal(C.fromMaterial("x", { quantity: "0", actionDate: "2026-10-01" }, "القاعة"), null); assert.equal(C.fromMaterial("x", { quantity: 1 }, "القاعة"), null);
 const sx = C.stats([{ kind: "take", receiver: "احمد", items: [{ name: "دهن", qty: 2, unit: "لتر" }, { name: "كفوف", qty: 5, unit: "عدد" }] }, { kind: "take", receiver: "أحمد", items: [{ name: "دهن", qty: 1.5, unit: "لتر" }] }, { kind: "take", receiver: "", items: [{ name: "كفوف", qty: 1, unit: "باكيت" }] }, { kind: "in", receiver: "س", items: [{ name: "دهن", qty: 9, unit: "لتر" }] }]);
 assert.deepEqual([sx.count, sx.items[0], sx.items.length, sx.people], [3, { name: "دهن", unit: "لتر", times: 2, qty: 3.5 }, 3, [{ name: "احمد", times: 2 }]]);
+// أصناف المواد: كل المواد المسجلة لحد 30/12/2026 بصنفها، والباقي «أخرى»
+const cats = { bags: ["أكياس نفايات 70×90 أسود", "أكياس نفايات أحمر"], safe: ["كفوف L أزرق", "كمامات"], paint: ["رولة صبغ صغيرة", "صبغ أصفر جوتن 18 لتر", "كاغد جام", "تيب ورقي عريض حراري"], water: ["شطافة", "قفل زاوية"], office: ["رول طابعة", "ورق A4", "كلبس كابسة", "حاسبة 3in1 corei _8"],
+  clean: ["وصل مسح أرضية", "وصل مسح", "ماسحه مع العودة", "عود ماسحه", "قاصر صحت 5 لتر", "قاصر بطل ابو الربع", "سيم مواعين", "بخاخ جام ايزي", "خاولي مسح جام", "كلينكس صالة", "زاهي طوري"], build: ["بورسلين أبيض", "بورسلين جوزي", "سيلكون شفاف"], mech: ["بولبرن عربة", "جوي 8 ملم بلاستك", "قرص كوسرة موس", "فرشة سيم", "دهن", "فلتر دهن"], "": ["شي غير معروف"] };
+Object.keys(cats).forEach(c => cats[c].forEach(n => assert.equal(C.catOf(n), c, n)));
+assert.deepEqual(C.byCat([{ name: "دهن" }, { name: "كفوف" }, { name: "بولبرن" }]).map(g => [g.c, g.list.length]), [["safe", 1], ["mech", 2]]);

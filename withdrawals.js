@@ -68,6 +68,24 @@
             .filter(function (x) { return !q || norm(x.name).indexOf(q) !== -1; })
             .sort(function (a, b) { return a.last < b.last ? 1 : a.last > b.last ? -1 : b.moves.length - a.moves.length; });
     }
+    // أصناف تبويب «المواد»: الصنف من اسم المادة (بلا خزن)، وأول قاعدة تطابق هي المعتمدة. مادة ما انعرفت تروح «أخرى»؛ أضف كلمتها هنا
+    var CATS = [
+        ["bags", "أكياس نفايات", /نفايات|^اكياس|^كيس/],
+        ["safe", "كفوف وكمامات", /كفوف|كمام|قفاز|خوذ|نظارات|بدله/],
+        ["paint", "صبغ ولوازمه", /صبغ|كاغد|تيب ورقي|معجون|تنر/],
+        ["water", "صحيات", /شطاف|زاوي|حنفي|خلاط|سيفون|مغسل|مرحاض|طواف|صونده|انبوب|بوري/],
+        ["office", "قرطاسية وحاسبات", /طابع|ورق|كابس|حبر|قلم|اقلام|دفتر|فايل|حاسب|ماوس|كيبورد/],
+        ["clean", "تنظيف", /مسح|ماسح|قاصر|زاهي|مواعين|بخاخ جام|خاولي|كلينكس|مناديل|صابون|معقم|ديتول|مكنس|منظف/],
+        ["build", "بناء وإنشاء", /بورسلين|سيراميك|كاشي|سيلكون|سمنت|رمل|جص|بورك|طابوق|شيش/],
+        ["elec", "كهربائيات", /كهرب|كيبل|واير|لمب|كلوب|انار|سويج|قاطع|بطاري/],
+        ["mech", "عدد وميكانيك", /بولبرن|جوي|قرص|دهن|زيت|فلتر|قايش|برغي|براغي|صامول|واشر|ماطور|مضخ|فرشه سيم|مفك|درنفيس|سبان|مطرق|دريل/],
+        ["", "أخرى", /^/]
+    ];
+    function catOf(name) { var n = norm(name); return CATS.find(function (c) { return c[2].test(n); })[0]; }
+    // مثل المطبخ: [{ c, name, list }] بترتيب CATS وبلا الأصناف الفارغة، والأكثر سحباً أولاً
+    function byCat(items) {
+        return CATS.map(function (c) { return { c: c[0], name: c[1], list: items.filter(function (x) { return catOf(x.name) === c[0]; }).sort(function (a, b) { return b.outs - a.outs; }) }; }).filter(function (g) { return g.list.length; });
+    }
     // الرصيد الحالي لكل مادة لها إيداع، مع استثناء حركة قيد التعديل
     function leftMap(rows, exceptId) {
         var out = {};
@@ -134,7 +152,7 @@
         if (!store || !(qty > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return null;
         return { id: "m:" + id, old: true, kind: m.actionType === "withdraw" ? "take" : "in", date: date, receiver: "", dest: "", store: store, ref: "", note: m.notes || "", createdAt: m.createdAt, items: [{ name: String(m.item || "").trim(), qty: qty, unit: String(m.unit || "").trim() }] };
     }
-    var Calc = { stats: stats, ofStore: ofStore, fromMaterial: fromMaterial, norm: norm, parseQty: parseQty, filterRows: filterRows, byItem: byItem, leftMap: leftMap, itemKey: itemKey, byDay: byDay, afterMap: afterMap, timeOf: timeOf, time12: time12 };
+    var Calc = { catOf: catOf, byCat: byCat, stats: stats, ofStore: ofStore, fromMaterial: fromMaterial, norm: norm, parseQty: parseQty, filterRows: filterRows, byItem: byItem, leftMap: leftMap, itemKey: itemKey, byDay: byDay, afterMap: afterMap, timeOf: timeOf, time12: time12 };
     if (typeof module === "object" && module.exports) { module.exports = Calc; return; }
     root.WithdrawCalc = Calc;
 
@@ -156,7 +174,7 @@
         trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5", x: "M6 6l12 12M18 6 6 18", chat: "M4 5h16v11H10l-4 4v-4H4zM8 9h8M8 12h5", up: "M12 19V5M6 11l6-6 6 6", down: "M12 5v14M6 13l6 6 6-6", menu: "M4 7h16M4 12h16M4 17h16", filter: "M4 6h16M7 12h10M10 18h4", chart: "M4 20h16M7 16v-5M12 16V6M17 16v-8", send: "M21 3 10 14M21 3l-7 18-4-7-7-4z", file: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"
     };
     var formKind = "take", leftNow = {}, outsNow = {};
-    var rows = [], st = { store: "", month: "", q: "", tab: "", kind: "", view: "", span: "m", loaded: false, failed: false }, editing = null, saving = false;
+    var rows = [], st = { store: "", month: "", q: "", tab: "", kind: "", view: "", span: "m", cat: null, loaded: false, failed: false }, editing = null, saving = false;
 
     function $(id) { return document.getElementById(id); }
     function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
@@ -321,7 +339,7 @@
 
     function start(store, back, fn) {
         showPage("withdrawalsPage");
-        st.store = store; st.q = ""; st.kind = "";
+        st.store = store; st.q = ""; st.kind = ""; st.cat = null;
         // المخزن: مواده الموجودة فوق وحركاته تحتها بنفس الصفحة، لكل الفترات. السجل العام: حركات الشهر
         st.month = store ? "" : today().slice(0, 7); st.tab = st.view = ""; st.span = "m";
         var b = document.querySelector("#withdrawalsPage .navigation button");
@@ -412,17 +430,26 @@
     // المادة بلا إضافة مسجلة: شكد موجود منها غير معروف، فالرصيد شرطة لا سالب
     function matHtml(items) {
         if (!items.length) return st.q || !st.store ? emptyHtml() : '<div class="wd-panel"><p class="wd-empty">ماكو مواد مسجلة بهذا المخزن.' + (can("add") ? " اضغط «إضافة» واكتب الموجود بيه." : "") + "</p></div>";
-        var dash = '<span class="is-dash">–</span>', add = st.store ? "إضافة" : "إيداع", unknown = items.some(function (x) { return x.left === null; });
-        return '<div class="wd-panel wd-scroll"><table class="wd-mat"><thead><tr><th>المادة</th><th>المضاف الكلي</th><th>السحب الكلي</th><th>الرصيد</th><th class="m-last">آخر حركة</th></tr></thead>' + items.map(function (x) {
+        var dash = '<span class="is-dash">–</span>', add = st.store ? "إضافة" : "إيداع", groups = byCat(items);
+        // الصنف المختار، وإلا الكل (مثلاً إذا البحث ما بيه شي من الصنف)
+        var on = groups.some(function (g) { return g.c === st.cat; }) ? st.cat : null, shown = on === null ? groups : groups.filter(function (g) { return g.c === on; });
+        var unknown = shown.some(function (g) { return g.list.some(function (x) { return x.left === null; }); });
+        var chip = function (c, name) { return '<button type="button" aria-pressed="' + (c === on) + '" onclick="wdCat(' + (c === null ? "null" : "'" + c + "'") + ')">' + name + "</button>"; };
+        return '<div class="wd-cats" role="group" aria-label="أصناف المواد">' + chip(null, "الكل") + groups.map(function (g) { return chip(g.c, g.name); }).join("") + "</div>" +
+            '<div class="wd-panel wd-scroll"><table class="wd-mat"><thead><tr><th>المادة</th><th>المضاف الكلي</th><th>السحب الكلي</th><th>الرصيد</th><th class="m-last">آخر حركة</th></tr></thead>' + shown.map(function (g) { return '<tbody><tr><th colspan="5" scope="rowgroup" class="m-cat"><b>' + g.name + "</b> <span>" + g.list.length + (g.list.length > 2 && g.list.length < 11 ? " مواد" : " مادة") + "</span></th></tr></tbody>" + g.list.map(function (x, k) {
             var z = x.moves[0];
-            return '<tbody class="p-move" onclick="wdOpen(this)"><tr><td class="p-name"><button type="button" class="wd-kind" aria-expanded="false">' + esc(x.name) + "</button><small>" + esc(x.unit) + '</small></td><td class="m-in">' + (x.ins ? fmt(x.ins) : dash) + '</td><td class="m-out">' + (x.outs ? fmt(x.outs) : dash) + '</td><td class="m-left' + (x.left < 0 ? " is-bad" : "") + '">' + (x.left === null ? dash : '<b dir="ltr">' + fmt(x.left) + "</b>") + '</td><td class="m-last">' + (z ? dmy(z.date) + (z.receiver ? "، " + esc(z.receiver) : "") : "") + "</td></tr>" +
+            return '<tbody class="p-move' + (k % 2 ? " is-alt" : "") + '" onclick="wdOpen(this)"><tr><td class="p-name"><button type="button" class="wd-kind" aria-expanded="false">' + esc(x.name) + "</button><small>" + esc(x.unit) + '</small></td><td class="m-in">' + (x.ins ? fmt(x.ins) : dash) + '</td><td class="m-out">' + (x.outs ? fmt(x.outs) : dash) + '</td><td class="m-left' + (x.left < 0 ? " is-bad" : "") + '">' + (x.left === null ? dash : '<b dir="ltr">' + fmt(x.left) + "</b>") + '</td><td class="m-last">' + (z ? dmy(z.date) + (z.receiver ? "، " + esc(z.receiver) : "") : "") + "</td></tr>" +
                 '<tr class="p-ops" onclick="event.stopPropagation()"><td colspan="5">' + (can("add") ? '<div data-key="' + esc(x.key) + '"><button type="button" onclick="wdForm(\'take\',null,this.parentNode.dataset.key)">' + svg("up") + 'سحب</button><button type="button" onclick="wdForm(\'in\',null,this.parentNode.dataset.key)">' + svg("down") + (x.left === null ? add + " رصيد" : add) + "</button></div>" : "") + "<ul>" +
                 x.moves.map(function (m) { return "<li><span>" + kindName({ kind: m.in ? "in" : "take" }) + " " + dmy(m.date) + (m.time ? " " + time12(m.time) : "") + (m.receiver ? "، استلمها " + esc(m.receiver) : "") + (m.dest ? "، " + esc(m.dest) : "") + (m.note ? "، " + esc(m.note) : "") + '</span><b dir="ltr">' + (m.in ? "+" : "−") + fmt(m.qty) + "</b></li>"; }).join("") + "</ul></td></tr></tbody>";
-        }).join("") + "</table></div>" + (unknown ? '<p class="wd-sub">الشرطة بالرصيد يعني المادة انسحب منها وما مسجل شكد مضاف. اضغط على المادة وسجل «' + add + ' رصيد» حتى ينحسب.</p>' : "");
+        }).join(""); }).join("") + "</table></div>" + (unknown ? '<p class="wd-sub">الشرطة بالرصيد يعني المادة انسحب منها وما مسجل شكد مضاف. اضغط على المادة وسجل «' + add + ' رصيد» حتى ينحسب.</p>' : "");
     }
 
     // بالموبايل: الضغط على الطلب يفتح أزراره
     root.wdOpen = function (el) { el.querySelector(".wd-kind").setAttribute("aria-expanded", String(el.classList.toggle("is-open"))); };
+    root.wdCat = function (c) {
+        st.cat = c; draw();
+        var b = document.querySelector('#withdrawalsPage .wd-cats [aria-pressed="true"]'); if (b) b.scrollIntoView({ inline: "center", block: "nearest" });   // شريط الموبايل
+    };
     root.wdTab = function (t) { st.view = ""; st.tab = t; st.kind = t === "items" ? "" : t; draw(); };
     // الشاشات: "" الحركات، "mat" المواد، "stat" الإحصائيات
     root.wdView = function (v) {
