@@ -37,3 +37,6 @@ const cats = { bags: ["أكياس نفايات 70×90 أسود", "أكياس ن�
   clean: ["وصل مسح أرضية", "وصل مسح", "ماسحه مع العودة", "عود ماسحه", "قاصر صحت 5 لتر", "قاصر بطل ابو الربع", "سيم مواعين", "بخاخ جام ايزي", "خاولي مسح جام", "كلينكس صالة", "زاهي طوري"], build: ["بورسلين أبيض", "بورسلين جوزي", "سيلكون شفاف"], mech: ["بولبرن عربة", "جوي 8 ملم بلاستك", "قرص كوسرة موس", "فرشة سيم", "دهن", "فلتر دهن"], "": ["شي غير معروف"] };
 Object.keys(cats).forEach(c => cats[c].forEach(n => assert.equal(C.catOf(n), c, n)));
 assert.deepEqual(C.byCat([{ name: "دهن" }, { name: "كفوف" }, { name: "بولبرن" }]).map(g => [g.c, g.list.length]), [["safe", 1], ["mech", 2]]);
+// مخازن المادة: نفس المخزن بمسافة زائدة واحد، والحركة بلا مخزن اسمها فارغ
+const sm = (id, store, kind, qty) => ({ id, kind, store, date: "2026-12-30", items: [{ name: "كفوف", qty, unit: "باكيت" }] });
+assert.deepEqual(C.byItem([sm("1", "القاعة", "take", 2), sm("2", " القاعة ", "in", 5), sm("3", undefined, "take", 1)])[0].stores.sort((a, b) => b.outs - a.outs), [{ name: "القاعة", ins: 5, outs: 2 }, { name: "", ins: 0, outs: 1 }]);

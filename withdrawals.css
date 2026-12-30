@@ -119,3 +119,7 @@
 .wd-cats button:hover { background: #cfe0d7; } .wd-cats button[aria-pressed="true"] { background: #0f3d29; color: #fff; }
 .wd-mat .m-cat { height: 38px; padding: 4px 13px; background: #a2dc93; font-weight: 400; text-align: start; } .m-cat b { margin-inline-end: 6px; color: #143d12; font-size: 15.5px; font-weight: 700; } .m-cat span { color: #28491f; font-size: 13px; }
 @media (max-width: 748px) { .wd-cats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .wd-cats button { flex: none; min-height: 42px; } }
+/* المخزن بالسجل العام: عمود بالحاسبة، وتحت اسم المادة بالموبايل */
+@media (min-width: 749px) { .is-all .p-name { width: 27%; } .is-all .m-store { width: 21%; } .is-all :is(.m-in, .m-out, .m-left) { width: 10%; } }
+.wd-mat td.m-store { font-size: 14px; } .m-store small { white-space: nowrap; } .wd-mat .m-store small, .m-at small { display: inline; font-size: 12px; color: var(--w-mut); } .m-at { display: none; } .wd-mat .is-none { color: var(--w-mut); }
+@media (max-width: 748px) { .wd-mat .m-store { display: none; } .m-at { display: block; font-size: 11.5px; font-weight: 500; color: #0f5d3f; } }
