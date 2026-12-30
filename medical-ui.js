@@ -4,6 +4,8 @@
  *   2) إحصائيات الأعطال والجرد.
  *   4) التصنيف: الأعطال حسب نوع الجهاز (من اسمه) أو القسم (location)، والجرد وبحث الأجهزة والإحصائيات حسب النوع.
  *   3) إضافة جهاز جديد: ينحفظ بـ medical_devices ويندمج مع جرد الإكسل، أو يُستخدم لعطل واحد فقط.
+ *   5) المواد المطلوبة: مادة لجهاز أو أكثر أو لأي جهاز، بتاريخ التوصية وتاريخ الوصول.
+ *      medical_device_maintenance/{id} { kind: "material", name, qty, devices: [{ n, b }], any: للكل, ordered, arrived: "" أو تاريخ, notes, by }
  * يستخدم من script.js: medicalFaultsCache و medicalInventoryState ودوال التوحيد.
  * الدوال النقية: node tests/medical-ui.test.js
  * ============================================================ */
@@ -79,7 +81,10 @@
         });
         return out.sort(function (a, b) { return (a.name === last) - (b.name === last) || b.list.length - a.list.length || a.name.localeCompare(b.name); });
     }
-    var Calc = { deviceType: deviceType, groupFaults: groupFaults, device: device, same: same, find: find, group: group, faultStats: faultStats, duration: duration };
+    // المنتظرة أول (الأقدم توصية)، وبعدها الواصلة (الأحدث وصولاً)
+    function sortMaterials(list) { return list.slice().sort(function (a, b) { return !!a.arrived - !!b.arrived || (a.arrived ? (a.arrived < b.arrived ? 1 : a.arrived > b.arrived ? -1 : 0) : a.ordered < b.ordered ? -1 : a.ordered > b.ordered ? 1 : 0); }); }
+    function daysBetween(a, b) { var f = function (d) { var p = d.split("-"); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }; return Math.round((f(b) - f(a)) / DAY); }
+    var Calc = { sortMaterials: sortMaterials, daysBetween: daysBetween, deviceType: deviceType, groupFaults: groupFaults, device: device, same: same, find: find, group: group, faultStats: faultStats, duration: duration };
     if (typeof module === "object" && module.exports) { module.exports = Calc; return; }
 
     function $(id) { return document.getElementById(id); }
@@ -259,8 +264,100 @@
     }
     document.addEventListener("toggle", function (e) { if (e.target.dataset && e.target.dataset.g) shut[e.target.dataset.g] = !e.target.open; }, true);
 
-    root.MedicalUI = { invRows: invRows, clearType: function () { invType = ""; }, groupHTML: groupHTML, deviceType: deviceType, sync: sync, stats: drawStats, loadDevices: loadDevices, rowTools: rowTools };
+    // ---------- 5) المواد المطلوبة ----------
+    var MAT = "medical_device_maintenance", mats = [], picked = [], editing = null, matOpen = false, matBusy = false;
+    function today() { var d = new Date(), z = function (n) { return String(n).padStart(2, "0"); }; return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()); }
+    function dmy(d) { return d ? d.split("-").reverse().join("/") : ""; }
+    function may(a) { return !root.permCan || root.permCan("medical", a); }
+    function me() { var v = (root.permDisplayName && root.permDisplayName()) || ""; return root.permPersonName ? root.permPersonName(v) : v; }
+    function note(a, t) { try { root.ActivityLog.log("medical", a, t); } catch (e) {} }
+    function key(x) { return (x.n + "|" + x.b).toLowerCase(); }
+    async function loadMaterials() {
+        var db = getFirestoreDB(); if (!db) return;
+        try { var fs = await import(FS), s = await fs.getDocs(fs.query(fs.collection(db, MAT), fs.where("kind", "==", "material"))); mats = []; s.forEach(function (d) { mats.push(Object.assign({}, d.data(), { id: d.id })); }); drawMaterials(); }
+        catch (e) { console.error("materials", e); }
+    }
+    function drawMaterials() {
+        var box = $("medicalMaterials"); if (!box) return; box.hidden = !mats.length; if (!mats.length) return;
+        var w = mats.filter(function (m) { return !m.arrived; }).length;
+        box.innerHTML = '<details' + (matOpen ? " open" : "") + '><summary><b>📦 Materials</b><span>' + w + " waiting · " + (mats.length - w) + ' arrived</span></summary><div class="mm-list">' + sortMaterials(mats).map(function (m) {
+            var n = daysBetween(m.ordered, m.arrived || today());
+            return '<article class="mm-item' + (m.arrived ? " is-in" : "") + '"><div class="mm-main"><b>' + esc(m.name) + (m.qty ? ' <i>× ' + esc(m.qty) + "</i>" : "") + '</b><div class="mm-tags">' + (m.any ? "<span>Any device</span>" : "") + (m.devices || []).map(function (d) { return "<span>" + esc(d.n) + (d.b ? " · " + esc(d.b) : "") + "</span>"; }).join("") + "</div>" + (m.notes ? "<p>" + esc(m.notes) + "</p>" : "") +
+                '</div><dl><div><dt>Ordered</dt><dd>' + dmy(m.ordered) + "</dd></div><div><dt>Arrived</dt><dd>" + (m.arrived ? dmy(m.arrived) : "Waiting" + (n > 0 ? ", " + n + (n === 1 ? " day" : " days") : "")) + '</dd></div></dl><div class="mm-acts">' +
+                (may("edit") ? (m.arrived ? "" : '<button type="button" class="is-main" onclick="materialArrived(\'' + esc(m.id) + "')\">Mark as Arrived</button>") + '<button type="button" onclick="openMaterialForm(\'' + esc(m.id) + "')\">Edit</button>" : "") + "</div></article>";
+        }).join("") + "</div></details>";
+        box.firstChild.addEventListener("toggle", function () { matOpen = this.open; });
+    }
+    root.materialArrived = async function (id) {
+        var m = mats.find(function (x) { return x.id === id; }); if (!m || !requireLoginForWrite(function () { root.materialArrived(id); }, "medical", "edit")) return;
+        try { var fs = await import(FS), d = today(); await fs.updateDoc(fs.doc(getFirestoreDB(), MAT, id), { arrived: d, updatedAt: fs.serverTimestamp() }); m.arrived = d; matOpen = true; drawMaterials(); showMessage("Material arrived on " + dmy(d) + "."); note("edit", "وصلت مادة: " + m.name); }
+        catch (e) { console.error(e); showMessage("Could not save. Please try again.", "error"); }
+    };
+    function matForm() {
+        var d = $("mmForm"); if (d) return d;
+        document.body.insertAdjacentHTML("beforeend", '<dialog id="mmForm" dir="ltr" aria-labelledby="mmT"><form novalidate><h3 id="mmT"></h3>' +
+            '<label><span>Material <i>*</i></span><input id="mmName" maxlength="200" autocomplete="off" dir="auto"></label>' +
+            '<div><label>Quantity<input id="mmQty" maxlength="30" autocomplete="off"></label><label><span>Order Date <i>*</i></span><input id="mmDate" type="date"></label></div>' +
+            '<label class="md-keep"><input type="checkbox" id="mmAny"><span>For any device<small>General material, not tied to one device.</small></span></label>' +
+            '<section id="mmDev"><label>Devices (choose one or more)<input id="mmFind" autocomplete="off" placeholder="Search device, brand or type..." dir="auto"></label><div id="mmPick" class="mm-tags"></div><div id="mmList"></div></section>' +
+            '<label>Notes<input id="mmNotes" maxlength="300" autocomplete="off" dir="auto"></label>' +
+            '<div id="mmArr"><label class="md-keep"><input type="checkbox" id="mmIn"><span>Arrived</span></label><label id="mmInL">Arrival Date<input id="mmInD" type="date"></label></div>' +
+            '<p id="mmErr" role="alert"></p><div class="md-acts"><button type="submit" id="mmOk">Save</button><button type="button" id="mmNo">Cancel</button></div><button type="button" id="mmDel" class="mm-del">Delete Material</button></form></dialog>');
+        d = $("mmForm"); $("mmNo").onclick = function () { d.close(); }; $("mmAny").onchange = matSync; $("mmFind").oninput = matList; $("mmDel").onclick = matDelete;
+        $("mmIn").onchange = function () { if (this.checked && !$("mmInD").value) $("mmInD").value = today(); matSync(); };
+        $("mmFind").addEventListener("keydown", function (e) { if (e.key === "Enter") e.preventDefault(); });
+        d.addEventListener("click", function (e) {
+            var b = e.target.closest("[data-dev],[data-rm],[data-own]"); if (!b) return;
+            if (b.dataset.rm) picked = picked.filter(function (x) { return key(x) !== b.dataset.rm; });
+            else { var r = b.dataset.dev ? medicalInventoryState.records.find(function (x) { return x.id === b.dataset.dev; }) : null, x = r ? { n: r.name, b: r.brand || "" } : { n: $("mmFind").value.replace(/\s+/g, " ").trim(), b: "" }, has = picked.some(function (y) { return key(y) === key(x); });
+                picked = has ? picked.filter(function (y) { return key(y) !== key(x); }) : picked.concat(x); if (!r) $("mmFind").value = ""; }
+            $("mmErr").textContent = ""; matList();
+        });
+        d.querySelector("form").addEventListener("submit", function (e) { e.preventDefault(); matSave(); });
+        return d;
+    }
+    function matSync() { $("mmDev").hidden = $("mmAny").checked; $("mmInL").hidden = !$("mmIn").checked; }
+    function matList() {
+        var q = $("mmFind").value.trim(), st = medicalInventoryState, seen = {}, top = $("mmList").scrollTop;
+        $("mmPick").innerHTML = picked.map(function (x) { return '<button type="button" data-rm="' + esc(key(x)) + '" aria-label="Remove ' + esc(x.n) + '">' + esc(x.n) + (x.b ? " · " + esc(x.b) : "") + " ×</button>"; }).join("");
+        if (st.status !== "ready") { $("mmList").innerHTML = "<p>Loading the device list...</p>"; return; }
+        var l = find(st.records.filter(function (r) { return !r.once; }), q, function (r, w) { return matchesMedicalInventoryQuery(r, w) || deviceType(r.name).toLowerCase().indexOf(w.toLowerCase()) !== -1; }).filter(function (r) { var k = key({ n: r.name, b: r.brand || "" }); return seen[k] ? false : (seen[k] = true); }).sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { sensitivity: "base" }); });
+        $("mmList").innerHTML = l.map(function (r) { var on = picked.some(function (x) { return key(x) === key({ n: r.name, b: r.brand || "" }); }); return '<button type="button" data-dev="' + esc(r.id) + '" aria-pressed="' + on + '"><i>' + (on ? "✓" : "") + "</i><span><b>" + esc(r.name) + "</b><small>" + esc([deviceType(r.name), r.brand].filter(Boolean).join(" · ")) + "</small></span></button>"; }).join("") + (q ? '<button type="button" data-own="1" class="mm-own">+ Use “' + esc(q) + "”</button>" : "");
+        $("mmList").scrollTop = top;
+    }
+    root.openMaterialForm = function (id) {
+        if (!requireLoginForWrite(function () { root.openMaterialForm(id); }, "medical", id ? "edit" : "add")) return;
+        var m = editing = id ? mats.find(function (x) { return x.id === id; }) || null : null, d = matForm(), st = medicalInventoryState; d.querySelector("form").reset();
+        $("mmT").textContent = m ? "Edit Material" : "Add Materials"; $("mmErr").textContent = ""; $("mmDate").max = $("mmInD").max = today();
+        $("mmName").value = m ? m.name : ""; $("mmQty").value = m ? m.qty : ""; $("mmDate").value = m ? m.ordered : today(); $("mmNotes").value = m ? m.notes : ""; $("mmAny").checked = !!(m && m.any); $("mmIn").checked = !!(m && m.arrived); $("mmInD").value = m ? m.arrived : "";
+        $("mmArr").hidden = !m; $("mmDel").hidden = !m || !may("delete"); picked = m ? (m.devices || []).slice() : [];
+        matSync(); matList(); d.showModal(); d.scrollTop = 0; if (!m) $("mmName").focus();
+        if (st.status !== "ready") { onMedicalInventoryReady(matList); if (st.status === "idle") loadMedicalInventory(false); }
+    };
+    async function matSave() {
+        if (matBusy) return; var c = function (i) { return $(i).value.replace(/\s+/g, " ").trim(); }, er = function (t, i) { $("mmErr").textContent = t; if (i) $(i).focus(); };
+        var v = { kind: "material", name: c("mmName"), qty: c("mmQty"), any: $("mmAny").checked, devices: $("mmAny").checked ? [] : picked, ordered: $("mmDate").value, arrived: editing && $("mmIn").checked ? $("mmInD").value : "", notes: c("mmNotes") };
+        if (!v.name) return er("Material is required.", "mmName"); if (!v.ordered || v.ordered > today()) return er("Choose a valid order date, up to today.", "mmDate");
+        if (!v.any && !v.devices.length) return er("Choose at least one device, or turn on “For any device”.");
+        if (editing && $("mmIn").checked && (!v.arrived || v.arrived < v.ordered || v.arrived > today())) return er("Arrival date must be between the order date and today.", "mmInD");
+        matBusy = true; $("mmOk").disabled = true;
+        try {
+            var fs = await import(FS), db = getFirestoreDB();
+            if (editing) { await fs.updateDoc(fs.doc(db, MAT, editing.id), Object.assign({ updatedAt: fs.serverTimestamp() }, v)); Object.assign(editing, v); }
+            else { v.by = me(); var ref = await fs.addDoc(fs.collection(db, MAT), Object.assign({ createdAt: fs.serverTimestamp() }, v)); mats.push(Object.assign({ id: ref.id }, v)); }
+            note(editing ? "edit" : "add", "مادة مطلوبة: " + v.name); matOpen = true; drawMaterials(); $("mmForm").close(); showMessage("Material saved."); $("medicalMaterials").scrollIntoView({ behavior: "smooth", block: "start" });
+        } catch (e) { console.error(e); er("Could not save the material. Please try again."); }
+        finally { matBusy = false; $("mmOk").disabled = false; }
+    }
+    async function matDelete() {
+        var m = editing; if (!m || !requireLoginForWrite(null, "medical", "delete") || !root.confirm('Delete "' + m.name + '"?')) return;
+        try { var fs = await import(FS); await fs.deleteDoc(fs.doc(getFirestoreDB(), MAT, m.id)); mats = mats.filter(function (x) { return x !== m; }); drawMaterials(); $("mmForm").close(); showMessage("Material deleted."); note("delete", "مادة مطلوبة: " + m.name); }
+        catch (e) { console.error(e); $("mmErr").textContent = "Could not delete the material. Please try again."; }
+    }
+
+    root.MedicalUI = { loadMaterials: loadMaterials, invRows: invRows, clearType: function () { invType = ""; }, groupHTML: groupHTML, deviceType: deviceType, sync: sync, stats: drawStats, loadDevices: loadDevices, rowTools: rowTools };
     if (medicalInventoryState.status === "ready") { renderMedicalInventory(); loadDevices(); }
     if (medicalFaultsCache.length) renderFaultsLists();
     mountPicker();
+    if ($("medicalDevicesPage") && $("medicalDevicesPage").offsetParent) loadMaterials();
 })(typeof window !== "undefined" ? window : this);

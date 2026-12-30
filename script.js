@@ -4035,6 +4035,7 @@ function openMedicalDevices() {
     // عرض أحدث البيانات المتوفرة ثم بدء الاشتراك الحيّ لتحديث العدّادات تلقائياً
     getMedicalFaults();
     subscribeMedicalFaults();
+    if (window.MedicalUI) window.MedicalUI.loadMaterials();
 }
 
 // ============================================================
