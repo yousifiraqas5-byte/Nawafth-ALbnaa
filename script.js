@@ -5846,11 +5846,8 @@ function initializeCompanyApp() {
         "شركة نوافذ البناء - التطبيق بدأ"
     );
 
-    startNotificationsListener();
-
+    // مستمع الإشعارات يبدأ بعد الدخول من handleAuthStateChanged
     setupMessagingForeground();
-
-    getNotifications();
 
     // فتح العطل الصحيح مباشرة عند الوصول من رابط إشعار Push
     handleMedicalDeepLinkFromURL();
