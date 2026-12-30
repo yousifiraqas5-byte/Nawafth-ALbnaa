@@ -12129,7 +12129,6 @@ function hbId(floorKey, item) {
 async function openHospitalBuildings() {
     showPage("hospitalBuildingsPage");
     hbActiveItem = null;
-    if (window.HospitalMap && HospitalMap.reset) HospitalMap.reset();
     renderHospitalBuildings();
     await hbLoad();
 }
@@ -12198,15 +12197,6 @@ function renderHospitalBuildings() {
         </button>`;
     }).join("");
 
-    if (window.HospitalMap) {
-        HospitalMap.render({
-            floorKey: floor.key,
-            items: floor.items,
-            active: hbActiveItem,
-            statusOf: it => (hbData[hbId(floor.key, it)] || {}).status || "",
-            onPick: (kind, num) => hbOpenItem(kind, num)
-        });
-    }
     if (!hbActiveItem) { detailEl.hidden = true; return; }
     const rec = hbData[hbId(floor.key, hbActiveItem)] || {};
     detailEl.hidden = false;

@@ -97,7 +97,6 @@ content="default"
 <link rel="stylesheet" href="tasks-ui.css">
 <link rel="stylesheet" href="polish.css">
 <link rel="stylesheet" href="oxygen.css">
-  <link rel="stylesheet" href="hospital-map.css">
   <link rel="stylesheet" href="electricity.css">
 
   <!-- تنسيقات قسم المهام -->
@@ -4941,7 +4940,6 @@ content="default"
     </button>
     <div id="hbState" class="hb-state" hidden></div>
     <div class="hb-floors" id="hbFloors"></div>
-    <div class="hm" id="hbMap" hidden></div>
     <div class="hb-sub" id="hbSub"></div>
     <div class="hb-grid" id="hbGrid"></div>
     <div class="hb-detail" id="hbDetail" hidden></div>
@@ -6452,7 +6450,7 @@ FIREBASE
     // ملفات الأقسام الثانوية: تُحمَّل بعد script.js بالتوازي وتُنفَّذ بنفس الترتيب
     window.__lazyDone = false;
     window.__loadLazy = function () {
-      var list = ["oxygen-seed.js", "oxygen-gauge.js", "oxygen.js", "hospital-map-data.js", "hospital-map.js", "electricity-data.js", "electricity.js", "fuel-report.js", "fuel-stats.js", "fuel-deliveries.js", "withdraw-paste.js", "withdrawals.js", "engineer-topics.js", "engineer-reports.js", "attendance.js", "kitchen.js", "lifts.js", "plan3d.js", "water-seed.js", "water.js", "water-report.js", "tasks-ui.js", "ems.js", "medical-ui.js", "medwaste-data.js", "medwaste-stats.js", "medwaste.js", "medwaste-entry.js"];
+      var list = ["oxygen-seed.js", "oxygen-gauge.js", "oxygen.js", "electricity-data.js", "electricity.js", "fuel-report.js", "fuel-stats.js", "fuel-deliveries.js", "withdraw-paste.js", "withdrawals.js", "engineer-topics.js", "engineer-reports.js", "attendance.js", "kitchen.js", "lifts.js", "plan3d.js", "water-seed.js", "water.js", "water-report.js", "tasks-ui.js", "ems.js", "medical-ui.js", "medwaste-data.js", "medwaste-stats.js", "medwaste.js", "medwaste-entry.js"];
       var left = list.length;
       var done = function () {
         window.__lazyDone = true;
