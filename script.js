@@ -395,6 +395,39 @@ function getFirestoreDB() {
 // التنقل بين الصفحات
 // ============================================================
 
+// التحديث يرجع لنفس الصفحة: آخر صفحة تُحفظ لهذا التبويب فقط، وفتح الموقع من جديد يبدأ من الرئيسية
+const LAST_PAGE_KEY = "lastPage";
+const PAGE_OPENERS = {
+    storagePage: "openStorage", containersPage: "openContainers", medicalDevicesPage: "openMedicalDevices", deviceInventoryPage: "openDeviceInventory",
+    purchasesPage: "openPurchases", reportsPage: "openReports", addReportPage: "openReports", tasksPage: "openTasks", notificationsPage: "openNotifications",
+    mechanicsPage: "openMechanics", hospitalBuildingsPage: "openHospitalBuildings", fireFightingPage: "openFireFighting", waterPage: "openWater",
+    oxygenPage: "openOxygen", electricityPage: "openElectricity", systemPage: "openSystem", permissionsPage: "openPermissions", attendancePage: "openAttendance",
+    withdrawalsPage: "openWithdrawals", kitchenPage: "openKitchen", liftsPage: "openLifts", plan3dPage: "openPlan3d", medWastePage: "openMedWaste",
+    emsPage: "openEms", fuelTanksPage: "openFuelTanks", inventoryPage: "showInventory", engineerTasksPage: "openEngineerTasks", store: "openWarehouse"
+};
+function rememberPage(pageId, arg) {
+    if (pageId === "authPage") return;
+    if (arg === undefined) arg = pageId === "engineerTasksPage" ? currentEngineer : pageId === "inventoryPage" ? currentLocation : "";
+    try { sessionStorage.setItem(LAST_PAGE_KEY, JSON.stringify([pageId, arg || ""])); } catch (e) { /* بلا تخزين */ }
+}
+(function restoreLastPage() {
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(LAST_PAGE_KEY) || "null"); } catch (e) { /* بلا تخزين */ }
+    if (!saved || !PAGE_OPENERS[saved[0]] || /[?&](openPage|openFault|faultId)=/.test(location.search)) return;
+    let touched = false;
+    const mark = () => { touched = true; };
+    document.addEventListener("pointerdown", mark, { once: true, capture: true });
+    const t0 = Date.now(), timer = setInterval(() => {
+        if (touched || Date.now() - t0 > 20000) { clearInterval(timer); return; }
+        // ينتظر الدخول والصلاحيات وملفات الأقسام
+        if (!window.__lazyDone || !currentUser || !document.documentElement.classList.contains("perms-ready")) return;
+        clearInterval(timer);
+        const open = window[PAGE_OPENERS[saved[0]]];
+        if (getCurrentVisiblePageId() !== "homePage" || typeof open !== "function") return;
+        try { if (saved[1]) open(saved[1]); else open(); } catch (e) { console.warn("restore page:", e); }
+    }, 100);
+})();
+
 function showPage(pageId) {
 
     // بوابة الدخول: بدون حساب لا يُفتح إلا صفحة التسجيل
@@ -417,6 +450,7 @@ function showPage(pageId) {
     if (page) {
 
         page.style.display = "block";
+        rememberPage(pageId);
 
         window.scrollTo(
             0,
@@ -1396,7 +1430,7 @@ function formatPurchaseDate(
 
 function openWarehouse(locationKey) {
     // صفحة المخزن الموحّدة (withdrawals.js): مواده وحركاته بتفاصيلها. القديمة تبقى لمن لا يملك صلاحية «سحب مواد»
-    if (locationKey !== "kitchen" && typeof window.wdOpenStore === "function" && window.wdOpenStore(locationKey)) return;
+    if (locationKey !== "kitchen" && typeof window.wdOpenStore === "function" && window.wdOpenStore(locationKey)) { rememberPage("store", locationKey); return; }
     showInventory(locationKey);
 }
 
