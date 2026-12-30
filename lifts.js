@@ -1,7 +1,7 @@
 /* lifts.js — المصاعد: قائمة المصاعد وحالتها، الأعطال، والإحصائيات. الصيانة تتسجل كعطل.
  * التخزين:
  *   elevators/list      { m: { h1: { p: المكان h|g, n: الاسم, kg: الحمولة, fl: عدد الطوابق (0 = غير معروف), s: ""|ok|stop|rep, v: الصيانة كل كم شهر, b: رمز البناية مثل B.14, note, off: { d, t: السبب, by } إذا خارج الخدمة أو ""، x: 1 إذا انحذف } } }
- *   elevator_log/{id}   عطل:   { k: "f", e: المصعد, d: التاريخ, s: stop|rep|run, f: رقم الطابق (0 الأرضي) أو "", t: الوصف, by, at, c: رمز الخطأ, done: تاريخ التصليح, fix: شنو انعمل, fixBy: الفني, all: 1 إذا انفحصت جميع المصاعد، nt: ملاحظات، h: وقت التبليغ "HH:MM" }
+ *   elevator_log/{id}   عطل:   { k: "f", e: المصعد, d: التاريخ, s: stop|rep|run, f: رقم الطابق (0 الأرضي) أو "", t: الوصف, by, at, c: رمز الخطأ, done: تاريخ التصليح, fix: شنو انعمل, fixBy: الفني, all: 1 إذا انفحصت جميع المصاعد، nt: ملاحظات، h: وقت التبليغ "HH:MM"، eb: آخر من عدله، ea: وقت التعديل }
  *                       صيانة: { k: "m", e, d, t: شنو انعمل, w: منو سواها, by, at }
  *                       حركة:  { k: "s", e, d, a: الحالة قبل, b: الحالة بعد (off|ok|rep|stop|""), t: السبب, od: تاريخ التوقيف عند الإرجاع, by, at }
  * القائمة الأساسية DEF ثابتة هنا وما ينحفظ بالقاعدة إلا المصعد اللي يتعدل. */
@@ -251,6 +251,7 @@
         if (typeof navigator !== "undefined" && navigator.onLine === false) throw new Error("offline");
         var fs = await import(FS_URL), db = root.firebaseDb, b = fs.writeBatch(db), m = {}, any = false;
         ops.forEach(function (o) {
+            if (o.log && o.v) o.v = Object.assign({}, o.v, { eb: me(), ea: Date.now() });   // منو عدل السجل وشوكت
             if (o.lift) { m[o.lift] = o.v; any = true; return; }
             var ref = o.log ? fs.doc(db, LOG, o.log) : fs.doc(fs.collection(db, LOG));
             if (!o.v) b.delete(ref); else if (o.log) b.update(ref, o.v); else { o.id = ref.id; b.set(ref, o.v); }
@@ -314,13 +315,19 @@
     }
     function isOpen(x) { return x.k === "f" && !x.done; }
     function when(d) { return d ? dayName(d) + " " + dmy(d) : ""; }
+    // منو سجل العطل، ومنو آخر واحد عدله (التعديلات القديمة ما انحفظ اسمها)
+    function stamp(x) {
+        var at = function (n) { if (!n) return ""; var t = new Date(n); return "، " + pad(t.getDate()) + "/" + pad(t.getMonth() + 1) + "/" + t.getFullYear() + " " + time12(pad(t.getHours()) + ":" + pad(t.getMinutes())); };
+        var l = [x.by && "سجله: " + esc(x.by) + at(x.at), x.eb && "آخر تعديل: " + esc(x.eb) + at(x.ea)].filter(Boolean);
+        return l.length ? '<small class="lf-by">' + l.map(function (y) { return "<span>" + y + "</span>"; }).join("") + "</small>" : "";
+    }
     // جدول السجل: بالحاسبة أعمدة، وبالموبايل كل سطر بطاقة بأسماء الخانات. one = سجل مصعد واحد (بلا اسمه)
     function table(list, one) {
         var td = function (c, label, v) { return '<td class="' + c + '" data-l="' + label + '">' + v + "</td>"; };
         return '<div class="lf-panel lf-recs' + (one ? " is-one" : "") + '"><table class="lf-table"><thead><tr>' + (one ? "" : "<th>المصعد</th>") + '<th>التبليغ والعمل</th><th>تاريخ التبليغ</th><th>تاريخ التصليح</th><th>القائم بالعمل</th></tr></thead><tbody>' + list.map(function (g) {
             var x = g.x, f = x.k === "f", w = f ? x.fixBy : x.w, t = workText(x);
             return '<tr data-log="' + x.id + '" tabindex="0">' + (one ? "" : td("a", "", "<b>" + esc(names(g.ids)) + "</b>")) +
-                td("b", "", (f ? "<div>تم التبليغ: " + esc(reportText(x)) + (x.f !== "" && x.f != null ? "، " + floor(x.f) : "") + (code(x.c) ? '<small class="' + (code(x.c)[5] ? "late" : "") + '">' + esc(code(x.c)[3]) + "</small>" : "") + "</div>" : "") + (t ? "<div>" + esc(t) + "</div>" : '<div class="lf-act"><span class="lf-bd is-stop">مفتوح</span>' + badge(x.s) + (can("edit") ? '<button type="button" class="lf-btn is-quiet" data-fix="' + x.id + '">تصلح</button>' : "") + "</div>") + (x.nt ? '<small class="lf-nt">ملاحظات: ' + esc(x.nt) + "</small>" : "")) +
+                td("b", "", (f ? "<div>تم التبليغ: " + esc(reportText(x)) + (x.f !== "" && x.f != null ? "، " + floor(x.f) : "") + (code(x.c) ? '<small class="' + (code(x.c)[5] ? "late" : "") + '">' + esc(code(x.c)[3]) + "</small>" : "") + "</div>" : "") + (t ? "<div>" + esc(t) + "</div>" : '<div class="lf-act"><span class="lf-bd is-stop">مفتوح</span>' + badge(x.s) + (can("edit") ? '<button type="button" class="lf-btn is-quiet" data-fix="' + x.id + '">تصلح</button>' : "") + "</div>") + (x.nt ? '<small class="lf-nt">ملاحظات: ' + esc(x.nt) + "</small>" : "") + (f ? stamp(x) : "")) +
                 td("d", "تاريخ التبليغ", f ? when(x.d) + (timeOf(x) ? "، " + time12(timeOf(x)) : "") : "بلا تبليغ") +
                 td("d", "تاريخ التصليح", f ? when(x.done) || '<span class="late">بعده' + (days(x.d, today()) > 0 ? "، صارله " + plural(days(x.d, today())) : "") + "</span>" : when(x.d)) +
                 td("w", "القائم بالعمل", esc(w || "")) + "</tr>";
@@ -385,7 +392,7 @@
         var e = x ? x.e : k || "", o = modal(x ? "تعديل العطل" : "تسجيل عطل", '<label>المصعد<select id="lfE">' + (e ? "" : '<option value="">اختر المصعد</option>') + options(e) + "</select></label>" +
             '<fieldset><legend>حالة المصعد</legend><div class="lf-pick">' + [["stop", "عاطل"], ["rep", "بصيانة"], ["run", "شغال بعطل"]].map(function (s) { return '<label><input type="radio" name="lfS" value="' + s[0] + '"' + ((x ? x.s : "stop") === s[0] ? " checked" : "") + "><span>" + s[1] + "</span></label>"; }).join("") + "</div></fieldset>" +
             '<label>شنو التبليغ أو العطل<textarea id="lfT" rows="2" maxlength="300">' + esc(x ? x.t : "") + '</textarea></label><div class="lf-two"><label>رمز الخطأ (Error)<input id="lfC" maxlength="20" autocomplete="off" inputmode="numeric" value="' + esc(x && x.c || "") + '"></label><label id="lfFL">الطابق<select id="lfF"></select></label></div><div id="lfCode" aria-live="polite"></div>' + '<div class="lf-two">' + dateField("lfD", "تاريخ التبليغ", x ? x.d : today()) + '<label>وقت التبليغ<input type="time" id="lfH" value="' + (x ? timeOf(x) : nowTime()) + '"></label></div>' +
-            '<label class="lf-check"><input type="checkbox" id="lfDone"' + (x && x.done ? " checked" : "") + '><span>تصلح</span></label><div id="lfFix" class="lf-fix">' + fixFields(x) + '</div><label>ملاحظات (اختياري)<textarea id="lfNt" rows="2" maxlength="500">' + esc(x && x.nt || "") + "</textarea></label>", SAVE + (x && can("delete") ? DEL : ""));
+            '<label class="lf-check"><input type="checkbox" id="lfDone"' + (x && x.done ? " checked" : "") + '><span>تصلح</span></label><div id="lfFix" class="lf-fix">' + fixFields(x) + '</div><label>ملاحظات (اختياري)<textarea id="lfNt" rows="2" maxlength="500">' + esc(x && x.nt || "") + "</textarea></label>" + (x ? stamp(x) : ""), SAVE + (x && can("delete") ? DEL : ""));
         var fl = function () { var v = $("lfE").value; $("lfF").innerHTML = floorOptions(v, x ? x.f : ""); $("lfFL").hidden = !(v && lifts[v].fl); };
         fl(); $("lfE").addEventListener("change", fl);
         var cd = function () { var v = $("lfC").value, c = code(v); $("lfCode").innerHTML = c ? codeBox(c) : codeNo(v) ? '<p class="lf-hint">هذا الرمز ما موجود بكتيب MoviLift. تأكد من الرقم.</p>' : ""; };
