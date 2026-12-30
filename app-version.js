@@ -1,8 +1,8 @@
 // رقم الإصدار وتاريخ آخر تحديث — يُحدَّث تلقائياً بالأمر: node tools/bump-version.js
 window.APP_VERSION = {
-  version: "1.1.245",
+  version: "1.1.246",
   date: "2026-12-30",
-  time: "10:32"
+  time: "10:38"
 };
 
 (function () {
@@ -36,11 +36,10 @@ window.APP_VERSION = {
     setTimeout(go, 8000);   // نت ضعيف: لا ينتظر أكثر
     Promise.all(files.map(function (f) { return fetch(f, { cache: "reload" }).then(function (r) { return r.arrayBuffer(); }).catch(function () {}); })).then(go);
   }
-  // زر «تحديث» تحت جرس الإشعارات: للمدير فقط، ويتبع تغيّر الحساب
+  // زر «تحديث» تحت جرس الإشعارات: لكل المستخدمين
   function button() {
     var host = document.querySelector(".header-notifications"), b = document.getElementById("appReloadBtn");
-    if (!isAdmin() || !host) { if (b) b.remove(); return; }
-    if (b) return;
+    if (!host || b) return;
     b = document.createElement("div");
     b.id = "appReloadBtn"; b.style.cssText = "position:absolute;top:100%;left:0;width:44px;margin-top:16px;display:flex;justify-content:center";
     b.innerHTML = '<a role="button" tabindex="0" aria-label="تحديث الموقع" style="display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;font-size:11px;font-weight:800;line-height:1.2;white-space:nowrap;cursor:pointer"><i style="display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.16)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg></i><span>تحديث</span></a>';

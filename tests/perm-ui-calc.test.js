@@ -36,7 +36,7 @@
   t("استرجاع الافتراضي", P.countGranted(P.roleSections("viewer")) === before && !P.hasRoleOverride("viewer"));
   // قواعد تعطيل الحساب
   t("قواعد: isDisabled معرّفة", /function isDisabled\(\)/.test(rules));
-  t("قواعد: canWrite يمنع المعطّل", /function canWrite[\s\S]{0,120}!isDisabled\(\)/.test(rules));
+  t("قواعد: canWrite يمنع المعطّل", /function canWrite[\s\S]{0,120}isMember\(\)/.test(rules) && /function isMember[\s\S]{0,160}!isDisabled\(\)/.test(rules));
   t("قواعد: hasPerm يمنع المعطّل", /function hasPerm[\s\S]{0,120}!isDisabled\(\)/.test(rules));
   t("قواعد: المدير غير مشمول بالتعطيل", /function isDisabled\(\)[\s\S]{0,120}!isOwner\(\)/.test(rules));
   t("قواعد: المدير العام isOwner منفصل", /function isOwner\(\)/.test(rules) && /function isAdmin\(\)[\s\S]{0,60}isOwner\(\) \|\| isDelegate\(\)/.test(rules));

@@ -202,7 +202,7 @@
         return h + '<p class="ems-muted" id="emsUpMsg" role="status" hidden></p></div>';
     }
     // ---------- رفع ملف EMS (يدوي) ----------
-    var EMS_WRITERS = ["yousif.altaee9@gmail.com", "ems-sync@nawafth.local"];
+    var EMS_WRITERS = ["yousif.altaee9@gmail.com"];
     function canUpload() {
         var u = (typeof currentUser !== "undefined" && currentUser) || (window.firebaseAuth && window.firebaseAuth.currentUser);
         var em = (window.permViewAsEmail && window.permViewAsEmail()) || (u && u.email ? String(u.email).toLowerCase() : "");

@@ -5,17 +5,9 @@ rules_version = '2';
 // ------------------------------------------------------------
 // السياسة المطبَّقة هنا تطابق منطق التطبيق في script.js:
 //
-// 1) القراءة (read): مفتوحة لكل الزوار.
-//    السبب: التصفح والعرض في التطبيق متاحان بدون تسجيل دخول
-//    (الصفحة الرئيسية / المشتريات / التقارير / المهام / الجرد /
-//    الأعطال). إغلاق القراءة سيُعطّل التطبيق لغير المسجّلين.
-//
-// 2) الكتابة (write): لا تتم إلا لمستخدم مسجّل الدخول.
-//    السبب: كل عمليات الإضافة/التعديل/الحذف في script.js تبدأ
-//    بالحماية requireLoginForWrite(...) قبل الوصول إلى Firestore.
-//
-// لا توجد أي قاعدة من نوع "allow read, write: if true;" —
-// الكتابة مقصورة على request.auth != null فقط.
+// كل قراءة وكتابة لعضو معتمد فقط (isMember): حساب أعطاه المدير مستند صلاحيات وغير معطّل.
+// إنشاء حساب جديد من الموقع لا يفتح أي بيانات قبل ما يعتمده المدير من «إدارة الصلاحيات».
+// الاستثناء الوحيد: settings/access يُقرأ للكل لأن الواجهة تحتاجه قبل الدخول (بلا أسماء ولا بريد).
 // ============================================================
 
 service cloud.firestore {
@@ -114,14 +106,19 @@ service cloud.firestore {
         && get(accessSettingsPath()).data.get('publicSections', []).hasAny([section]);
     }
 
-    // قراءة قسم: مفتوحة في الوضع الانتقالي، ومع الفرض للمدير أو من لديه صلاحية العرض
+    // عضو معتمد: المدير العام، أو حساب له مستند صلاحيات وغير معطّل. من ينشئ حساباً بنفسه ليس عضواً
+    function isMember() {
+      return isSignedIn() && (isOwner() || (exists(myPermPath()) && !isDisabled()));
+    }
+
+    // قراءة قسم: للأعضاء فقط، حسب صلاحية العرض أو قسم «مفتوح للجميع»
     function canRead(section) {
-      return !enforced() || isAdmin() || isPublic(section) || hasPerm(section, 'view');
+      return isMember() && (!enforced() || isAdmin() || isPublic(section) || hasPerm(section, 'view'));
     }
 
     // كتابة في قسم: action = add | edit | delete
     function canWrite(section, action) {
-      return isSignedIn() && !isDisabled() && (isAdmin() || !enforced() || isPublic(section) || hasPerm(section, action));
+      return isMember() && (isAdmin() || !enforced() || isPublic(section) || hasPerm(section, action));
     }
 
     // ربط المهندسين بحساباتهم: settings/taskEngineers = { map: { "م. نور": "email" } } (المدير فقط يكتبه)
@@ -149,7 +146,7 @@ service cloud.firestore {
       allow create, update: if isSignedIn() && request.auth.uid == userId
         && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'lastLoginAt', 'lastSignInAt', 'createdAt', 'status'])
         && request.resource.data.uid == request.auth.uid;
-      allow delete: if canWrite('medwaste', 'delete');
+      allow delete: if isAdmin();
     }
 
     // صلاحيات المستخدمين (المدير فقط يكتب؛ المستخدم يقرأ صلاحياته)
@@ -165,15 +162,16 @@ service cloud.firestore {
         || (isDelegate() && !isOwnerEmail(resource.data.get('email', '')));
     }
 
-    // إعدادات الوصول (قراءة للجميع لتعرف الواجهة هل الفرض مفعّل؛ الكتابة للمدير)
+    // الإعدادات: access للكل (تعرف منه الواجهة هل الفرض مفعّل)، والباقي للأعضاء؛ الكتابة للمدير
     match /settings/{documentId} {
-      allow read: if true;
+      allow get: if documentId == 'access' || isMember();
+      allow list: if isAdmin();
       allow write: if isAdmin();
     }
 
-    // إعدادات مركز إدارة الإشعارات (قراءة للجميع لتطبيقها بالواجهة؛ الكتابة للمدير أو من يملك صلاحية التعديل)
+    // إعدادات مركز إدارة الإشعارات (القراءة للأعضاء؛ الكتابة للمدير أو من يملك صلاحية التعديل)
     match /settings/notifications {
-      allow read: if true;
+      allow read: if isMember();
       allow write: if isAdmin() || hasNotifPerm('edit');
     }
 
@@ -271,7 +269,7 @@ service cloud.firestore {
 
     // مواد المخازن والمطبخ (إضافة/سحب)
     match /materials/{documentId} {
-      allow read: if !enforced() || isAdmin() || isPublic('storage') || isPublic('kitchen') || hasPerm('storage', 'view') || hasPerm('kitchen', 'view');
+      allow read: if canRead('storage') || canRead('kitchen');
       allow create: if canWrite(materialSection(request.resource.data.get('location', '')), 'add');
       allow update: if canWrite(materialSection(resource.data.get('location', '')), 'edit');
       allow delete: if canWrite(materialSection(resource.data.get('location', '')), 'delete');
@@ -279,8 +277,10 @@ service cloud.firestore {
 
     // سجل الإشعارات
     match /notifications/{documentId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read, create: if isMember();
+      // غير المدير يحدّث حالة الإرسال فقط، والمسح للمدير
+      allow update: if isAdmin() || (isMember() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pushStatus']));
+      allow delete: if isAdmin();
     }
 
     // الإشعارات الخاصة بجهة محددة (مثل استفسار مهمة لـ م. زيد): لا يقرؤها إلا المذكور بحقل audience أو المدير
@@ -290,7 +290,7 @@ service cloud.firestore {
         || (isSignedIn()
             && request.auth.token.email != null
             && request.auth.token.email in resource.data.get('audience', []));
-      allow create: if isSignedIn()
+      allow create: if isMember()
         && request.resource.data.audience is list
         && request.resource.data.audience.size() > 0
         && request.resource.data.audience.size() <= 5;
@@ -299,8 +299,9 @@ service cloud.firestore {
 
     // رموز الأجهزة المسجلة للإشعارات
     match /notificationTokens/{documentId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read: if isMember();
+      allow create, update: if isMember() && request.resource.data.uid == request.auth.uid;
+      allow delete: if isAdmin() || (isMember() && resource.data.get('uid', '') == request.auth.uid);
     }
 
     // الأجهزة الطبية (الأعطال)
@@ -321,8 +322,8 @@ service cloud.firestore {
 
     // عداد التذاكر (Ticket ID Counter)
     match /counters/{documentId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read, create, update: if isMember();
+      allow delete: if isAdmin();
     }
 
     // كميات خزانات الكاز (Fuel Tanks) — الكتابة للمحرّر الوحيد فقط
@@ -352,7 +353,7 @@ service cloud.firestore {
     // سجل النشاط: من أضاف/عدّل/حذف. القراءة للمدير فقط؛ الإنشاء لأي مستخدم مسجّل باسمه هو؛ لا تعديل ولا حذف.
     match /activity_log/{documentId} {
       allow read: if isAdmin();
-      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow create: if isMember() && request.resource.data.uid == request.auth.uid;
       allow update, delete: if false;
     }
 
@@ -474,26 +475,19 @@ service cloud.firestore {
 
     // ==========================================================
     // أعمال EMS — تُرفع من برنامج EMS (ويندوز) وتُعرض في التطبيق
-    // القراءة: لأي مستخدم مسجّل الدخول. الكتابة: للبريدين المحددين فقط.
-    // غيّر البريد الثاني إلى حساب المزامنة الذي أنشأته في Authentication.
+    // القراءة: لمن له صلاحية عرض EMS. الكتابة: للمدير والمدير المساعد فقط.
     // ==========================================================
     function isEmsWriter() {
-      return isDelegate()
-        || (isSignedIn()
-        && request.auth.token.email != null
-        && request.auth.token.email.lower() in [
-          'yousif.altaee9@gmail.com',
-          'ems-sync@nawafth.local'
-        ]);
+      return isAdmin();
     }
 
     match /emsWorkLog/{documentId} {
-      allow read: if isSignedIn();
+      allow read: if canRead('ems');
       allow write: if isEmsWriter();
     }
 
     match /emsSystemNotes/{documentId} {
-      allow read: if isSignedIn();
+      allow read: if canRead('ems');
       allow write: if isEmsWriter();
     }
 

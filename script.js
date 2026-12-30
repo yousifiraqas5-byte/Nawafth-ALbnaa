@@ -2723,7 +2723,8 @@ if ((type === "task" || (String(type).indexOf("task_") === 0 && !(Array.isArray(
         // الإشعار، بدون كسر التوافق مع الحمولة القديمة.
         const workerPayload = {
             title: title,
-            body: body
+            body: body,
+            idToken: window.firebaseAuth && window.firebaseAuth.currentUser ? await window.firebaseAuth.currentUser.getIdToken() : ""
         };
         if (meta.eventId) workerPayload.eventId = meta.eventId;
         // أنواع المهام التفصيلية (task_*) تُرسل للـ Worker بنوعها القديم «task» حفاظاً على التوافق
@@ -2769,6 +2770,8 @@ if ((type === "task" || (String(type).indexOf("task_") === 0 && !(Array.isArray(
             pushError
         );
     }
+} else if (!isPrivate) {
+    pushToManagers(title, ((window.permDisplayName && window.permDisplayName()) || "مستخدم") + ": " + body, type);
 }
         return ref.id;
 
@@ -2781,6 +2784,28 @@ if ((type === "task" || (String(type).indexOf("task_") === 0 && !(Array.isArray(
         return null;
     }
 }
+// إشعار موبايل للمدراء فقط (والموقع مسدود): settings/push = { to: [uid], from: [uid] }
+// يُرسل عن كل إضافة من المستخدمين المذكورين بـ from، وعن عطل المصعد من أي مستخدم
+async function pushToManagers(title, body, section) {
+    try {
+        const u = window.firebaseAuth && window.firebaseAuth.currentUser, db = getFirestoreDB();
+        if (!u || !db) return;
+        const { doc, getDoc, collection, query, where, getDocs } = await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js");
+        const s = await getDoc(doc(db, "settings", "push")), c = s.exists() ? s.data() : {};
+        if ((c.from || []).indexOf(u.uid) === -1 && section !== "elevators") return;
+        const to = (c.to || []).filter(x => x !== u.uid);
+        if (!to.length) return;
+        const only = (await getDocs(query(collection(db, TOKENS_COLLECTION), where("uid", "in", to.slice(0, 10))))).docs.map(d => d.id);
+        if (!only.length) return;
+        await fetch("https://nawafth-notifications.yousifiraqas5.workers.dev/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: title, body: body, only: only, idToken: await u.getIdToken() })
+        });
+    } catch (e) { console.warn("push managers:", e && (e.code || e.message)); }
+}
+window.pushToManagers = pushToManagers;
+
 const recentToastKeys = {};
 
 function showToast(title, body) {
@@ -2887,8 +2912,8 @@ function startNotificationsListener() {
     const db = getFirestoreDB();
     if (!db) return;
 
-    if (notificationsUnsubscribe) {
-        return;
+    if (notificationsUnsubscribe || !currentUser) {
+        return;   // للأعضاء فقط: يبدأ بعد الدخول
     }
 
     import("https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js")
@@ -8265,6 +8290,13 @@ function handleAuthStateChanged(user, authInstance) {
   updateHeaderAuthUI();
   try { if (typeof startPrivateNotificationsListener === "function") startPrivateNotificationsListener(user || null); } catch (e) {}
   try { startNotifSeenListener(user || null); } catch (e) {}
+  if (user) {
+    startNotificationsListener();
+    if (window.NotifCenter && window.NotifCenter.start) window.NotifCenter.start();
+    if (window.CompanySettings && window.CompanySettings.load) window.CompanySettings.load();
+  } else if (typeof notificationsUnsubscribe === "function") {
+    notificationsUnsubscribe(); notificationsUnsubscribe = null; notifFirstMain = true; notifMainRaw = [];
+  }
   if (user) refreshPushToken(user);
 
   // تحميل صلاحيات المستخدم وتحديث ملف تعريفه (permissions.js)

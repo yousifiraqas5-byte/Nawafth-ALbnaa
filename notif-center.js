@@ -53,14 +53,14 @@
     function changed() { try { if (typeof refreshNotificationsView === "function") refreshNotificationsView(); } catch (e) {} }
 
     async function start() {
-        if (started || !db()) return;
+        if (started || !db() || !(window.firebaseAuth && window.firebaseAuth.currentUser)) return;   // الإعدادات للأعضاء: تبدأ بعد الدخول
         started = true;
         try {
             var fs = await import(FS_URL);
             fs.onSnapshot(fs.doc(db(), "settings", "notifications"), function (s) {
                 settings = N.normalize(s.exists() ? s.data() : null); settingsErr = ""; settingsLoaded = true;
                 changed(); if (D.getElementById("ncOverlay")) render();
-            }, function (e) { settingsErr = errText(e); settingsLoaded = false; if (D.getElementById("ncOverlay")) render(); });
+            }, function (e) { started = false; settingsErr = errText(e); settingsLoaded = false; if (D.getElementById("ncOverlay")) render(); });
         } catch (e) { started = false; }
     }
     D.addEventListener("lazy-ready", start);

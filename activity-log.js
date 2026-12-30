@@ -53,6 +53,7 @@
                 (!root.NotifCenter || (root.NotifCenter.allowSend("activity:" + section) && !root.NotifCenter.isDuplicate("activity:" + section, "إضافة جديدة — " + (SECTION_NAMES[section] || section), ((root.permDisplayName && root.permDisplayName()) || "مستخدم") + ": " + entry.text, root.__notifRaw || [])))) {
                 try {
                     var who = (root.permDisplayName && root.permDisplayName()) || "مستخدم";
+                    if (root.pushToManagers) root.pushToManagers("إضافة جديدة — " + (SECTION_NAMES[section] || section), who + ": " + entry.text, section);
                     await fs.addDoc(fs.collection(db, "notifications"), {
                         title: "إضافة جديدة — " + (SECTION_NAMES[section] || section),
                         body: who + ": " + entry.text,
