@@ -132,15 +132,23 @@
     const tg=(b,g)=>{$(b).onclick=()=>{g.visible=!g.visible;$(b).setAttribute('aria-pressed',g.visible);dirty=true;};};tg('bw',wg);tg('bf',fg);tg('bv',vg);
     $('bt').onclick=()=>{top=!top;goal.t=top?1.5605:.85;$('bt').textContent=top?'مايل':'من فوك';dirty=true;};
     const P=new Map();let mv=0,pd=0,pm=null,pa=0;
-    const pan=(dx,dy)=>{const k=goal.d*Math.tan(cam.fov*Math.PI/360)*2/HH(),s=Math.sin(goal.a),c=Math.cos(goal.a);dy/=Math.max(.35,Math.sin(goal.t));goal.x-=(dx*c+dy*s)*k;goal.z-=(-dx*s+dy*c)*k;goal.x=Math.max(-170,Math.min(170,goal.x));goal.z=Math.max(-110,Math.min(110,goal.z));};
+    const pan=(dx,dy)=>{const k=goal.d*Math.tan(cam.fov*Math.PI/360)*2/HH(),s=Math.sin(goal.a),c=Math.cos(goal.a);dy/=Math.max(.35,Math.sin(goal.t));goal.x-=(dx*c+dy*s)*k;goal.z-=(-dx*s+dy*c)*k;hold();};
+    // الحركة مثل الأوتوكاد: الدعبلة تقرّب على مكان الماوس، ضغطها يسحب، Shift معها يدوّر، وضغطتان تعرضان الكل
+    const hold=()=>{goal.x=Math.max(box.min.x-60,Math.min(box.max.x+60,goal.x));goal.z=Math.max(box.min.z-60,Math.min(box.max.z+60,goal.z));};
+    // نقطة الأرض تحت المؤشر حسب الوضع النهائي للكاميرا (لا وضع الحركة الجارية). null قرب الأفق
+    const at=(x,y)=>{const q=cv.getBoundingClientRect(),f=Math.tan(cam.fov*Math.PI/360),u=((x-q.left)/q.width*2-1)*f*q.width/q.height,v=(1-(y-q.top)/q.height*2)*f,s=Math.sin(goal.a),c=Math.cos(goal.a),S=Math.sin(goal.t),C=Math.cos(goal.t),dy=v*C-S;if(dy>-.05)return null;
+    const k=S*goal.d/-dy,w=C*goal.d-k*(C+v*S);return k>goal.d*4?null:{x:goal.x+k*u*c+w*s,z:goal.z-k*u*s+w*c};};
+    const zoom=(n,x,y)=>{n=Math.max(6,Math.min(560,n));const p=at(x,y),k=n/goal.d;if(p){goal.x=p.x+(goal.x-p.x)*k;goal.z=p.z+(goal.z-p.z)*k;hold();}goal.d=n;dirty=true;};
+    const drag=(x0,y0,x1,y1)=>{const p=at(x0,y0),q=at(x1,y1);if(p&&q){goal.x+=p.x-q.x;goal.z+=p.z-q.z;hold();}else pan(x1-x0,y1-y0);cur.x=goal.x;cur.z=goal.z;cur.d=goal.d;dirty=true;};
     cv.onpointerdown=e=>{P.set(e.pointerId,[e.clientX,e.clientY]);cv.setPointerCapture(e.pointerId);if(P.size===1)mv=0;else mv=99;pd=0;};
     cv.onpointermove=e=>{const o=P.get(e.pointerId);if(!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];P.set(e.pointerId,[e.clientX,e.clientY]);mv+=Math.abs(dx)+Math.abs(dy);
-    if(P.size===1){if(mv>6){if(e.shiftKey||e.buttons===2)pan(dx,dy);else{goal.a-=dx*.006;if(!top)goal.t=Math.max(.18,Math.min(1.5,goal.t+dy*.005));}}}
-    else{const v=[...P.values()],a=v[0],b=v[1],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],g=Math.atan2(b[1]-a[1],b[0]-a[0]);if(pd){goal.d=Math.max(12,Math.min(520,goal.d*pd/d));pan(m[0]-pm[0],m[1]-pm[1]);let q=g-pa;if(q>3)q-=6.283;if(q<-3)q+=6.283;goal.a+=q;}pd=d;pm=m;pa=g;}dirty=true;};
+    if(P.size===1){if(mv>6||e.buttons&4){if(e.buttons&4?!e.shiftKey:e.shiftKey||e.buttons&2)drag(o[0],o[1],e.clientX,e.clientY);else{goal.a-=dx*.006;if(!top)goal.t=Math.max(.18,Math.min(1.5,goal.t+dy*.005));}}}
+    else{const v=[...P.values()],a=v[0],b=v[1],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],g=Math.atan2(b[1]-a[1],b[0]-a[0]);if(pd){drag(pm[0],pm[1],m[0],m[1]);zoom(goal.d*pd/d,m[0],m[1]);let q=g-pa;if(q>3)q-=6.283;if(q<-3)q+=6.283;goal.a+=q;}pd=d;pm=m;pa=g;}dirty=true;};
     const rc=new THREE.Raycaster();
-    const end=e=>{if(P.size===1&&mv<8&&e.type==='pointerup'){const q=cv.getBoundingClientRect();rc.setFromCamera(new THREE.Vector2((e.clientX-q.left)/q.width*2-1,1-(e.clientY-q.top)/q.height*2),cam);const h=rc.intersectObjects(picks.filter(p=>p.parent.visible),false)[0]||rc.intersectObjects(rooms,false)[0];pick(h?h.object:null);}P.delete(e.pointerId);pd=0;};
+    const end=e=>{if(P.size===1&&mv<8&&e.type==='pointerup'&&!e.button){const q=cv.getBoundingClientRect();rc.setFromCamera(new THREE.Vector2((e.clientX-q.left)/q.width*2-1,1-(e.clientY-q.top)/q.height*2),cam);const h=rc.intersectObjects(picks.filter(p=>p.parent.visible),false)[0]||rc.intersectObjects(rooms,false)[0];pick(h?h.object:null);}P.delete(e.pointerId);pd=0;};
     cv.onpointerup=end;cv.onpointercancel=end;cv.oncontextmenu=e=>e.preventDefault();
-    cv.addEventListener('wheel',e=>{e.preventDefault();goal.d=Math.max(12,Math.min(520,goal.d*Math.exp(e.deltaY*.0012)));dirty=true;},{passive:false});
+    cv.addEventListener('wheel',e=>{e.preventDefault();const n=Math.max(-240,Math.min(240,e.deltaY*(e.deltaMode?33:1)));zoom(goal.d*Math.exp(n*.0018),e.clientX,e.clientY);},{passive:false});
+    let mid=0;cv.addEventListener('mousedown',e=>{if(e.button!==1)return;e.preventDefault();if(e.timeStamp-mid<350){fit(box);mid=0;}else mid=e.timeStamp;});cv.addEventListener('auxclick',e=>e.preventDefault());
     window.addEventListener('resize',()=>{if(cv.offsetParent)size();});size();home();Object.assign(cur,goal);
     const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
     (function loop(){if(!cv.isConnected){r.dispose();if(r.forceContextLoss)r.forceContextLoss();return;}requestAnimationFrame(loop);if(!cv.offsetParent)return;let go=dirty;for(const k in goal){const d=goal[k]-cur[k];if(Math.abs(d)>1e-3){cur[k]+=still?d:d*.2;go=true;}else cur[k]=goal[k];}
