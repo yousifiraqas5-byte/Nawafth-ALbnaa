@@ -5573,6 +5573,10 @@ function createFaultCardHTML(fault, isCompleted = false) {
             </button>`;
     }
 
+    if (window.MedicalUI && (!window.permCan || window.permCan("medical", "edit"))) {
+        actionsHTML = `<div class="mf-acts">${actionsHTML}<button type="button" class="mf-edit" onclick="editMedicalFault('${fault.id}')">Edit</button></div>`;
+    }
+
     let completedMetaHTML = "";
     if (isCompleted) {
         completedMetaHTML = `

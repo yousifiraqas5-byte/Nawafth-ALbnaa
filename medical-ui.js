@@ -6,6 +6,7 @@
  *   3) إضافة جهاز جديد: ينحفظ بـ medical_devices ويندمج مع جرد الإكسل، أو يُستخدم لعطل واحد فقط.
  *   5) المواد المطلوبة: مادة لجهاز أو أكثر أو لأي جهاز، بتاريخ التوصية وتاريخ الوصول.
  *      medical_device_maintenance/{id} { kind: "material", name, qty, devices: [{ n, b }], any: للكل, ordered, arrived: "" أو تاريخ, notes, by }
+ *   6) تعديل عطل مسجل بكل حقوله.
  * يستخدم من script.js: medicalFaultsCache و medicalInventoryState ودوال التوحيد.
  * الدوال النقية: node tests/medical-ui.test.js
  * ============================================================ */
@@ -353,6 +354,48 @@
         var m = editing; if (!m || !requireLoginForWrite(null, "medical", "delete") || !root.confirm('Delete "' + m.name + '"?')) return;
         try { var fs = await import(FS); await fs.deleteDoc(fs.doc(getFirestoreDB(), MAT, m.id)); mats = mats.filter(function (x) { return x !== m; }); drawMaterials(); $("mmForm").close(); showMessage("Material deleted."); note("delete", "مادة مطلوبة: " + m.name); }
         catch (e) { console.error(e); $("mmErr").textContent = "Could not delete the material. Please try again."; }
+    }
+
+    // ---------- 6) تعديل عطل مسجل ----------
+    var fid = "", fBusy = false;
+    function faultDialog() {
+        var d = $("mfForm"); if (d) return d;
+        var sel = function (id, l) { return '<select id="' + id + '">' + l.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + "</option>"; }).join("") + "</select>"; };
+        document.body.insertAdjacentHTML("beforeend", '<dialog id="mfForm" dir="ltr" aria-labelledby="mfT"><form novalidate><h3 id="mfT">Edit Fault</h3>' +
+            '<div><label>Status' + sel("mfStatus", [["NEW", "New"], ["IN PROGRESS", "In Progress"], ["AWAITING PARTS", "Awaiting Parts"], ["COMPLETE", "Complete"]]) + "</label><label>Priority" + sel("mfPriority", [["CRITICAL", "Critical"], ["HIGH", "High"], ["MEDIUM", "Medium"], ["LOW", "Low"]]) + "</label></div>" +
+            '<label><span>Device Name <i>*</i></span><input id="mfDevice" list="mfDevs" maxlength="200" autocomplete="off"></label><datalist id="mfDevs"></datalist>' +
+            '<div><label>Brand<input id="mfBrand" maxlength="100" autocomplete="off"></label><label>Country of Origin<input id="mfOrigin" maxlength="100" autocomplete="off"></label></div>' +
+            '<div><label>Department<input id="mfPlace" list="mfPlaces" maxlength="100" autocomplete="off"></label><label>Serial Number<input id="mfSerial" maxlength="100" autocomplete="off"></label></div><datalist id="mfPlaces"></datalist>' +
+            '<label>Reported By<input id="mfBy" maxlength="100" autocomplete="off" dir="auto"></label><label><span>Fault Description <i>*</i></span><textarea id="mfDesc" rows="4" maxlength="2000" dir="auto"></textarea></label>' +
+            '<p id="mfErr" role="alert"></p><div class="md-acts"><button type="submit" id="mfOk">Save</button><button type="button" id="mfNo">Cancel</button></div></form></dialog>');
+        d = $("mfForm"); $("mfNo").onclick = function () { d.close(); };
+        // اختيار جهاز من الجرد يملي الماركة والمنشأ
+        $("mfDevice").addEventListener("change", function () { var n = normalizeMedicalText(this.value), r = medicalInventoryState.records.find(function (x) { return x.searchName === n; }); if (r) { $("mfBrand").value = r.brand; $("mfOrigin").value = r.origin; } });
+        d.querySelector("form").addEventListener("submit", function (e) { e.preventDefault(); faultSave(); });
+        return d;
+    }
+    function options(list) { var s = {}; return list.filter(function (x) { x = String(x || "").trim().toLowerCase(); return x && !s[x] && (s[x] = 1); }).map(function (x) { return '<option value="' + esc(x) + '">'; }).join(""); }
+    root.editMedicalFault = function (id) {
+        if (!requireLoginForWrite(function () { root.editMedicalFault(id); }, "medical", "edit")) return;
+        var f = medicalFaultsCache.find(function (x) { return x.id === id; }); if (!f) return;
+        var d = faultDialog(), devs = function () { $("mfDevs").innerHTML = options(medicalInventoryState.records.map(function (r) { return r.name; })); }; fid = id; $("mfErr").textContent = "";
+        $("mfT").textContent = "Edit Fault " + (f.ticketID || ""); $("mfStatus").value = normalizeFaultStatus(f.status); $("mfPriority").value = normalizeFaultPriority(f.priority);
+        [["mfDevice", "device"], ["mfBrand", "brand"], ["mfOrigin", "origin"], ["mfPlace", "location"], ["mfSerial", "serial"], ["mfBy", "reportedBy"], ["mfDesc", "description"]].forEach(function (x) { $(x[0]).value = f[x[1]] || ""; });
+        $("mfPlaces").innerHTML = options(DEFAULT_MEDICAL_LOCATIONS.concat(faultLocationsCache, medicalFaultsCache.map(function (x) { return x.location; }))); devs();
+        if (medicalInventoryState.status !== "ready") { onMedicalInventoryReady(devs); if (medicalInventoryState.status === "idle") loadMedicalInventory(false); }
+        d.showModal(); d.scrollTop = 0;
+    };
+    async function faultSave() {
+        if (fBusy) return; var f = medicalFaultsCache.find(function (x) { return x.id === fid; }), t = function (i) { return $(i).value.trim(); }, er = function (m, i) { $("mfErr").textContent = m; if (i) $(i).focus(); };
+        var v = { status: t("mfStatus"), priority: t("mfPriority"), device: t("mfDevice"), brand: t("mfBrand"), origin: t("mfOrigin"), location: t("mfPlace"), serial: t("mfSerial"), reportedBy: t("mfBy"), description: t("mfDesc") };
+        if (!v.device) return er("Device Name is required.", "mfDevice"); if (!v.description) return er("Fault Description is required.", "mfDesc"); if (!v.status || !v.priority) return er("Choose the status and priority.", v.status ? "mfPriority" : "mfStatus");
+        fBusy = true; $("mfOk").disabled = true;
+        try {
+            var fs = await import(FS), was = f && normalizeFaultStatus(f.status) === "COMPLETE"; v.updatedAt = fs.serverTimestamp();
+            if (v.status === "COMPLETE" && !was) v.completedAt = fs.serverTimestamp(); else if (v.status !== "COMPLETE") v.completedAt = null;
+            await fs.updateDoc(fs.doc(getFirestoreDB(), MEDICAL_FAULTS_COLLECTION, fid), v); $("mfForm").close(); showMessage("Fault updated."); note("edit", "عطل جهاز طبي: " + v.device); await getMedicalFaults();
+        } catch (e) { console.error(e); er("Could not save the changes. Please try again."); }
+        finally { fBusy = false; $("mfOk").disabled = false; }
     }
 
     root.MedicalUI = { loadMaterials: loadMaterials, invRows: invRows, clearType: function () { invType = ""; }, groupHTML: groupHTML, deviceType: deviceType, sync: sync, stats: drawStats, loadDevices: loadDevices, rowTools: rowTools };
