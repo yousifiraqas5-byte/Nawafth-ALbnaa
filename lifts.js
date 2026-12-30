@@ -183,7 +183,7 @@
     var FS_URL = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js", COL = "elevators", LOG = "elevator_log", SEC = "elevators";
     var TABS = [["lifts", "المصاعد"], ["faults", "الأعطال"], ["maint", "الصيانة"], ["stat", "الإحصائيات"]], SPANS = [["1", "هذا الشهر"], ["3", "3 أشهر"], ["12", "سنة"], ["", "الكل"]];
     var stored = {}, lifts = merge({}), log = [], R = {}, busy = false;
-    var st = { view: "lifts", ff: "all", mf: "due", span: "3", failed: "", loaded: false };
+    var st = { view: "lifts", ff: "all", mf: "log", span: "3", failed: "", loaded: false };
 
     function $(id) { return document.getElementById(id); }
     function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
@@ -221,7 +221,7 @@
         } catch (e) { console.error("lifts load", e); st.failed = e && e.code === "permission-denied" ? "rules" : "net"; }
         calc(); draw();
     }
-    root.openLifts = function () { showPage("liftsPage"); st.view = "lifts"; st.ff = "all"; st.mf = "due"; calc(); draw(); load(); };
+    root.openLifts = function () { showPage("liftsPage"); st.view = "lifts"; st.ff = "all"; st.mf = "log"; calc(); draw(); load(); };
 
     // ops: [{ lift: المعرّف, v: بيانات المصعد }] أو [{ log: المعرّف أو "", v: الحقول، أو null للمسح }]
     async function write(ops) {
@@ -256,14 +256,14 @@
         var box = $("liftsContent"); if (!box) return;
         var add = can("add"), c = counts(R), b = function (a, t, q) { return '<button type="button" class="lf-btn' + (q ? " is-quiet" : "") + '" data-a="' + a + '">' + t + "</button>"; };
         var n = function (k, t, cls) { return k ? '<span class="' + (cls || "") + '"><b>' + k + "</b> " + t + "</span>" : ""; };
-        box.innerHTML = '<header class="lf-head"><h2>المصاعد</h2><div class="lf-acts">' + b("pdf", "PDF", 1) + b("excel", "Excel", 1) + b("print", "طباعة", 1) + (add ? b("maint", "تسجيل صيانة", 1) + b("fault", "تسجيل عطل") : "") + "</div>" +
+        box.innerHTML = '<header class="lf-head"><h2>المصاعد</h2><div class="lf-acts">' + b("pdf", "PDF", 1) + b("excel", "Excel", 1) + b("print", "طباعة", 1) + (add ? b("fault", "تسجيل عطل") : "") + "</div>" +
             '<details class="lf-menu"><summary aria-label="القائمة">☰</summary><div>' + b("pdf", "PDF", 1) + b("excel", "Excel", 1) + b("print", "طباعة", 1) + "</div></details></header>" +
             '<div class="lf-tabs" role="tablist">' + TABS.map(function (t) { return '<button type="button" role="tab" aria-selected="' + (st.view === t[0]) + '" data-tab="' + t[0] + '">' + t[1] + "</button>"; }).join("") + "</div>" +
             (st.failed ? '<p class="lf-warn" role="alert">' + (st.failed === "rules" ? "القسم جاهز بس قاعدة البيانات بعدها ما تسمحله. لازم تنشر قواعد Firestore الجديدة حتى تنحفظ الأعطال والصيانة." : "ما كدرت أجيب البيانات، تأكد من الإنترنت.") + ' <button type="button" class="lf-link" data-a="reload">حاول مرة ثانية</button></p>' : "") +
             '<div class="lf-sum">' + n(c.all, "مصعد") + n(c.ok, "شغال", "g") + n(c.run, "شغال بعطل", "o") + n(c.rep, "بصيانة", "o") + n(c.stop, "واقف", "r") + n(c.off, "خارج الخدمة", "y") + n(c[""], "غير محدد") + n(c.late, "صيانته متأخرة", "r") +
             (st.view === "lifts" && c[""] && can("edit") && !st.failed ? '<button type="button" class="lf-link" data-a="allok">أشّر غير المحددة شغالة</button>' : "") + "</div>" +
             '<div id="lfBody">' + { lifts: doorsView, faults: faultsView, maint: maintView, stat: statView }[st.view]() + "</div>" +
-            (add ? '<div class="lf-bar">' + b("fault", "تسجيل عطل") + b("maint", "تسجيل صيانة", 1) + "</div>" : "");
+            (add ? '<div class="lf-bar">' + b("fault", "تسجيل عطل") + "</div>" : "");
     }
     function door(k) {
         var r = R[k], c = { ok: "#2f9a4a", run: "#dd9a35", rep: "#dd9a35", stop: "#d2574b", off: "#ffd60a", "": "#8b9891" }[r.s], o = r.s === "stop", w = o ? 22 : 28, f = r.open[0];
@@ -309,12 +309,12 @@
     }
     function dueList() { return order(lifts).sort(function (a, b) { var x = R[a].next || "9999", y = R[b].next || "9999"; return x < y ? -1 : x > y ? 1 : 0; }); }
     function maintView() {
-        var h = seg("mf", [["due", "المواعيد"], ["log", "السجل"]], st.mf), l;
+        var h = seg("mf", [["log", "السجل"], ["due", "المواعيد"]], st.mf), l;
         if (st.mf === "due") return h + '<div class="lf-panel"><table class="lf-table"><thead><tr><th>المصعد</th><th>آخر صيانة</th><th>الصيانة الجاية</th></tr></thead><tbody>' + dueList().map(function (k) {
             var r = R[k]; return '<tr data-lift="' + k + '" tabindex="0"><td><b>' + esc(lifts[k].n) + "</b><small>" + PN[lifts[k].p] + esc(bld(k)) + "</small></td><td>" + (dmy(r.last) || "ما مسجلة") + "</td><td>" + (r.next ? dmy(r.next) + (r.late ? '<small class="late">متأخرة ' + plural(r.late) + "</small>" : r.soon ? '<small class="soon">قريبة</small>' : "") : "") + "</td></tr>";
         }).join("") + "</tbody></table></div>";
         l = book(lifts, log);
-        return h + (l.length ? table(l) : empty("السجل فارغ. سجل أول عطل أو صيانة."));
+        return h + (l.length ? table(l) : empty("السجل فارغ. سجل أول عطل."));
     }
     function spanFrom() { return st.span === "" ? "" : st.span === "1" ? today().slice(0, 7) + "-01" : addMonths(today(), -st.span); }
     function statView() {
@@ -436,7 +436,7 @@
         h = h.filter(function (g) { return isOpen(g.x); }).concat(h.filter(function (g) { return !isOpen(g.x); }));
         modal("سجل " + full(k), '<dl class="lf-dl">' + row("الحالة", badge(r.s)) + (x.off ? row("توقف من", when(x.off.d)) + row("سبب التوقيف", esc(x.off.t)) : "") + row("الحمولة", kg(k)) + row("الطوابق", x.fl || "") + row("آخر صيانة", dmy(r.last)) + row("الصيانة الجاية", r.next ? dmy(r.next) + (r.late ? ' <span class="late">متأخرة ' + plural(r.late) + "</span>" : "") : "") + row("ملاحظة", esc(x.note || "")) + "</dl>" + specHtml(x) +
             (h.length ? table(h, true) : '<p class="lf-empty">ماكو شي مسجل على هذا المصعد.</p>'),
-            (can("add") ? '<button type="button" class="lf-btn" data-a="fault" data-k="' + k + '">تسجيل عطل</button><button type="button" class="lf-btn is-quiet" data-a="maint" data-k="' + k + '">تسجيل صيانة</button>' : "") + (can("edit") ? '<button type="button" class="lf-btn is-quiet" data-a="off" data-k="' + k + '">' + (x.off ? "إرجاع للخدمة" : "توقيف عن الخدمة") + '</button><button type="button" class="lf-btn is-quiet" data-a="edit" data-k="' + k + '">تعديل</button>' : ""));
+            (can("add") ? '<button type="button" class="lf-btn" data-a="fault" data-k="' + k + '">تسجيل عطل</button>' : "") + (can("edit") ? '<button type="button" class="lf-btn is-quiet" data-a="off" data-k="' + k + '">' + (x.off ? "إرجاع للخدمة" : "توقيف عن الخدمة") + '</button><button type="button" class="lf-btn is-quiet" data-a="edit" data-k="' + k + '">تعديل</button>' : ""));
     }
 
     // ---------- PDF / Excel / طباعة: حسب التبويب المفتوح ----------
@@ -471,7 +471,6 @@
         if (d.a === "edit") return liftForm(d.k);
         if (d.a === "off") return offForm(d.k);
         if (d.a === "fault") return faultForm(d.k);
-        if (d.a === "maint") return maintForm(d.k);
         if (d.a === "allok") { if (!guard(function () {}, "edit")) return; var l = order(lifts).filter(function (k) { return !R[k].s; }); if (root.confirm("تأشّر " + l.length + " مصعد إنه شغال؟")) save(l.map(okOp), "edit", "تأشير " + l.length + " مصعد شغال", "انحفظت الحالة"); return; }
         if (d.a === "pdf" || d.a === "excel" || d.a === "print") out(d.a);
     }
