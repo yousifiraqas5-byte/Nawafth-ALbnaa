@@ -8,7 +8,7 @@
 (function (root) {
     "use strict";
     var PLACES = [["h", "المستشفى"], ["g", "المجمع السكني"]], PN = { h: "المستشفى", g: "المجمع السكني" };
-    var STATES = { ok: "شغال", run: "شغال بعطل", rep: "بصيانة", stop: "واقف", off: "خارج الخدمة", "": "غير محدد" };
+    var STATES = { ok: "شغال", run: "شغال بعطل", rep: "بصيانة", stop: "عاطل", off: "خارج الخدمة", "": "غير محدد" };
     var FLOORS = ["الأرضي", "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر"];
     var BLD = { 1: "B.2", 2: "B.2", 3: "B.2", 4: "B.2", 7: "B.1C", 8: "B.1B", 9: "B.14", 10: "B.14", 11: "B.14", 12: "B.14" }, DEF = {};
     (function () {
@@ -182,7 +182,7 @@
                 else if (x.a === "off") push(x.d, x.at, [x.e], x.b || "ok", "رجع للخدمة", [x.od ? "بعد توقف " + dayCount(days(x.od, x.d)) : "", x.t].filter(Boolean).join("، "), x.by, x);
                 else push(x.d, x.at, [x.e], x.b, "صار " + STATES[x.b], x.t, x.by, x);
             } else if (x.k === "f") {
-                push(x.d, x.at, [x.e], x.s, "عطل، " + STATES[x.s], reportText(x), x.by, x);
+                push(x.d, x.at, [x.e], x.s, (x.s === "stop" ? "عطل" : "عطل، " + STATES[x.s]), reportText(x), x.by, x);
                 if (x.done) push(x.done, x.done === x.d && x.at ? x.at + 1 : 0, [x.e], "ok", "تصلح", workText(x), x.fixBy, x);
             }
         });
@@ -283,7 +283,7 @@
             '<details class="lf-menu"><summary aria-label="القائمة">☰</summary><div>' + b("pdf", "PDF", 1) + b("excel", "Excel", 1) + b("print", "طباعة", 1) + "</div></details></header>" +
             '<div class="lf-tabs" role="tablist">' + TABS.map(function (t) { return '<button type="button" role="tab" aria-selected="' + (st.view === t[0]) + '" data-tab="' + t[0] + '">' + t[1] + "</button>"; }).join("") + "</div>" +
             (st.failed ? '<p class="lf-warn" role="alert">' + (st.failed === "rules" ? "القسم جاهز بس قاعدة البيانات بعدها ما تسمحله. لازم تنشر قواعد Firestore الجديدة حتى تنحفظ الأعطال." : "ما كدرت أجيب البيانات، تأكد من الإنترنت.") + ' <button type="button" class="lf-link" data-a="reload">حاول مرة ثانية</button></p>' : "") +
-            '<div class="lf-sum">' + n(c.all, "مصعد") + n(c.ok, "شغال", "g") + n(c.run, "شغال بعطل", "o") + n(c.rep, "بصيانة", "o") + n(c.stop, "واقف", "r") + n(c.off, "خارج الخدمة", "y") + n(c[""], "غير محدد") +
+            '<div class="lf-sum">' + n(c.all, "مصعد") + n(c.ok, "شغال", "g") + n(c.run, "شغال بعطل", "o") + n(c.rep, "بصيانة", "o") + n(c.stop, "عاطل", "r") + n(c.off, "خارج الخدمة", "y") + n(c[""], "غير محدد") +
             (st.view === "lifts" && c[""] && can("edit") && !st.failed ? '<button type="button" class="lf-link" data-a="allok">أشّر غير المحددة شغالة</button>' : "") + "</div>" +
             '<div id="lfBody">' + { lifts: doorsView, faults: faultsView, moves: movesView, stat: statView }[st.view]() + "</div>" +
             (add ? '<div class="lf-bar">' + b("fault", "تسجيل عطل") + "</div>" : "");
@@ -379,7 +379,7 @@
     function faultForm(k, x) {
         if (!guard(function () { faultForm(k, x); }, x ? "edit" : "add")) return;
         var e = x ? x.e : k || "", o = modal(x ? "تعديل العطل" : "تسجيل عطل", '<label>المصعد<select id="lfE">' + (e ? "" : '<option value="">اختر المصعد</option>') + options(e) + "</select></label>" +
-            '<fieldset><legend>حالة المصعد</legend><div class="lf-pick">' + [["stop", "واقف"], ["rep", "بصيانة"], ["run", "شغال بعطل"]].map(function (s) { return '<label><input type="radio" name="lfS" value="' + s[0] + '"' + ((x ? x.s : "stop") === s[0] ? " checked" : "") + "><span>" + s[1] + "</span></label>"; }).join("") + "</div></fieldset>" +
+            '<fieldset><legend>حالة المصعد</legend><div class="lf-pick">' + [["stop", "عاطل"], ["rep", "بصيانة"], ["run", "شغال بعطل"]].map(function (s) { return '<label><input type="radio" name="lfS" value="' + s[0] + '"' + ((x ? x.s : "stop") === s[0] ? " checked" : "") + "><span>" + s[1] + "</span></label>"; }).join("") + "</div></fieldset>" +
             '<label>شنو التبليغ أو العطل<textarea id="lfT" rows="2" maxlength="300">' + esc(x ? x.t : "") + '</textarea></label><div class="lf-two"><label>رمز الخطأ (Error)<input id="lfC" maxlength="20" autocomplete="off" inputmode="numeric" value="' + esc(x && x.c || "") + '"></label><label id="lfFL">الطابق<select id="lfF"></select></label></div><div id="lfCode" aria-live="polite"></div>' + dateField("lfD", "تاريخ التبليغ", x ? x.d : today()) +
             '<label class="lf-check"><input type="checkbox" id="lfDone"' + (x && x.done ? " checked" : "") + '><span>تصلح</span></label><div id="lfFix" class="lf-fix">' + fixFields(x) + "</div>", SAVE + (x && can("delete") ? DEL : ""));
         var fl = function () { var v = $("lfE").value; $("lfF").innerHTML = floorOptions(v, x ? x.f : ""); $("lfFL").hidden = !(v && lifts[v].fl); };
@@ -470,7 +470,7 @@
 
     // ---------- PDF / Excel / طباعة: حسب التبويب المفتوح ----------
     function faultSection(l, one) {
-        return { heading: one ? "أعطال المصعد" : "كل الأعطال", columns: (one ? [] : ["المصعد"]).concat(["العطل", "الطابق", "الحالة", "تاريخ التبليغ", "تاريخ التصليح", "العمل", "الفني"]), rows: l.map(function (x) { return (one ? [] : [full(x.e)]).concat([reportText(x), x.f === "" || x.f == null ? "" : FLOORS[x.f], x.done ? "تصلح" : "مفتوح، " + STATES[x.s], dmy(x.d), dmy(x.done), workText(x), x.fixBy || ""]); }) };
+        return { heading: one ? "أعطال المصعد" : "كل الأعطال", columns: (one ? [] : ["المصعد"]).concat(["العطل", "الطابق", "الحالة", "تاريخ التبليغ", "تاريخ التصليح", "العمل", "الفني"]), rows: l.map(function (x) { return (one ? [] : [full(x.e)]).concat([reportText(x), x.f === "" || x.f == null ? "" : FLOORS[x.f], x.done ? "تصلح" : (x.s === "stop" ? "مفتوح" : "مفتوح، " + STATES[x.s]), dmy(x.d), dmy(x.done), workText(x), x.fixBy || ""]); }) };
     }
     // سجل الأعطال PDF: كل المصاعد أو مصعد واحد، المفتوح أول وبعده الأحدث
     function faultPdf(k) {

@@ -26,7 +26,7 @@ t("حمولة بلا عرض", [C.spec({ p: "h", kg: 1000 }), C.spec({ p: "g", kg
 t("رموز الأعطال", [C.code("108")[5], C.code("Error ١٠٨")[0], C.code("Blocking Fault 108")[0], C.code("5")[1], C.code("66")[2], C.code("34"), C.code("119"), C.code("999"), C.code(""), C.code("abc")], [1, 108, 108, 31, "e", null, null, null, null, null]);
 const sv = [{ k: "s", e: "h1", d: "2026-12-20", a: "ok", b: "off", t: "سبب", by: "س", at: 5 }, { k: "s", e: "h1", d: "2026-12-23", a: "off", b: "ok", od: "2026-12-20", t: "", by: "س", at: 9 }];
 t("حركات التوقيف والإرجاع", C.moves(L, sv).map(m => [m.d, m.t, m.n]), [["2026-12-23", "رجع للخدمة", "بعد توقف 3 أيام"], ["2026-12-20", "توقف عن الخدمة", "سبب"]]);
-t("العطل حركتين والأحدث أول", C.moves(L, [F]).map(m => m.t), ["تصلح", "عطل، واقف"]);
+t("العطل حركتين والأحدث أول", C.moves(L, [F]).map(m => m.t), ["تصلح", "عطل"]);
 t("توقيف قديم بلا سجل يبين مرة وحدة", [C.moves(C.merge({ h2: { off: { d: "2026-12-01", t: "x" } } }), []).length, C.moves(C.merge({ h1: { off: { d: "2026-12-20", t: "x" } } }), sv).length], [1, 2]);
 t("الحركة ما تنحسب صيانة ولا عطل", [C.info(L, sv, "2026-12-29").h1.last, C.book(L, sv).length, C.stats(L, sv, "").faults, C.stats(L, sv, "").maint], ["", 0, 0, 0]);
 const has = n => !!C.code(String(n)), gaps = []; for (let i = 0; i <= 255; i++) if (!has(i)) gaps.push(i);
