@@ -10,7 +10,7 @@
     var HTML = '<div class="p3-top"><select id="p3fl" aria-label="الطابق"></select><select id="p3dep" aria-label="القسم"></select><input id="p3q" type="search" dir="ltr" placeholder="رقم الغرفة" aria-label="ابحث برقم الغرفة" autocomplete="off"></div>' +
         '<canvas id="p3c" role="img" aria-label="مجسم المستشفى"></canvas>' +
         '<div class="p3-bot"><div class="p3-card" aria-live="polite"><b id="p3n"></b><span id="p3s">اضغط على أي غرفة حتى يطلع رقمها واسمها ومساحتها</span></div>' +
-        '<div class="p3-row"><button type="button" id="p3bt">من فوك</button><button type="button" id="p3bw" aria-pressed="true">الحيطان</button><button type="button" id="p3bf" aria-pressed="false">الحريق</button><button type="button" id="p3bv" aria-pressed="false">VRF</button></div></div>';
+        '<div class="p3-row"><button type="button" id="p3bt">Top View</button><button type="button" id="p3bw" aria-pressed="true">الحيطان</button><button type="button" id="p3bf" aria-pressed="false">الحريق</button><button type="button" id="p3bv" aria-pressed="false">VRF</button></div></div>';
 
     function note(t, again) {
         var b = document.getElementById("plan3dContent"); if (!b) return;
@@ -115,7 +115,7 @@
     const f=Math.tan(cam.fov*Math.PI/360)*2,k=Math.sin(goal.t),ho=HH()-(o?0:190),hv=(v1-v0)*k*HH()/Math.max(300,ho)/f,hw=(u1-u0)*1.12/(f*cam.aspect);goal.d=Math.max(24,Math.min(560,Math.max(hv,hw)*1.08+(v1-v0)*.18*Math.cos(goal.t)));
     const m=(u0+u1)/2,n=(v0+v1)/2+(W()<HH()?goal.d*.055:0);goal.x=m*c+n*s;goal.z=-m*s+n*c;dirty=true;};
     const base=()=>{goal.a=W()<HH()?Math.PI/2-.12:-.3;};
-    function home(){top=false;$('bt').textContent='من فوك';base();goal.t=.95;fit(box);}
+    function home(){top=false;$('bt').textContent='Top View';base();goal.t=.95;fit(box);}
     function size(){r.setSize(W(),HH(),false);cam.aspect=W()/HH();cam.updateProjectionMatrix();dirty=true;}
     let sel=null;
     function pick(m){if(sel)sel.material.emissive.setHex(0);sel=m;if(!m){$('n').textContent=FLOORS[FK];$('s').textContent='اضغط على أي غرفة حتى يطلع رقمها واسمها ومساحتها';dirty=true;return;}
@@ -130,7 +130,10 @@
     $('q').oninput=e=>{const v=e.target.value.trim().toLowerCase().replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));if(v.length<3)return;const m=rooms.find(m=>m.userData.l.some(x=>x[0].toLowerCase()===v))||rooms.find(m=>m.userData.l.some(x=>x[0].toLowerCase().startsWith(v)||(x[1]||'').toLowerCase().includes(v)));if(m){pick(m);const b=m.geometry.boundingBox.clone().expandByScalar(9);fit(b);}else{pick(null);$('n').textContent='ما لگيت هذا الرقم';$('s').textContent='اكتب الرقم مثل ما موجود بالمخطط، مثلاً '+(FK==='first'?'02.02.1':'07.A.02');}};
     $('q').onkeydown=e=>{if(e.key==='Enter')e.target.blur();};
     const tg=(b,g)=>{$(b).onclick=()=>{g.visible=!g.visible;$(b).setAttribute('aria-pressed',g.visible);dirty=true;};};tg('bw',wg);tg('bf',fg);tg('bv',vg);
-    $('bt').onclick=()=>{top=!top;goal.t=top?1.5605:.85;$('bt').textContent=top?'مايل':'من فوك';dirty=true;};
+    // المسقط: عدل، والطابق كله بنص المساحة الفارغة بين الشريط العلوي والبطاقة السفلية
+    const plan=()=>{const p=W()<HH(),q=cv.getBoundingClientRect(),y0=cv.parentNode.querySelector('.p3-top').getBoundingClientRect().bottom-q.top+10,y1=cv.parentNode.querySelector('.p3-bot').getBoundingClientRect().top-q.top-10,X=box.max.x-box.min.x,Z=box.max.z-box.min.z,f=Math.tan(cam.fov*Math.PI/360)*2;
+    goal.a=p?Math.PI/2:0;goal.d=Math.max(24,Math.min(560,Math.max((p?X:Z)*HH()/Math.max(120,y1-y0)/f,(p?Z:X)*1.05/(f*cam.aspect))+3));const o=((y0+y1)/2-HH()/2)*goal.d*f/HH();goal.x=(box.min.x+box.max.x)/2-(p?o:0);goal.z=(box.min.z+box.max.z)/2-(p?0:o);};
+    $('bt').onclick=()=>{top=!top;goal.t=top?1.5605:.85;if(top){plan();Object.assign(cur,goal);}$('bt').textContent=top?'مايل':'Top View';dirty=true;};
     const P=new Map();let mv=0,pd=0,pm=null,pa=0;
     const pan=(dx,dy)=>{const k=goal.d*Math.tan(cam.fov*Math.PI/360)*2/HH(),s=Math.sin(goal.a),c=Math.cos(goal.a);dy/=Math.max(.35,Math.sin(goal.t));goal.x-=(dx*c+dy*s)*k;goal.z-=(-dx*s+dy*c)*k;hold();};
     // الحركة مثل الأوتوكاد: الدعبلة تقرّب على مكان الماوس، ضغطها يسحب، Shift معها يدوّر، وضغطتان تعرضان الكل
