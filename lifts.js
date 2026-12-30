@@ -317,13 +317,13 @@
     // جدول السجل: بالحاسبة أعمدة، وبالموبايل كل سطر بطاقة بأسماء الخانات. one = سجل مصعد واحد (بلا اسمه)
     function table(list, one) {
         var td = function (c, label, v) { return '<td class="' + c + '" data-l="' + label + '">' + v + "</td>"; };
-        return '<div class="lf-panel lf-recs' + (one ? " is-one" : "") + '"><table class="lf-table"><thead><tr>' + (one ? "" : "<th>المصعد</th>") + '<th>التبليغ والعمل</th><th>تاريخ التبليغ</th><th>تاريخ التصليح</th><th>الفني</th></tr></thead><tbody>' + list.map(function (g) {
+        return '<div class="lf-panel lf-recs' + (one ? " is-one" : "") + '"><table class="lf-table"><thead><tr>' + (one ? "" : "<th>المصعد</th>") + '<th>التبليغ والعمل</th><th>تاريخ التبليغ</th><th>تاريخ التصليح</th><th>القائم بالعمل</th></tr></thead><tbody>' + list.map(function (g) {
             var x = g.x, f = x.k === "f", w = f ? x.fixBy : x.w, t = workText(x);
             return '<tr data-log="' + x.id + '" tabindex="0">' + (one ? "" : td("a", "", "<b>" + esc(names(g.ids)) + "</b>")) +
                 td("b", "", (f ? "<div>تم التبليغ: " + esc(reportText(x)) + (x.f !== "" && x.f != null ? "، " + floor(x.f) : "") + (code(x.c) ? '<small class="' + (code(x.c)[5] ? "late" : "") + '">' + esc(code(x.c)[3]) + "</small>" : "") + "</div>" : "") + (t ? "<div>" + esc(t) + "</div>" : '<div class="lf-act"><span class="lf-bd is-stop">مفتوح</span>' + badge(x.s) + (can("edit") ? '<button type="button" class="lf-btn is-quiet" data-fix="' + x.id + '">تصلح</button>' : "") + "</div>") + (x.nt ? '<small class="lf-nt">ملاحظات: ' + esc(x.nt) + "</small>" : "")) +
                 td("d", "تاريخ التبليغ", f ? when(x.d) + (timeOf(x) ? "، " + time12(timeOf(x)) : "") : "بلا تبليغ") +
                 td("d", "تاريخ التصليح", f ? when(x.done) || '<span class="late">بعده' + (days(x.d, today()) > 0 ? "، صارله " + plural(days(x.d, today())) : "") + "</span>" : when(x.d)) +
-                td("w", "الفني", esc(w || "")) + "</tr>";
+                td("w", "القائم بالعمل", esc(w || "")) + "</tr>";
         }).join("") + "</tbody></table></div>";
     }
     function faultsView() {
@@ -405,7 +405,7 @@
     }
     function okOp(k) { return { lift: k, v: { s: "ok" } }; }
     function fixFields(x) {
-        return '<label>شنو انعمل<textarea id="lfFx" rows="2" maxlength="300">' + esc(x && x.done ? x.fix : "تم صيانة المصعد") + '</textarea></label><div class="lf-two"><label>اسم الفني<input id="lfW" maxlength="80" list="lfTech" value="' + esc(x && x.fixBy || "") + '">' + techs() + "</label>" + dateField("lfDd", "تاريخ التصليح", x && x.done || today()) + '</div><label class="lf-check"><input type="checkbox" id="lfAll"' + (x && x.all ? " checked" : "") + "><span>انفحصت جميع المصاعد</span></label>";
+        return '<label>شنو انعمل<textarea id="lfFx" rows="2" maxlength="300">' + esc(x && x.done ? x.fix : "تم صيانة المصعد") + '</textarea></label><div class="lf-two"><label>القائم بالعمل<input id="lfW" maxlength="80" list="lfTech" value="' + esc(x && x.fixBy || "") + '">' + techs() + "</label>" + dateField("lfDd", "تاريخ التصليح", x && x.done || today()) + '</div><label class="lf-check"><input type="checkbox" id="lfAll"' + (x && x.all ? " checked" : "") + "><span>انفحصت جميع المصاعد</span></label>";
     }
     function readFix(d) {
         var v = $("lfDd").value;
@@ -474,7 +474,7 @@
 
     // ---------- PDF / Excel / طباعة: حسب التبويب المفتوح ----------
     function faultSection(l, one) {
-        return { heading: one ? "أعطال المصعد" : "كل الأعطال", columns: (one ? [] : ["المصعد"]).concat(["العطل", "الطابق", "الحالة", "تاريخ التبليغ", "تاريخ التصليح", "العمل", "الفني", "ملاحظات"]), rows: l.map(function (x) { return (one ? [] : [full(x.e)]).concat([reportText(x), x.f === "" || x.f == null ? "" : FLOORS[x.f], x.done ? "تصلح" : (x.s === "stop" ? "مفتوح" : "مفتوح، " + STATES[x.s]), dmy(x.d) + (timeOf(x) ? " " + time12(timeOf(x)) : ""), dmy(x.done), workText(x), x.fixBy || "", x.nt || ""]); }) };
+        return { heading: one ? "أعطال المصعد" : "كل الأعطال", columns: (one ? [] : ["المصعد"]).concat(["العطل", "الطابق", "الحالة", "تاريخ التبليغ", "تاريخ التصليح", "العمل", "القائم بالعمل", "ملاحظات"]), rows: l.map(function (x) { return (one ? [] : [full(x.e)]).concat([reportText(x), x.f === "" || x.f == null ? "" : FLOORS[x.f], x.done ? "تصلح" : (x.s === "stop" ? "مفتوح" : "مفتوح، " + STATES[x.s]), dmy(x.d) + (timeOf(x) ? " " + time12(timeOf(x)) : ""), dmy(x.done), workText(x), x.fixBy || "", x.nt || ""]); }) };
     }
     // سجل الأعطال PDF: كل المصاعد أو مصعد واحد، المفتوح أول وبعده الأحدث
     function faultPdf(k) {
