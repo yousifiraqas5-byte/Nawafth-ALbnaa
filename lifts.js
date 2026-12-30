@@ -183,7 +183,7 @@
     var FS_URL = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js", COL = "elevators", LOG = "elevator_log", SEC = "elevators";
     var TABS = [["lifts", "المصاعد"], ["faults", "الأعطال"], ["maint", "الصيانة"], ["stat", "الإحصائيات"]], SPANS = [["1", "هذا الشهر"], ["3", "3 أشهر"], ["12", "سنة"], ["", "الكل"]];
     var stored = {}, lifts = merge({}), log = [], R = {}, busy = false;
-    var st = { view: "lifts", ff: "open", mf: "due", span: "3", failed: "", loaded: false };
+    var st = { view: "lifts", ff: "all", mf: "due", span: "3", failed: "", loaded: false };
 
     function $(id) { return document.getElementById(id); }
     function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
@@ -221,7 +221,7 @@
         } catch (e) { console.error("lifts load", e); st.failed = e && e.code === "permission-denied" ? "rules" : "net"; }
         calc(); draw();
     }
-    root.openLifts = function () { showPage("liftsPage"); st.view = "lifts"; st.ff = "open"; st.mf = "due"; calc(); draw(); load(); };
+    root.openLifts = function () { showPage("liftsPage"); st.view = "lifts"; st.ff = "all"; st.mf = "due"; calc(); draw(); load(); };
 
     // ops: [{ lift: المعرّف, v: بيانات المصعد }] أو [{ log: المعرّف أو "", v: الحقول، أو null للمسح }]
     async function write(ops) {
@@ -280,7 +280,7 @@
     }
     function seg(name, list, cur) { return '<div class="lf-seg">' + list.map(function (x) { return '<button type="button" aria-pressed="' + (cur === x[0]) + '" data-seg="' + name + '" data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>"; }
     function empty(t) { return '<div class="lf-panel lf-empty">' + t + "</div>"; }
-    function faultList() { return log.filter(function (x) { return x.k === "f" && lifts[x.e] && (st.ff === "all" || !x.done); }); }
+    function faultList() { return log.filter(function (x) { return x.k === "f" && lifts[x.e]; }).sort(function (a, b) { return isOpen(b) - isOpen(a); }); } // المفتوحة أولاً، وكل قسم بترتيب التاريخ
     function codeBox(c) { return '<div class="lf-code' + (c[5] ? " is-danger" : "") + '"><b>' + esc(c[3]) + "</b><span>الفحص: " + esc(c[4]) + "</span><small>" + KIND[c[2]] + "</small>" + (c[5] ? "<strong>خطر: وقفوا المصعد ولا ترجعوه قبل ما يفحصه الفني.</strong>" : "") + "</div>"; }
     function codesView() {
         return '<label class="lf-find">ابحث بالرقم أو الكلمة<input id="lfFind" type="search" autocomplete="off" placeholder="مثلاً 108 أو بريك"></label><div class="lf-panel" id="lfCodes">' + codeRows("") + '</div><p class="lf-src">المصدر: كتيب MoviLift Controller Installation Manual، إصدار 1.20 بتاريخ 05/03/2021.</p>';
@@ -297,7 +297,7 @@
         return '<div class="lf-panel lf-recs' + (one ? " is-one" : "") + '"><table class="lf-table"><thead><tr>' + (one ? "" : "<th>المصعد</th>") + '<th>التبليغ والعمل</th><th>تاريخ التبليغ</th><th>تاريخ التصليح</th><th>الفني</th></tr></thead><tbody>' + list.map(function (g) {
             var x = g.x, f = x.k === "f", w = f ? x.fixBy : x.w, t = workText(x);
             return '<tr data-log="' + x.id + '" tabindex="0">' + (one ? "" : td("a", "", "<b>" + esc(names(g.ids)) + "</b>")) +
-                td("b", "", (f ? "<div>تم التبليغ: " + esc(reportText(x)) + (x.f !== "" && x.f != null ? "، " + floor(x.f) : "") + (code(x.c) ? '<small class="' + (code(x.c)[5] ? "late" : "") + '">' + esc(code(x.c)[3]) + "</small>" : "") + "</div>" : "") + (t ? "<div>" + esc(t) + "</div>" : '<div class="lf-act">' + badge(x.s) + (can("edit") ? '<button type="button" class="lf-btn is-quiet" data-fix="' + x.id + '">تصلح</button>' : "") + "</div>")) +
+                td("b", "", (f ? "<div>تم التبليغ: " + esc(reportText(x)) + (x.f !== "" && x.f != null ? "، " + floor(x.f) : "") + (code(x.c) ? '<small class="' + (code(x.c)[5] ? "late" : "") + '">' + esc(code(x.c)[3]) + "</small>" : "") + "</div>" : "") + (t ? "<div>" + esc(t) + "</div>" : '<div class="lf-act"><span class="lf-bd is-stop">مفتوح</span>' + badge(x.s) + (can("edit") ? '<button type="button" class="lf-btn is-quiet" data-fix="' + x.id + '">تصلح</button>' : "") + "</div>")) +
                 td("d", "تاريخ التبليغ", f ? when(x.d) : "بلا تبليغ") +
                 td("d", "تاريخ التصليح", f ? when(x.done) || '<span class="late">بعده' + (days(x.d, today()) > 0 ? "، صارله " + plural(days(x.d, today())) : "") + "</span>" : when(x.d)) +
                 td("w", "الفني", esc(w || "")) + "</tr>";
@@ -305,7 +305,7 @@
     }
     function faultsView() {
         var l = book(lifts, faultList()), open = log.filter(function (x) { return lifts[x.e] && isOpen(x); }).length;
-        return seg("ff", [["open", "المفتوحة (" + open + ")"], ["all", "كل الأعطال"], ["codes", "رموز الأعطال"]], st.ff) + (st.ff === "codes" ? codesView() : l.length ? table(l) : empty(st.ff === "open" ? "ماكو أعطال مفتوحة." : "ما مسجل ولا عطل."));
+        return seg("ff", [["all", "كل الأعطال" + (open ? " (" + open + " مفتوح)" : "")], ["codes", "رموز الأعطال"]], st.ff) + (st.ff === "codes" ? codesView() : l.length ? table(l) : empty("ما مسجل ولا عطل."));
     }
     function dueList() { return order(lifts).sort(function (a, b) { var x = R[a].next || "9999", y = R[b].next || "9999"; return x < y ? -1 : x > y ? 1 : 0; }); }
     function maintView() {
@@ -443,7 +443,7 @@
     function model() {
         var S, d = "بتاريخ " + dmy(today()), ids = order(lifts);
         if (st.view === "faults" && st.ff === "codes") S = [{ heading: "رموز أعطال MoviLift", columns: ["الرمز", "المعنى", "الفحص", "النوع"], rows: CODES.map(function (c) { return [c[0] === c[1] ? c[0] : c[0] + "-" + c[1], c[3], c[4], KIND[c[2]] + (c[5] ? "، خطر" : "")]; }) }];
-        else if (st.view === "faults") S = [{ heading: st.ff === "open" ? "الأعطال المفتوحة" : "كل الأعطال", columns: ["المصعد", "العطل", "الطابق", "الحالة", "تاريخ التبليغ", "تاريخ التصليح", "العمل", "الفني"], rows: faultList().map(function (x) { return [full(x.e), reportText(x), x.f === "" || x.f == null ? "" : FLOORS[x.f], x.done ? "تصلح" : STATES[x.s], dmy(x.d), dmy(x.done), workText(x), x.fixBy || ""]; }) }];
+        else if (st.view === "faults") S = [{ heading: "كل الأعطال", columns: ["المصعد", "العطل", "الطابق", "الحالة", "تاريخ التبليغ", "تاريخ التصليح", "العمل", "الفني"], rows: faultList().map(function (x) { return [full(x.e), reportText(x), x.f === "" || x.f == null ? "" : FLOORS[x.f], x.done ? "تصلح" : "مفتوح، " + STATES[x.s], dmy(x.d), dmy(x.done), workText(x), x.fixBy || ""]; }) }];
         else if (st.view === "maint" && st.mf === "log") S = [{ heading: "سجل المصاعد", columns: ["المصعد", "التبليغ", "تاريخ التبليغ", "العمل", "تاريخ التصليح", "الفني"], rows: book(lifts, log).map(function (g) { var x = g.x, f = x.k === "f"; return [names(g.ids), f ? reportText(x) : "", f ? when(x.d) : "", workText(x), f ? when(x.done) : when(x.d), (f ? x.fixBy : x.w) || ""]; }) }];
         else if (st.view === "stat") { var s = stats(lifts, log, spanFrom()); S = [{ heading: SPANS.filter(function (x) { return x[0] === st.span; })[0][1], columns: ["البيان", "العدد"], rows: [["الأعطال", s.faults], ["تصلح", s.fixed], ["بعده مفتوح", s.open], ["الصيانات", s.maint], ["معدل أيام التصليح", s.avg === null ? "" : s.avg]] }, { heading: "أكثر المصاعد عطلاً", columns: ["المصعد", "عدد الأعطال"], rows: s.top.map(function (x) { return [full(x.e), x.q]; }) }]; }
         else S = PLACES.map(function (p) { return { heading: p[1], columns: ["المصعد", "الحمولة", "الحالة", "العطل", "آخر صيانة", "الصيانة الجاية"], rows: ids.filter(function (k) { return lifts[k].p === p[0]; }).map(function (k) { var r = R[k]; return [lifts[k].n + (lifts[k].b ? " (" + lifts[k].b + ")" : ""), kg(k), STATES[r.s] + (lifts[k].off ? " من " + dmy(lifts[k].off.d) : ""), r.open.map(function (f) { return reportText(f); }).join("، "), dmy(r.last), dmy(r.next) + (r.late ? " متأخرة" : "")]; }) }; });
