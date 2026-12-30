@@ -3420,6 +3420,14 @@ content="default"
 
       <button
         type="button"
+        class="device-inventory-btn"
+        onclick="openMedicalDeviceForm()"
+      >
+        🩺 Add Device
+      </button>
+
+      <button
+        type="button"
         id="medicalStatsBtn"
         class="device-inventory-btn"
         aria-expanded="false"
@@ -3753,6 +3761,10 @@ content="default"
       <button type="button" class="inventory-btn" onclick="reloadMedicalInventory()">
         Reload
       </button>
+
+      <button type="button" class="inventory-btn md-add" onclick="openMedicalDeviceForm()">
+        + Add Device
+      </button>
     </section>
 
     <!-- COUNT -->
@@ -3802,7 +3814,7 @@ content="default"
         </table>
       </div>
       <div class="inventory-table-foot">
-        <span>Data source: official Excel inventory file — one row per physical Excel record (duplicate names stay separate).</span>
+        <span>Data source: official Excel inventory file — one row per physical Excel record (duplicate names stay separate). Devices marked “Added” were saved from this app.</span>
       </div>
     </section>
   </main>

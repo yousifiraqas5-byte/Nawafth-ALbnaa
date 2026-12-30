@@ -7,4 +7,8 @@ let s = M.faultStats(F, "month", now, up); assert.deepEqual([s.total, s.open, s.
 s = M.faultStats(F, "", now, up); assert.deepEqual([s.total, s.avg, s.waiting[0].id], [4, 3, "4"]); assert.deepEqual(s.months.map(m => m.n), [0, 0, 0, 1, 0, 2]); assert.equal(M.faultStats(F, "year", now, up).total, 3);
 assert.deepEqual([M.duration(null), M.duration(.25), M.duration(1), M.duration(2.46)], ["—", "6 h", "1 day", "2.5 days"]);
 assert.deepEqual(M.group([{ b: "GE", q: 2 }, { b: "ge", q: 3 }, { b: "" }], x => x.b, x => x.q), [{ name: "GE", n: 5 }]);
+const low = x => String(x || "").toLowerCase(), D = M.device({ name: "  ECG   Holter ", brand: "GE", qty: 2 }, low);
+assert.deepEqual([D.name, D.searchName, D.origin, D.qty], ["ECG Holter", "ecg holter", "", "2"]);
+assert.ok(M.same([D], M.device({ name: "ecg holter", brand: "ge" }, low))); assert.ok(!M.same([D], M.device({ name: "ecg holter", brand: "Philips" }, low))); assert.ok(!M.same([Object.assign({}, D, { once: true })], D));
+const rules = require("node:fs").readFileSync(__dirname + "/../firestore.rules", "utf8"); assert.match(rules, /match \/medical_devices\/\{documentId\} \{\s+allow read: if canRead\('medical'\);\s+allow create: if canWrite\('medical', 'add'\)/);
 console.log("medical-ui: ok");

@@ -390,6 +390,14 @@ service cloud.firestore {
       allow delete: if canWrite('water', 'delete');
     }
 
+    // أجهزة طبية مضافة من التطبيق (تكمل جرد ملف الإكسل)
+    match /medical_devices/{documentId} {
+      allow read: if canRead('medical');
+      allow create: if canWrite('medical', 'add') && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 200;
+      allow update: if canWrite('medical', 'edit');
+      allow delete: if canWrite('medical', 'delete');
+    }
+
     // مواقع الأجهزة الطبية (Location) — تُنشأ تلقائياً عند أول حفظ
     match /medical_locations/{documentId} {
       allow read: if canRead('medical');

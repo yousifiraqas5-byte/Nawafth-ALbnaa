@@ -16,3 +16,15 @@
 .ms-wait { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border: 0; border-top: 1px solid #e8eeea; background: none; color: #1c2b25; font: inherit; font-size: 14px; text-align: left; cursor: pointer; } .ms-wait span { min-width: 0; overflow-wrap: anywhere; } .ms-wait small { display: block; } .ms-wait b { flex: none; color: #a85a00; }
 .ms-none { padding: 18px 14px; border: 1px solid #dfe7e2; border-radius: 12px; background: #fff; color: #5f6f68; text-align: center; font-size: 14px; }
 @media (max-width: 480px) { .ms-seg { width: 100%; } .ms-seg button { flex: 1; padding: 0 6px; } .ms-tiles { grid-template-columns: repeat(2, 1fr); } .ms-boxes { grid-template-columns: 1fr; } }
+
+/* إضافة جهاز */
+#mdList .md-new { position: sticky; bottom: 0; background: #14724e; color: #fff; font-weight: 700; text-align: center; }
+#mdForm { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 18px; box-sizing: border-box; border: 0; border-radius: 16px; background: #fff; color: #1c2b25; text-align: left; box-shadow: 0 20px 60px rgba(15,61,41,.35); } #mdForm::backdrop { background: rgba(12,32,24,.5); }
+#mdForm form { display: grid; gap: 12px; } #mdForm h3 { margin: 0; font-size: 19px; } #mdForm label { display: grid; gap: 5px; font-size: 14px; font-weight: 700; } #mdForm [hidden] { display: none; } #mdForm label i { display: inline; color: #c03a2c; font-style: normal; }
+#mdForm form > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } #mdForm input:not([type=checkbox]) { width: 100%; min-height: 46px; margin: 0; padding: 0 12px; box-sizing: border-box; border: 1px solid #c9d6cf; border-radius: 11px; background: #fff; color: inherit; font: inherit; font-size: 16px; font-weight: 400; }
+#mdfErr { margin: -6px 0 0; color: #b03024; font-size: 13.5px; } #mdfErr:empty { display: none; }
+#mdForm .md-keep:not([hidden]) { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 12px; border-radius: 11px; background: #eef6f1; cursor: pointer; } .md-keep input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: #14724e; } .md-keep small { display: block; color: #52635a; font-weight: 400; }
+#mdForm .md-acts button { width: 100%; min-height: 48px; margin: 0; border: 1px solid #c9d6cf; border-radius: 11px; background: #fff; color: #1c2b25; font: inherit; font-weight: 700; cursor: pointer; } #mdForm .md-acts #mdfOk { border-color: #14724e; background: #14724e; color: #fff; } #mdfOk:disabled { opacity: .6; }
+#mdForm :focus-visible { outline: 3px solid #e07a1f; outline-offset: 1px; }
+.md-tag { display: inline-block; margin-inline-start: 6px; padding: 1px 8px; border-radius: 99px; background: #e0f0e8; color: #0f5c3e; font-size: 12px; font-weight: 700; } .md-del { min-height: 36px; margin-inline-start: 6px; padding: 0 10px; border: 1px solid #e3bab5; border-radius: 9px; background: #fff; color: #b03024; font: inherit; font-size: 13px; cursor: pointer; }
+#deviceInventoryPage .md-add { background: #14724e; border-color: #14724e; color: #fff; }

@@ -2,6 +2,7 @@
  * medical-ui.js — إضافات قسم «الأجهزة الطبية» (الواجهة إنكليزية مثل القسم):
  *   1) بحث داخل اختيار الجهاز بنموذج العطل. القائمة الأصلية #faultDevice تبقى مصدر القيمة والتحقق وهي مخفية.
  *   2) إحصائيات الأعطال والجرد.
+ *   3) إضافة جهاز جديد: ينحفظ بـ medical_devices ويندمج مع جرد الإكسل، أو يُستخدم لعطل واحد فقط.
  * يستخدم من script.js: medicalFaultsCache و medicalInventoryState ودوال التوحيد.
  * الدوال النقية: node tests/medical-ui.test.js
  * ============================================================ */
@@ -41,7 +42,14 @@
         };
     }
     function duration(days) { return days === null ? "—" : days < 1 ? Math.max(1, Math.round(days * 24)) + " h" : (Math.round(days * 10) / 10) + (days < 1.05 ? " day" : " days"); }
-    var Calc = { find: find, group: group, faultStats: faultStats, duration: duration };
+    // سجل جهاز مضاف بنفس شكل سجلات الإكسل
+    function device(v, norm) {
+        var c = function (t) { return String(t == null ? "" : t).replace(/\s+/g, " ").trim(); }, r = { ref: "", excelRow: "", name: c(v.name), brand: c(v.brand), origin: c(v.origin), qty: c(v.qty) };
+        r.searchName = norm(r.name); r.searchBrand = norm(r.brand); r.searchOrigin = norm(r.origin); r.searchAll = norm(r.name + " " + r.brand + " " + r.origin);
+        return r;
+    }
+    function same(list, r) { return list.find(function (x) { return !x.once && x.searchName === r.searchName && x.searchBrand === r.searchBrand && x.searchOrigin === r.searchOrigin; }); }
+    var Calc = { device: device, same: same, find: find, group: group, faultStats: faultStats, duration: duration };
     if (typeof module === "object" && module.exports) { module.exports = Calc; return; }
 
     function $(id) { return document.getElementById(id); }
@@ -61,7 +69,7 @@
         box.innerHTML = '<p>' + (shown.length ? shown.length + (shown.length === 1 ? " device" : " devices") : "No device matches your search.") + "</p>" + shown.map(function (r, i) {
             var sub = [r.brand, r.origin].filter(Boolean).join(" · ");
             return '<button type="button" role="option" tabindex="-1" data-id="' + esc(r.id) + '"' + (i ? "" : ' class="is-at"') + "><b>" + esc(r.name) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</button>";
-        }).join("");
+        }).join("") + '<button type="button" class="md-new" data-new="1" tabindex="-1">+ Add new device</button>';
         box.hidden = false; box.scrollTop = 0; $("mdSearch").setAttribute("aria-expanded", "true");
     }
     function choose(id) {
@@ -93,7 +101,7 @@
         // الخروج بلا اختيار: يرجع اسم الجهاز المختار أو يفرغ
         i.addEventListener("blur", function () { setTimeout(function () { if (document.activeElement !== i) { close(); i.value = label(); } }, 150); });
         list.addEventListener("mousedown", function (e) { if (e.target.closest("button")) e.preventDefault(); });
-        list.addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) { choose(b.dataset.id); i.blur(); } });
+        list.addEventListener("click", function (e) { var b = e.target.closest("button"); if (b && b.dataset.new) { var t = s.value ? "" : i.value.trim(); close(); root.openMedicalDeviceForm(t, true); } else if (b) { choose(b.dataset.id); i.blur(); } });
         $("mdClear").addEventListener("click", function () { choose(""); i.value = ""; i.focus(); });
         new MutationObserver(sync).observe(s, { childList: true, attributes: true, attributeFilter: ["disabled"] });
         sync();
@@ -108,7 +116,7 @@
         var box = $("medicalStats"); if (!box || box.hidden) return;
         var s = faultStats(medicalFaultsCache, span, Date.now(), normalizeFaultStatus), inv = medicalInventoryState, max = Math.max.apply(null, s.months.map(function (m) { return m.n; }).concat(1));
         var tile = function (v, l, c) { return '<div class="ms-tile ' + (c || "") + '"><b>' + v + "</b><span>" + l + "</span></div>"; }, qty = function (r) { var n = parseFloat(String(r.qty).replace(/,/g, "")); return n > 0 ? n : 1; };
-        var ready = inv.status === "ready", rec = ready ? inv.records.filter(function (r) { return FAULT_DEVICE_SELECTOR_EXCLUDED_NAMES.indexOf(r.searchName) === -1; }) : [];
+        var ready = inv.status === "ready", rec = ready ? inv.records.filter(function (r) { return !r.once && FAULT_DEVICE_SELECTOR_EXCLUDED_NAMES.indexOf(r.searchName) === -1; }) : [];
         box.innerHTML = '<div class="ms-head"><h3>Statistics</h3><div class="ms-seg" role="group" aria-label="Period">' + [["month", "This month"], ["year", "This year"], ["", "All time"]].map(function (x) { return '<button type="button" aria-pressed="' + (span === x[0]) + '" onclick="medicalStatsSpan(\'' + x[0] + "')\">" + x[1] + "</button>"; }).join("") + "</div></div>" +
             '<div class="ms-tiles">' + tile(s.total, "Faults") + tile(s.open, "Open", s.open ? "is-open" : "") + tile(s.done, "Completed", "is-done") + tile(s.total ? s.rate + "%" : "—", "Completion rate") + tile(duration(s.avg), "Average repair time") + "</div>" +
             (s.total ? '<div class="ms-boxes">' + bars("Devices with most faults", s.devices, "") + bars("Faults by location", s.places, "No location recorded.") + bars("Faults by brand", s.brands, "No brand recorded.") +
@@ -125,6 +133,78 @@
         if (on) { drawStats(); b.scrollIntoView({ behavior: "smooth", block: "start" }); }
     };
 
-    root.MedicalUI = { sync: sync, stats: drawStats };
+    // ---------- 3) إضافة جهاز ----------
+    var FS = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js", COL = "medical_devices", forFault = false, busy = false;
+    function refresh() {
+        var st = medicalInventoryState, t = computeMedicalInventoryTotals(st.records.filter(function (r) { return !r.once; }));
+        st.totalCount = t.total; st.brandCount = t.brands; st.countryCount = t.countries;
+        populateFaultDeviceSelect(); renderMedicalInventory(); drawStats(); sync();
+    }
+    function put(id, v) { var r = device(v, normalizeMedicalText); r.id = "dev-" + id; r.docId = id; medicalInventoryState.records.push(r); return r; }
+    async function loadDevices() {
+        var db = getFirestoreDB(); if (!db) return;
+        try {
+            var fs = await import(FS), snap = await fs.getDocs(fs.collection(db, COL)), st = medicalInventoryState;
+            if (st.status !== "ready") return;
+            st.records = st.records.filter(function (r) { return !r.docId; });
+            snap.forEach(function (d) { if (d.data().name) put(d.id, d.data()); });
+            refresh();
+        } catch (e) { console.error("medical devices", e); }
+    }
+    function rowTools(r) {
+        return ' <span class="md-tag">Added</span>' + (!root.permCan || root.permCan("medical", "delete") ? '<button type="button" class="md-del" onclick="deleteMedicalDevice(\'' + esc(r.docId) + "')\" aria-label=\"Delete " + esc(r.name) + '">Delete</button>' : "");
+    }
+    root.deleteMedicalDevice = async function (id) {
+        var r = medicalInventoryState.records.find(function (x) { return x.docId === id; }); if (!r || !requireLoginForWrite(null, "medical", "delete")) return;
+        if (!root.confirm('Delete "' + r.name + '" from the device list? Faults already recorded for it stay.')) return;
+        try {
+            var fs = await import(FS); await fs.deleteDoc(fs.doc(getFirestoreDB(), COL, id));
+            medicalInventoryState.records = medicalInventoryState.records.filter(function (x) { return x.docId !== id; }); refresh(); showMessage("Device deleted.");
+        } catch (e) { console.error(e); showMessage("Could not delete the device. Please try again.", "error"); }
+    };
+    function form() {
+        var d = $("mdForm"); if (d) return d;
+        document.body.insertAdjacentHTML("beforeend", '<dialog id="mdForm" dir="ltr" aria-labelledby="mdFormT"><form novalidate><h3 id="mdFormT">Add Device</h3>' +
+            '<label><span>Device Name <i>*</i></span><input id="mdfName" maxlength="200" autocomplete="off"></label><p id="mdfErr" role="alert"></p>' +
+            '<div><label>Brand<input id="mdfBrand" maxlength="100" autocomplete="off"></label><label>Country of Origin<input id="mdfOrigin" maxlength="100" autocomplete="off"></label></div>' +
+            '<label id="mdfQtyL">Quantity<input id="mdfQty" inputmode="numeric" maxlength="6" autocomplete="off"></label>' +
+            '<label class="md-keep" id="mdfKeepL"><input type="checkbox" id="mdfKeep" checked><span>Save to the device list<small>Turn off to use it for this fault only.</small></span></label>' +
+            '<div class="md-acts"><button type="submit" id="mdfOk">Save Device</button><button type="button" id="mdfNo">Cancel</button></div></form></dialog>');
+        d = $("mdForm");
+        $("mdfNo").onclick = function () { d.close(); };
+        $("mdfKeep").onchange = labels; $("mdfName").oninput = function () { $("mdfErr").textContent = ""; };
+        d.querySelector("form").addEventListener("submit", function (e) { e.preventDefault(); save(); });
+        return d;
+    }
+    function labels() { var k = $("mdfKeep").checked; $("mdfOk").textContent = k ? "Save Device" : "Use Once"; $("mdfQtyL").hidden = !k; }
+    root.openMedicalDeviceForm = function (name, fault) {
+        if (!requireLoginForWrite(function () { root.openMedicalDeviceForm(name, fault); }, "medical", "add")) return;
+        if (medicalInventoryState.status !== "ready") {
+            if (medicalInventoryState.status === "error") { showMessage("Could not load the device list. Open Device Inventory and press Reload.", "error"); return; }
+            showMessage("Loading the device list..."); onMedicalInventoryReady(function () { root.openMedicalDeviceForm(name, fault); });
+            if (medicalInventoryState.status === "idle") loadMedicalInventory(false); return;
+        }
+        var d = form(); d.querySelector("form").reset(); forFault = !!fault; $("mdfErr").textContent = ""; $("mdfName").value = name || ""; $("mdfKeepL").hidden = !forFault; labels();
+        d.showModal(); $(name ? "mdfBrand" : "mdfName").focus();
+    };
+    async function save() {
+        if (busy) return;
+        var v = { name: $("mdfName").value, brand: $("mdfBrand").value, origin: $("mdfOrigin").value, qty: $("mdfQty").value.replace(/[٠-٩]/g, function (c) { return "٠١٢٣٤٥٦٧٨٩".indexOf(c); }) }, r = device(v, normalizeMedicalText), st = medicalInventoryState, err = $("mdfErr"), keep = !forFault || $("mdfKeep").checked;
+        if (!r.name) { err.textContent = "Device Name is required."; $("mdfName").focus(); return; }
+        if (keep && r.qty && !/^[1-9]\d*$/.test(r.qty)) { err.textContent = "Quantity must be a whole number."; $("mdfQty").focus(); return; }
+        var old = same(st.records, r);
+        if (old) { if (forFault) { $("mdForm").close(); choose(old.id); showMessage("This device is already in the list, so it was selected."); } else err.textContent = "This device is already in the list."; return; }
+        if (!keep) { r.id = "once-" + Date.now(); r.once = true; st.records.push(r); refresh(); choose(r.id); $("mdForm").close(); return; }
+        busy = true; $("mdfOk").disabled = true; $("mdfOk").textContent = "Saving...";
+        try {
+            var fs = await import(FS), ref = await fs.addDoc(fs.collection(getFirestoreDB(), COL), { name: r.name, brand: r.brand, origin: r.origin, qty: r.qty, createdBy: typeof authUserUid === "string" ? authUserUid : "", createdAt: fs.serverTimestamp() });
+            var n = put(ref.id, r); refresh(); if (forFault) choose(n.id); $("mdForm").close(); showMessage("Device saved to the list.");
+            if (root.ActivityLog && root.ActivityLog.log) root.ActivityLog.log("medical", "add", "جهاز طبي بالقائمة: " + r.name);
+        } catch (e) { console.error(e); err.textContent = "Could not save the device. Please try again."; }
+        finally { busy = false; $("mdfOk").disabled = false; labels(); }
+    }
+
+    root.MedicalUI = { sync: sync, stats: drawStats, loadDevices: loadDevices, rowTools: rowTools };
+    if (medicalInventoryState.status === "ready") loadDevices();
     mountPicker();
 })(typeof window !== "undefined" ? window : this);

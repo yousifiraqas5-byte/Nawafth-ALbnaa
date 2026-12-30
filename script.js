@@ -6564,9 +6564,13 @@ function renderMedicalInventory() {
     const query =
         state.query.trim();
 
+    // جهاز «لهذا العطل فقط» ما يدخل بالجرد
+    const listed =
+        state.records.filter(record => !record.once);
+
     const filtered = query
-        ? state.records.filter(record => matchesMedicalInventoryQuery(record, query))
-        : state.records;
+        ? listed.filter(record => matchesMedicalInventoryQuery(record, query))
+        : listed;
 
     if (countLabel) {
 
@@ -6607,7 +6611,7 @@ function renderMedicalInventory() {
         return "" +
             "<tr data-excel-row=\"" + record.excelRow + "\">" +
             "<td class=\"inventory-row-index\">" + escapeMedicalHtml(refText) + "</td>" +
-            "<td class=\"inventory-device-name\">" + highlightMedicalMatch(record.name, query) + "</td>" +
+            "<td class=\"inventory-device-name\">" + highlightMedicalMatch(record.name, query) + (record.docId && window.MedicalUI ? window.MedicalUI.rowTools(record) : "") + "</td>" +
             "<td>" + (record.brand ? highlightMedicalMatch(record.brand, query) : "<span class=\"inventory-cell-muted\">—</span>") + "</td>" +
             "<td>" + (record.origin ? highlightMedicalMatch(record.origin, query) : "<span class=\"inventory-cell-muted\">—</span>") + "</td>" +
             "<td class=\"inventory-qty-cell\">" + (record.qty ? "<span class=\"inventory-qty\">" + escapeMedicalHtml(record.qty) + "</span>" : "<span class=\"inventory-cell-muted\">—</span>") + "</td>" +
@@ -6714,6 +6718,9 @@ function loadMedicalInventory(forceReload) {
             notifyMedicalInventoryReady();
 
             renderMedicalInventory();
+
+            // الأجهزة المضافة من التطبيق (medical_devices) تندمج مع جرد الإكسل
+            if (window.MedicalUI) window.MedicalUI.loadDevices();
 
             console.info(
                 "[DeviceInventory] Loaded " + totals.total +
