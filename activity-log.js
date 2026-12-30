@@ -49,13 +49,15 @@
             entry.at = fs.serverTimestamp();
             await fs.addDoc(fs.collection(db, COL), entry);
             // إشعار «أضاف مستخدم آخر شيئاً» لمن فعّل له المدير ذلك (يُفلتر عند العرض). المهام والمشتريات وأعطال الأجهزة الطبية لها إشعاراتها الخاصة.
-            if (action === "add" && ["tasks", "purchases"].indexOf(section) === -1 && u && u.uid &&
-                (!root.NotifCenter || (root.NotifCenter.allowSend("activity:" + section) && !root.NotifCenter.isDuplicate("activity:" + section, "إضافة جديدة — " + (SECTION_NAMES[section] || section), ((root.permDisplayName && root.permDisplayName()) || "مستخدم") + ": " + entry.text, root.__notifRaw || [])))) {
+            // المصاعد: التصليح والتعديل والحذف لها إشعار هم، مو الإضافة بس
+            var head = (action === "add" ? "إضافة جديدة" : action === "delete" ? "حذف" : "تعديل") + " — " + (SECTION_NAMES[section] || section);
+            if ((action === "add" || section === "elevators") && ["tasks", "purchases"].indexOf(section) === -1 && u && u.uid &&
+                (!root.NotifCenter || (root.NotifCenter.allowSend("activity:" + section) && !root.NotifCenter.isDuplicate("activity:" + section, head, ((root.permDisplayName && root.permDisplayName()) || "مستخدم") + ": " + entry.text, root.__notifRaw || [])))) {
                 try {
                     var who = (root.permDisplayName && root.permDisplayName()) || "مستخدم";
-                    if (root.pushToManagers) root.pushToManagers("إضافة جديدة — " + (SECTION_NAMES[section] || section), who + ": " + entry.text, section);
+                    if (root.pushToManagers) root.pushToManagers(head, who + ": " + entry.text, section);
                     await fs.addDoc(fs.collection(db, "notifications"), {
-                        title: "إضافة جديدة — " + (SECTION_NAMES[section] || section),
+                        title: head,
                         body: who + ": " + entry.text,
                         type: "activity", section: section, byUid: u.uid, priority: root.NotifCenter ? root.NotifCenter.priority("activity:" + section) : "normal",
                         createdAt: fs.serverTimestamp()
