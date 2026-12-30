@@ -1,8 +1,8 @@
 // رقم الإصدار وتاريخ آخر تحديث — يُحدَّث تلقائياً بالأمر: node tools/bump-version.js
 window.APP_VERSION = {
-  version: "1.1.249",
+  version: "1.1.250",
   date: "2026-12-30",
-  time: "11:17"
+  time: "11:29"
 };
 
 (function () {
@@ -21,11 +21,11 @@ window.APP_VERSION = {
 })();
 
 // تنبيه الإصدار الجديد: الموقع المضاف لشاشة الآيفون يبقى مفتوحاً بالخلفية على نسخته القديمة.
-// عند الرجوع إليه (وكل 10 دقائق) نقارن بالإصدار المنشور ونعرض زر تحديث، بلا تحديث تلقائي حتى لا يضيع نموذج مفتوح.
+// عند الفتح والرجوع إليه (وكل 5 دقائق) نقارن بالإصدار المنشور ويتحدث وحده لكل المستخدمين.
+// إذا المستخدم يكتب أو فاتح نافذة أو لمس الشاشة قبل لحظات: يظهر شريط التحديث، ويتحدث وحده أول ما يصير آمن.
 (function () {
   if (typeof fetch !== "function" || !/^https?:$/.test(location.protocol)) return;
   var last = 0;
-  function isAdmin() { return typeof window.permIsAdmin === "function" && window.permIsAdmin(); }
   // رابط جديد حتى لا يرجع المتصفح الصفحة المخزونة
   // الاستضافة تسمح للمتصفح يحتفظ بالملفات 10 دقائق: نجيب رقم الإصدار والتنسيقات من جديد أولاً، والسكربتات تتبع رقم الإصدار.
   var going = false;
@@ -33,6 +33,10 @@ window.APP_VERSION = {
     if (going) return; going = true;
     var go = function () { location.replace(location.pathname + "?v=" + Date.now()); };
     var files = ["app-version.js"].concat([].map.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) { return l.href; }).filter(function (h) { return h.indexOf(location.origin) === 0; }));
+    // السكربتات الثابتة بالصفحة (مثل activity-log.js) رابطها بلا رقم الإصدار الحالي، فتبقى مخزونة إن لم نجلبها هنا
+    [].forEach.call(document.querySelectorAll("script[src]"), function (x) {
+      if (x.src.indexOf(location.origin) === 0 && x.src.indexOf("?v=" + window.APP_VERSION.version) === -1 && files.indexOf(x.src) === -1) files.push(x.src);
+    });
     setTimeout(go, 8000);   // نت ضعيف: لا ينتظر أكثر
     Promise.all(files.map(function (f) { return fetch(f, { cache: "reload" }).then(function (r) { return r.arrayBuffer(); }).catch(function () {}); })).then(go);
   }
@@ -58,17 +62,55 @@ window.APP_VERSION = {
     b.onclick = reload;
     document.body.appendChild(b);
   }
+  // ---------- هل التحديث الآن آمن؟ ----------
+  var edited = [], lastTouch = 0, pickAt = 0, waiting = "";
+  var FIELD = "input,textarea,select,[contenteditable='true']";
+  function shown(el) { return !!(el && el.isConnected && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden"); }
+  function onEdit(e) { var t = e.target; if (t && t.matches && t.matches(FIELD) && t.type !== "search" && edited.indexOf(t) === -1) edited.push(t); }
+  function onTouch(e) {
+    lastTouch = Date.now();
+    var t = e.target, l = t && t.closest && t.closest("label"), f = l && l.control ? l.control : t;
+    if (f && f.type === "file") pickAt = Date.now();   // اختيار صورة/ملف يخفي الصفحة ثم يرجعها
+  }
+  document.addEventListener("input", onEdit, true);
+  document.addEventListener("change", onEdit, true);
+  ["pointerdown", "keydown", "click"].forEach(function (n) { document.addEventListener(n, onTouch, true); });
+  function busy() {
+    if (Date.now() - lastTouch < 20000) return true;      // حفظ جارٍ أو تصفّح
+    if (Date.now() - pickAt < 300000) return true;
+    var a = document.activeElement;
+    if (a && a.matches && a.matches(FIELD) && shown(a)) return true;
+    if ([].some.call(document.querySelectorAll('[aria-modal="true"],[role="dialog"],dialog[open],[class*="overlay"],[class*="-modal"]'), function (m) {
+      return shown(m) && (m.getAttribute("aria-modal") === "true" || m.tagName === "DIALOG" || getComputedStyle(m).position === "fixed");
+    })) return true;
+    edited = edited.filter(shown);
+    return edited.some(function (f) { return f.type === "checkbox" || f.type === "radio" ? f.checked !== f.defaultChecked : !!(f.value || f.textContent || "").trim(); });
+  }
+  // مرة واحدة فقط لكل إصدار، حتى لا يدور بالتحديث إذا الاستضافة بعدها ترجع القديم
+  function autoReload(v) {
+    try {
+      if (sessionStorage.getItem("autoUpdatedTo") === v) return false;
+      sessionStorage.setItem("autoUpdatedTo", v);
+      if (sessionStorage.getItem("autoUpdatedTo") !== v) return false;
+    } catch (e) { return false; }
+    reload();
+    return true;
+  }
+  function apply() {
+    if (!waiting || going || document.visibilityState !== "visible") return;
+    if (!busy() && autoReload(waiting)) return;
+    show(waiting);
+  }
   function check() {
-    if (!isAdmin()) return;   // التنبيه للمدير فقط
     if (document.visibilityState !== "visible" || Date.now() - last < 30000) return;
     last = Date.now();
     fetch("app-version.js?t=" + last, { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
       var m = /version:\s*"([\d.]+)"/.exec(t);
-      if (m && num(m[1]) > num(window.APP_VERSION.version)) show(m[1]);
+      if (m && num(m[1]) > num(window.APP_VERSION.version)) { waiting = m[1]; apply(); }
     }).catch(function () {});
   }
   document.addEventListener("visibilitychange", check);
   window.addEventListener("pageshow", check);
-  document.addEventListener("lazy-ready", function () { setTimeout(check, 4000); });   // بعد وصول الصلاحيات
-  setInterval(check, 600000);
+  setInterval(check, 300000);
+  setInterval(apply, 10000);
 })();
