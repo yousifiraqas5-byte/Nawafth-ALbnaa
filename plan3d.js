@@ -1,4 +1,4 @@
-/* plan3d.js — مجسم المستشفى ثلاثي الأبعاد من مخططات المعماري (الأرضي من DWG، الأول من PDF).
+/* plan3d.js — خريطة المستشفى ثلاثي الأبعاد من مخططات المعماري (الأرضي من DWG، الأول من PDF).
  * التخزين: وثيقة لكل طابق hospital_models/{ground|first} { v, s } حيث s نص JSON (k: مفتاح الطابق، والأرضي بدونه):
  *   r: [[ [[الرقم, الاسم], ...], المساحة م², 1 إذا طابقت المكتوبة, المحيط سم, فراغات... ]]، w: الحيطان، f: صناديق FHC، v: وحدات VRF
  * الإنارة: hospital_models/{الطابق}_lights { v, s } وs نص JSON { l: [[النوع, x, y, الزاوية, 0|1 عادية|2 طوارئ, الدائرة, رقمها]] } بالسنتيمتر، وLK أنواعها.
@@ -10,7 +10,7 @@
     var FS_URL = "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js", ready = null, floor = "ground", cache = {};
     var FLOORS = { ground: "الطابق الأرضي", first: "الطابق الأول" };
     var HTML = '<div class="p3-top"><select id="p3fl" aria-label="الطابق"></select><select id="p3dep" aria-label="القسم"></select><input id="p3q" type="search" dir="ltr" placeholder="رقم الغرفة" aria-label="ابحث برقم الغرفة" autocomplete="off"></div>' +
-        '<canvas id="p3c" role="img" aria-label="مجسم المستشفى"></canvas>' +
+        '<canvas id="p3c" role="img" aria-label="خريطة المستشفى"></canvas>' +
         '<div class="p3-bot"><div class="p3-card" aria-live="polite"><b id="p3n"></b><span id="p3s">اضغط على أي غرفة حتى يطلع رقمها واسمها ومساحتها</span><div class="p3-lt" id="p3lt" hidden><button type="button" id="p3lx"></button><button type="button" id="p3lo"></button></div></div>' +
         '<div class="p3-row"><button type="button" id="p3bt">Top View</button><button type="button" id="p3bw" aria-pressed="true">الحيطان</button><button type="button" id="p3bf" aria-pressed="false">الحريق</button><button type="button" id="p3bv" aria-pressed="false">VRF</button><button type="button" id="p3bc" aria-pressed="false">السقف</button><button type="button" id="p3bl" aria-pressed="false">الإنارة</button></div></div>';
 
@@ -45,10 +45,10 @@
         lights[k].m[id] = v;
     }
     function isAdmin() { return typeof root.permIsAdmin === "function" && root.permIsAdmin(); }
-    // يرجع النص إذا كان ملف مجسم صحيح وحجمه يناسب وثيقة وحدة (أقل من 1 ميگا)، وإلا يرمي سبب الرفض
+    // يرجع النص إذا كان ملف خريطة صحيح وحجمه يناسب وثيقة وحدة (أقل من 1 ميگا)، وإلا يرمي سبب الرفض
     function checkFile(t, k) {
-        var d; try { d = JSON.parse(t); } catch (e) { throw new Error("هذا مو ملف المجسم."); }
-        if (!d || !Array.isArray(d.r) || !d.r.length || !Array.isArray(d.w) || !Array.isArray(d.f) || !Array.isArray(d.v)) throw new Error("هذا مو ملف المجسم.");
+        var d; try { d = JSON.parse(t); } catch (e) { throw new Error("هذا مو ملف الخريطة."); }
+        if (!d || !Array.isArray(d.r) || !d.r.length || !Array.isArray(d.w) || !Array.isArray(d.f) || !Array.isArray(d.v)) throw new Error("هذا مو ملف الخريطة.");
         if (k && (d.k || "ground") !== k) throw new Error("هذا ملف " + (FLOORS[d.k || "ground"] || "طابق ثاني") + "، والمطلوب ملف " + FLOORS[k] + ".");
         if (unescape(encodeURIComponent(t)).length > 1000000) throw new Error("الملف أكبر من المسموح.");
         return t;
@@ -56,9 +56,9 @@
     // للمدير فقط، أول مرة: رفع بيانات المخطط من جهازه للقاعدة مباشرة
     function importBox() {
         var k = floor;
-        note("مجسم " + FLOORS[k] + " ما مرفوع بعد. اختار ملفه حتى ينحفظ بقاعدة البيانات."); backBtn();
+        note("خريطة " + FLOORS[k] + " ما مرفوعة بعد. اختار ملفها حتى تنحفظ بقاعدة البيانات."); backBtn();
         var m = document.querySelector("#plan3dContent .p3-msg"), l = document.createElement("label"), i = document.createElement("input"), er = document.createElement("p");
-        l.className = "p3-file"; l.textContent = "اختيار ملف المجسم"; i.type = "file"; er.setAttribute("role", "alert"); l.appendChild(i); m.appendChild(l); m.appendChild(er);
+        l.className = "p3-file"; l.textContent = "اختيار ملف الخريطة"; i.type = "file"; er.setAttribute("role", "alert"); l.appendChild(i); m.appendChild(l); m.appendChild(er);
         i.onchange = async function () {
             if (!i.files[0]) return;
             er.textContent = "يتم الرفع…"; i.disabled = true;
@@ -85,15 +85,15 @@
         }).catch(function (e) {
             if (k !== floor) return;
             ready = null; console.error("plan3d", e);
-            if (e && e.code === "permission-denied") note("حسابك ما عنده صلاحية على مجسم المستشفى. راجع المدير.");
-            else if (e && e.message === "webgl") note("جهازك ما يدعم عرض المجسمات. جرب متصفح ثاني.");
-            else if (e && e.message === "empty") { if (isAdmin()) importBox(); else { note("مجسم " + FLOORS[k] + " ما انرفع بعد."); backBtn(); } }
-            else note("تعذر تحميل المجسم. تأكد من الإنترنت.", true);
+            if (e && e.code === "permission-denied") note("حسابك ما عنده صلاحية على خريطة المستشفى. راجع المدير.");
+            else if (e && e.message === "webgl") note("جهازك ما يدعم عرض الخرائط ثلاثية الأبعاد. جرب متصفح ثاني.");
+            else if (e && e.message === "empty") { if (isAdmin()) importBox(); else { note("خريطة " + FLOORS[k] + " ما انرفعت بعد."); backBtn(); } }
+            else note("تعذر تحميل الخريطة. تأكد من الإنترنت.", true);
         });
         return ready;
     }
     root.plan3dCheckFile = checkFile;
-    // المجسم داخل «ابنية المستشفى». من ليست له صلاحية الأبنية يفتحه من الرئيسية ويرجع إليها.
+    // الخريطة داخل «ابنية المستشفى». من ليست له صلاحية الأبنية يفتحه من الرئيسية ويرجع إليها.
     function inBuildings() { return !root.permCan || root.permCan("buildings", "view"); }
     root.plan3dBack = function () {
         if (!inBuildings()) return root.goHome();

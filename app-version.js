@@ -1,8 +1,8 @@
 // رقم الإصدار وتاريخ آخر تحديث — يُحدَّث تلقائياً بالأمر: node tools/bump-version.js
 window.APP_VERSION = {
-  version: "1.1.239",
+  version: "1.1.240",
   date: "2026-12-30",
-  time: "08:51"
+  time: "09:57"
 };
 
 (function () {

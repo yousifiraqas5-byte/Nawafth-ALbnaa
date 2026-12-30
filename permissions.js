@@ -39,7 +39,7 @@
 
     // ---------- واجهة برمجية عامة يستخدمها script.js ----------
     window.permCan = function (section, action) {
-        // «إخفاء المجسم» عن حساب معيّن يغلب «مفتوح للجميع» (نفس الشرط بقواعد Firestore)
+        // «إخفاء الخريطة» عن حساب معيّن يغلب «مفتوح للجميع» (نفس الشرط بقواعد Firestore)
         if (section === "plan3d" && !state.isAdmin && state.perms && state.perms.hidePlan3d === true) return false;
         return PermCalc.can({
             signedIn: state.signedIn && !(state.disabled && !state.isAdmin), isAdmin: state.isAdmin, enforce: state.enforce, publicSections: state.publicSections, perms: state.perms
@@ -276,7 +276,7 @@
             var section = m && OPENERS[m[1]];
             if (!section) return;                              // بطاقات أخرى (مثل الصلاحيات نفسها) لا تُمسّ
             var ok = window.permCan(section, "view");
-            // المجسم داخل «ابنية المستشفى»؛ بطاقته بالرئيسية تبقى فقط لمن لا يرى الأبنية
+            // الخريطة داخل «ابنية المستشفى»؛ بطاقته بالرئيسية تبقى فقط لمن لا يرى الأبنية
             if (section === "plan3d" && card.classList.contains("main-card") && window.permCan("buildings", "view")) ok = false;
             card.style.display = ok ? "" : "none";
             if (ok && card.closest("#homePage")) anyVisible = true;
@@ -627,7 +627,7 @@
             nameBox +
             '<div class="perms-roles"><span class="perms-muted">دور جاهز:</span> ' + roleBtns + '<span class="perms-muted perms-role-now">' + (curRole ? "الدور الحالي: " + esc(PermCalc.ROLES.filter(function (r) { return r.id === curRole; })[0].name) : "صلاحيات مخصّصة") + "</span></div>" +
             '<label class="perms-limit"><input type="checkbox" id="permsViewOnly" ' + (p.viewPerms ? "checked " : "") + '> يشاهد شاشة الصلاحيات (قراءة فقط، بدون تعديل)</label>' +
-            bulkBarHtml("permsBulk") + permTableHtml(d, "permsToggle", "permsBulk", { oxygen: '<label class="perms-limit perms-sub"><input type="checkbox" id="permsOxOnly" ' + (p.oxGaugeOnly ? "checked " : "") + '> ↳ يشوف الكيج والكمية الحالية فقط (بلا سجل ولا أزرار)</label>', medwaste: '<label class="perms-limit perms-sub"><input type="checkbox" id="permsMwOnly" ' + (p.mwCurrentOnly ? "checked " : "") + '> ↳ يرى الشهر الحالي فقط (لا يفتح الأشهر الأخرى)</label>', plan3d: '<label class="perms-limit perms-sub"><input type="checkbox" id="permsNo3d" ' + (p.hidePlan3d ? "checked " : "") + '> ↳ إخفاء المجسم عن هذا الحساب (حتى لو القسم مفتوح للجميع)</label>' }) +
+            bulkBarHtml("permsBulk") + permTableHtml(d, "permsToggle", "permsBulk", { oxygen: '<label class="perms-limit perms-sub"><input type="checkbox" id="permsOxOnly" ' + (p.oxGaugeOnly ? "checked " : "") + '> ↳ يشوف الكيج والكمية الحالية فقط (بلا سجل ولا أزرار)</label>', medwaste: '<label class="perms-limit perms-sub"><input type="checkbox" id="permsMwOnly" ' + (p.mwCurrentOnly ? "checked " : "") + '> ↳ يرى الشهر الحالي فقط (لا يفتح الأشهر الأخرى)</label>', plan3d: '<label class="perms-limit perms-sub"><input type="checkbox" id="permsNo3d" ' + (p.hidePlan3d ? "checked " : "") + '> ↳ إخفاء الخريطة عن هذا الحساب (حتى لو القسم مفتوح للجميع)</label>' }) +
             '<div class="perms-actions"><button type="button" class="perms-btn" onclick="permsSave()">💾 حفظ الصلاحيات</button>' +
               '<button type="button" class="perms-btn is-danger" onclick="permsRevokeAll()">سحب كل الصلاحيات</button></div>' + savedBanner() + "</div>" + pubCard;
     }
