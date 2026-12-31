@@ -90,6 +90,16 @@
         }
     ];
 
+    // ---------- الباي باس بين الخزانين 3 و4 ----------
+    // عند التفعيل يُعامل الخزانان كخزان واحد: نفس المستوى، وسعة وصرف مشتركان (27,000 لتر).
+    // تعريف افتراضي فقط: القراءات تبقى محفوظة لكل خزان بمعرّفه، فيعودان مستقلين عند الإلغاء.
+    var BYPASS_IDS = ["boiler1", "boiler2"];
+    var BYPASS_DEF = {
+        id: "boilersBypass", no: "3+4", name: "الخزانان 3 و4", note: "خزانا البويلر (باي باس)",
+        nominalL: 27000, shape: "rect", lengthM: 6, widthM: 3, heightM: 1.5,
+        deadL: 2700, method: "level_height", legacyQuantityOk: false, bypass: true
+    };
+
     var TOTAL_NOMINAL_L = DEFINITIONS.reduce(function (s, d) { return s + d.nominalL; }, 0);
 
     // ---------- أدوات مساعدة ----------
@@ -343,6 +353,81 @@
         return state;
     }
 
+    // ---------- حساب الباي باس ----------
+    // حالة الخزانين معاً: الكمية = مجموع آخر قراءتين، والمستوى = المستوى المشترك بعد التساوي.
+    function combineBypassState(states, settings) {
+        settings = settings || DEFAULT_SETTINGS;
+        var a = states[0], b = states[1], def = BYPASS_DEF;
+        var out = {
+            id: def.id, def: def, geo: def, method: def.method,
+            nominalL: def.nominalL, geomCapacityL: round(geometricCapacityL(def), 1),
+            status: "no_reading", source: "bypass",
+            volumeL: null, emptyL: null, percent: null, levelM: null,
+            rawValue: null, unit: null, updatedAt: null, updatedBy: null,
+            stale: false, overflowL: 0, ageDays: null, deadL: def.deadL, usableL: null, unequal: false
+        };
+        var newer = !b.updatedAt || (a.updatedAt && a.updatedAt.getTime() >= b.updatedAt.getTime()) ? a : b;
+        out.updatedAt = newer.updatedAt;
+        out.updatedBy = newer.updatedBy;
+        if (a.status !== "ok" || b.status !== "ok") return out;
+
+        out.status = "ok";
+        out.volumeL = round(a.volumeL + b.volumeL, 1);
+        out.levelM = round(levelFromVolumeRectM(def, out.volumeL), 6);
+        out.overflowL = out.volumeL > def.nominalL + 0.5 ? round(out.volumeL - def.nominalL, 1) : 0;
+        out.emptyL = Math.max(0, round(def.nominalL - out.volumeL, 1));
+        out.usableL = Math.max(0, round(out.volumeL - def.deadL, 1));
+        out.percent = (out.volumeL / def.nominalL) * 100;
+        out.unequal = Math.abs(a.levelM - b.levelM) > 0.001;
+        // القِدم من القراءة الأقدم بينهما
+        if (isNum(a.ageDays) && isNum(b.ageDays)) {
+            out.ageDays = Math.max(a.ageDays, b.ageDays);
+            out.stale = out.ageDays > settings.staleDays;
+        }
+        return out;
+    }
+
+    // حركة كل خزان عند قراءة مشتركة: نصف تغيّر المجموع لكل واحد.
+    // هكذا لا يُحسب انتقال الكاز من خزان لآخر صرفاً ولا توريداً.
+    // prev: كميتا الخزانين قبل القراءة (null إن لم توجد)، volumeL: الكمية الجديدة لكل خزان
+    function bypassDeltas(prev, volumeL) {
+        if (!isNum(prev[0]) || !isNum(prev[1])) return [{ prevVolumeL: null, deltaL: null }, { prevVolumeL: null, deltaL: null }];
+        var total = Math.round((2 * volumeL - prev[0] - prev[1]) * 10);     // أعشار اللتر
+        var first = Math.trunc(total / 2);
+        return [first, total - first].map(function (d) {
+            return { prevVolumeL: round(volumeL - d / 10, 1), deltaL: d / 10 };
+        });
+    }
+
+    // سجل مشترك من سجلي الخزانين: كل نقطة = مجموع آخر كمية معروفة لكل خزان.
+    // قراءات الجولة الواحدة (خلال ساعتين) تُجمع بنقطة واحدة.
+    var BYPASS_CLUSTER_MS = 2 * 3600000;
+    function combineBypassReadings(rows) {
+        var pts = (rows || []).map(function (r) { return { r: r, t: toDate(r && r.createdAt) }; })
+            .filter(function (p) { return p.t && isNum(p.r.volumeL) && BYPASS_IDS.indexOf(p.r.tankId) !== -1; })
+            .sort(function (x, y) { return x.t.getTime() - y.t.getTime(); });
+        var last = {}, out = [], start = 0;
+        pts.forEach(function (p, i) {
+            if (i === 0 || p.t.getTime() - start > BYPASS_CLUSTER_MS) {
+                start = p.t.getTime();
+                out.push({ parts: {} });
+            }
+            var row = out[out.length - 1];
+            last[p.r.tankId] = p.r.volumeL;
+            row.parts[p.r.tankId] = p.r;
+            row.createdAt = p.t;
+            row.createdBy = p.r.createdBy;
+            row.volumeL = isNum(last[BYPASS_IDS[0]]) && isNum(last[BYPASS_IDS[1]])
+                ? round(last[BYPASS_IDS[0]] + last[BYPASS_IDS[1]], 1) : null;
+        });
+        out = out.filter(function (r) { return r.volumeL !== null; });
+        out.forEach(function (r, i) {
+            r.prevVolumeL = i ? out[i - 1].volumeL : null;
+            r.deltaL = i ? round(r.volumeL - out[i - 1].volumeL, 1) : null;
+        });
+        return out;
+    }
+
     // ---------- الإجماليات ----------
     // لا تُعتبر الخزانات بلا قراءة فارغة؛ الإجمالي "غير مكتمل" ما لم تتوفر قراءة للسبعة.
     function computeTotals(states) {
@@ -426,7 +511,7 @@
         now = now || new Date();
 
         var pts = (readings || []).map(function (r) {
-            return { t: toDate(r && r.at), v: r ? r.volumeL : null };
+            return { t: toDate(r && r.at), v: r ? r.volumeL : null, d: r ? r.deltaL : null };
         }).filter(function (p) { return p.t && isNum(p.v); })
           .sort(function (a, b) { return a.t.getTime() - b.t.getTime(); });
 
@@ -439,7 +524,8 @@
         var consumedL = 0, spanDays = 0, suppliedL = 0, intervals = 0;
         for (var i = 1; i < pts.length; i++) {
             var days = (pts[i].t.getTime() - pts[i - 1].t.getTime()) / 86400000;
-            var delta = pts[i].v - pts[i - 1].v;
+            // قراءة باي باس: حركتها محسوبة من مجموع الخزانين، لا من فرق هذا الخزان وحده
+            var delta = isNum(pts[i].d) ? pts[i].d : pts[i].v - pts[i - 1].v;
             if (days <= 0) continue;
             if (delta > 0) { suppliedL += delta; continue; }
             consumedL += -delta;
@@ -473,6 +559,11 @@
         SHAPES: SHAPES,
         DEFINITIONS: DEFINITIONS,
         TOTAL_NOMINAL_L: TOTAL_NOMINAL_L,
+        BYPASS_IDS: BYPASS_IDS,
+        BYPASS_DEF: BYPASS_DEF,
+        combineBypassState: combineBypassState,
+        bypassDeltas: bypassDeltas,
+        combineBypassReadings: combineBypassReadings,
         parseInput: parseInput,
         toMeters: toMeters,
         fromMeters: fromMeters,

@@ -6947,6 +6947,7 @@ const FUEL_TANKS_TOTAL_CAPACITY = window.FuelCalc ? FuelCalc.TOTAL_NOMINAL_L : 0
 // الحالة بعد التحميل من Firestore
 let fuelDocs = {};            // { [tankId]: بيانات الوثيقة }
 let fuelSettings = window.FuelCalc ? FuelCalc.mergeSettings(null) : {};
+let fuelBypass = false;       // باي باس بين الخزانين 3 و4 (محفوظ بـ fuelTanks/_settings)
 let fuelHistory = [];         // الأحدث أولاً
 let fuelHistoryFailed = false;
 let fuelTanksLoaded = false;
@@ -7007,7 +7008,25 @@ function fuelTankFullName(def) {
 }
 
 function fuelFindDef(tankId) {
+    if (window.FuelCalc && tankId === FuelCalc.BYPASS_DEF.id) return FuelCalc.BYPASS_DEF;
     return FUEL_TANKS_DEFINITIONS.find(function (d) { return d.id === tankId; });
+}
+
+// مع الباي باس: الخزان 3 أو 4 يعني الخزانين معاً، وبدونه يرجع المعرّف المشترك إلى الخزان 3
+function fuelActiveId(tankId) {
+    if (!window.FuelCalc) return tankId;
+    if (fuelBypass) return FuelCalc.BYPASS_IDS.indexOf(tankId) !== -1 ? FuelCalc.BYPASS_DEF.id : tankId;
+    return tankId === FuelCalc.BYPASS_DEF.id ? FuelCalc.BYPASS_IDS[0] : tankId;
+}
+
+function fuelStateOf(def) {
+    const now = new Date();
+    if (def.bypass) {
+        return FuelCalc.combineBypassState(FuelCalc.BYPASS_IDS.map(function (id) {
+            return FuelCalc.deriveTankState(fuelFindDef(id), fuelDocs[id], fuelSettings, now);
+        }), fuelSettings);
+    }
+    return FuelCalc.deriveTankState(def, fuelDocs[def.id], fuelSettings, now);
 }
 
 function withFuelTimeout(promise, ms) {
@@ -7033,10 +7052,10 @@ function fuelWho() {
 
 // حالات جميع الخزانات (تُحسب من البيانات المحفوظة عند كل رسم)
 function getFuelStates() {
-    const now = new Date();
-    return FUEL_TANKS_DEFINITIONS.map(function (def) {
-        return FuelCalc.deriveTankState(def, fuelDocs[def.id], fuelSettings, now);
-    });
+    const seen = {};
+    return FUEL_TANKS_DEFINITIONS.map(function (def) { return fuelActiveId(def.id); })
+        .filter(function (id) { return seen[id] ? false : (seen[id] = true); })
+        .map(function (id) { return fuelStateOf(fuelFindDef(id)); });
 }
 
 // تصنيف اللون/الوصف حسب نسبة الامتلاء والإعدادات
@@ -7170,6 +7189,7 @@ async function getFuelTanks(force) {
 
         fuelDocs = docs;
         fuelSettings = FuelCalc.mergeSettings(settingsDoc);
+        fuelBypass = !!(settingsDoc && settingsDoc.bypass === true);
         fuelTanksLoaded = true;
         fuelLastLoadAt = Date.now();
 
@@ -7213,6 +7233,7 @@ function renderFuelDashboard() {
     const lastEl = document.getElementById("fuelLastRead");
     if (lastEl) lastEl.textContent = lastRead ? "آخر قراءة: " + formatFuelDateTime(lastRead) : "لا توجد قراءة مسجلة بعد";
     renderFuelAlerts(states);
+    renderFuelBypass(states);
     renderFuelTanksCards(states);
     observeFuelFill();
     renderFuelInventoryTable(states, totals);
@@ -7385,6 +7406,7 @@ function fuelTankSVG(state, opts) {
 function fuelGeometryText(state) {
     const g = state.geo;
     if (!g) return "الأبعاد غير مسجلة";
+    if (state.def && state.def.bypass) return "خزانان مستطيلان، كل واحد 3 × 3 × 1.5 م";
     if (g.shape === "hcyl") {
         return "أسطواني أفقي — الطول " + g.lengthM + " م، القطر " + g.diameterM + " م";
     }
@@ -7396,6 +7418,52 @@ function fuelMethodText(state) {
     return state.method && FuelCalc.METHODS[state.method]
         ? FuelCalc.METHODS[state.method].label
         : "غير محددة";
+}
+
+// ---------- الباي باس بين الخزانين 3 و4 ----------
+
+function renderFuelBypass(states) {
+    const box = document.getElementById("fuelBypass");
+    if (!box) return;
+    box.hidden = !fuelTanksLoaded;
+    const pair = states.find(function (s) { return s.def.bypass; });
+    const text = !fuelBypass ? "الخزانان 3 و4 منفصلان، وكل واحد له قراءته."
+        : "الخزانان 3 و4 خزان واحد سعته " + formatFuelLiters(FuelCalc.BYPASS_DEF.nominalL) + ". قراءة وحدة تتسجل للاثنين." +
+          (pair && pair.unequal ? " آخر قراءتين بمستوى مختلف، فالمستوى المعروض محسوب من مجموعهما. حدّث القراءة لتثبيته." : "");
+    box.innerHTML = '<div><b id="fuelBypassLabel">Bypass <span>باي باس بين الخزانين 3 و4</span></b><p id="fuelBypassText">' + text + '</p></div>' +
+        '<button type="button" class="fuel-switch" role="switch" aria-checked="' + fuelBypass + '" aria-labelledby="fuelBypassLabel" aria-describedby="fuelBypassText"' +
+        (fuelCan("edit") ? '' : ' disabled') + ' onclick="toggleFuelBypass()"><i></i></button>';
+}
+
+async function toggleFuelBypass() {
+    if (fuelSaving || !fuelTanksLoaded) return;
+    if (!requireLoginForWrite(function () { toggleFuelBypass(); }, "fuel", "edit")) return;
+    const db = getFirestoreDB();
+    if (!db) return;
+    const next = !fuelBypass;
+    const btn = document.querySelector("#fuelBypass .fuel-switch");
+    fuelSaving = true;
+    if (btn) btn.disabled = true;
+    try {
+        const fs = await import(FUEL_FIRESTORE_URL);
+        await withFuelTimeout(fs.setDoc(fs.doc(db, FUEL_TANKS_COLLECTION, FUEL_SETTINGS_DOC_ID),
+            { bypass: next, bypassAt: fs.serverTimestamp(), bypassBy: fuelWho() }, { merge: true }), FUEL_SAVE_TIMEOUT_MS);
+        fuelBypass = next;
+        fuelSelectedTankId = fuelActiveId(fuelSelectedTankId);
+        try { window.ActivityLog.log("fuel", "edit", (next ? "تفعيل" : "إلغاء") + " باي باس الخزانين 3 و4"); } catch (x) {}
+        showMessage(next ? "تفعّل الباي باس: الخزانان 3 و4 خزان واحد" : "انلغى الباي باس: كل خزان رجع مستقل");
+    } catch (error) {
+        handleFuelSaveError(error, "حفظ الباي باس");
+    } finally {
+        fuelSaving = false;
+        renderFuelDashboard();
+    }
+}
+
+// حركات خزان من السجل؛ ومع الباي باس حركات الخزانين مجموعة
+function fuelRowsFor(def, rows) {
+    if (def.bypass) return FuelCalc.combineBypassReadings(rows);
+    return rows.filter(function (h) { return h.tankId === def.id; });
 }
 
 // ---------- بطاقات الخزانات ----------
@@ -7452,7 +7520,7 @@ function renderFuelTanksCards(statesArg) {
 
 // معدل آخر أسبوع، وإن لم تكفِ القراءات فآخر شهر. المدة من الكمية الصالحة للاستخدام فقط.
 function fuelConsumptionFor(state, rows) {
-    const points = rows.map(function (h) { return { at: h.createdAt, volumeL: h.volumeL }; });
+    const points = rows.map(function (h) { return { at: h.createdAt, volumeL: h.volumeL, deltaL: h.bypassId ? h.deltaL : null }; });
     const volume = state.status === "ok" ? state.usableL : null;
     const week = FuelCalc.computeConsumption(points, volume, new Date(), { windowDays: FUEL_CONSUMPTION_WINDOW_DAYS });
     if (week.status !== "insufficient") return week;
@@ -7469,7 +7537,7 @@ function renderFuelInventoryTable(states, totals) {
         const ok = st.status === "ok";
         let daily = dash, left = dash;
         if (!st.def.alwaysFull && ok) {
-            const c = fuelConsumptionFor(st, fuelHistory.filter(function (h) { return h.tankId === st.id; }));
+            const c = fuelConsumptionFor(st, fuelRowsFor(st.def, fuelHistory));
             if (c.status === "ok") {
                 daily = formatFuelNumber(c.dailyL) + ' لتر';
                 if (c.daysLeft !== null) {
@@ -7498,7 +7566,7 @@ function renderFuelInventoryTable(states, totals) {
         '<td data-label="المتوفر">' + (hasAny ? formatFuelNumber(totals.availableL) : "—") + '</td>' +
         '<td data-label="الفارغ">' + (hasAny ? formatFuelNumber(totals.emptyL) : "—") + '</td>' +
         '<td data-label="الامتلاء">' + (hasAny ? formatFuelPercent(totals.percent) : "—") + '</td><td class="is-blank"></td><td class="is-blank"></td></tr></tfoot></table></div>' +
-        '<p class="fuel-muted">الكميات باللتر. الصرف معدل آخر أسبوع، وإن لم تكفِ القراءات فآخر شهر. مدة البويلرات محسوبة بعد استثناء المنطقة المحرّمة (1,350 لتر).</p>';
+        '<p class="fuel-muted">الكميات باللتر. الصرف معدل آخر أسبوع، وإن لم تكفِ القراءات فآخر شهر. مدة البويلرات محسوبة بعد استثناء المنطقة المحرّمة (1,350 لتر لكل خزان).</p>';
 }
 
 // ============================================================
@@ -7510,6 +7578,7 @@ function renderFuelReadingPanel(statesArg) {
     if (!select || !window.FuelCalc) return;
 
     const states = statesArg || getFuelStates();
+    fuelSelectedTankId = fuelActiveId(fuelSelectedTankId);
     if (!fuelSelectedTankId || !fuelFindDef(fuelSelectedTankId)) {
         fuelSelectedTankId = FUEL_TANKS_DEFINITIONS[0] ? FUEL_TANKS_DEFINITIONS[0].id : null;
     }
@@ -7555,7 +7624,7 @@ function onFuelReadingTankChange() {
 function getSelectedFuelState() {
     const def = fuelFindDef(fuelSelectedTankId);
     if (!def) return null;
-    return FuelCalc.deriveTankState(def, fuelDocs[def.id], fuelSettings, new Date());
+    return fuelStateOf(def);
 }
 
 // يعيد بناء النموذج حسب الخزان المحدد (الشكل والأبعاد وطريقة القياس)
@@ -7639,6 +7708,7 @@ function renderFuelReadingForm() {
                 : 'هذا ارتفاع الكاز من <b>القاع</b> مباشرة (لا يُطرح من ارتفاع الخزان). الحد المسموح: 0 – ' +
                   (Math.round(FuelCalc.maxLevelM(st.geo) * 1000) / 10) + ' سم.') +
         '</p>' +
+        (def.bypass ? '<p class="fuel-hint"><b>الباي باس مفعّل:</b> هذا الارتفاع يتسجل للخزان 3 والخزان 4 سوية.</p>' : '') +
         '<div id="fuelReadingPreview" class="fuel-preview"></div>' +
         '<button type="button" id="fuelReadingSave" class="fuel-btn" onclick="saveFuelReading()">حفظ القراءة</button>';
 
@@ -7814,15 +7884,24 @@ async function saveFuelReading() {
     }
     const parsed = FuelCalc.parseInput(input.value);
     const who = fuelWho();
-    const reading = {
-        value: parsed.value,
-        unit: unitEl.value,
-        method: st.method,
-        levelM: calc.levelM,
-        volumeL: calc.volumeL,
-        geomCapacityL: calc.geomCapacityL
-    };
-    const prevVolume = st.status === "ok" ? st.volumeL : null;
+    // مع الباي باس: نفس الارتفاع يُحفظ للخزانين، وكل خزان بكميته
+    const targets = (def.bypass ? FuelCalc.BYPASS_IDS.map(fuelFindDef) : [def]).map(function (d) {
+        const s = fuelStateOf(d);
+        const c = def.bypass ? FuelCalc.computeReading(s.geo, st.method, input.value, unitEl.value) : calc;
+        const prev = s.status === "ok" ? s.volumeL : null;
+        return {
+            def: d, prev: prev,
+            move: { prevVolumeL: prev, deltaL: prev === null ? null : Math.round((c.volumeL - prev) * 10) / 10 },
+            reading: {
+                value: parsed.value, unit: unitEl.value, method: st.method,
+                levelM: c.levelM, volumeL: c.volumeL, geomCapacityL: c.geomCapacityL
+            }
+        };
+    });
+    if (def.bypass) {
+        FuelCalc.bypassDeltas([targets[0].prev, targets[1].prev], targets[0].reading.volumeL)
+            .forEach(function (m, i) { targets[i].move = m; });
+    }
 
     fuelSaving = true;
     const saveBtn = document.getElementById("fuelReadingSave");
@@ -7832,36 +7911,47 @@ async function saveFuelReading() {
         const fs = await import(FUEL_FIRESTORE_URL);
 
         // 1) آخر قراءة (merge: يحافظ على الحقول القديمة وعلى config)
-        await withFuelTimeout(fs.setDoc(fs.doc(db, FUEL_TANKS_COLLECTION, def.id), {
-            name: fuelTankFullName(def),
-            capacity: def.nominalL,
-            quantity: calc.volumeL,
-            reading: reading,
-            updatedAt: fs.serverTimestamp(),
-            updatedBy: who
-        }, { merge: true }), FUEL_SAVE_TIMEOUT_MS);
+        // دفعة واحدة: إما يتحدث الخزانان سوية أو لا يتحدث أي منهما
+        const batch = fs.writeBatch(db);
+        targets.forEach(function (x) {
+            batch.set(fs.doc(db, FUEL_TANKS_COLLECTION, x.def.id), {
+                name: fuelTankFullName(x.def),
+                capacity: x.def.nominalL,
+                quantity: x.reading.volumeL,
+                reading: x.reading,
+                updatedAt: fs.serverTimestamp(),
+                updatedBy: who
+            }, { merge: true });
+        });
+        await withFuelTimeout(batch.commit(), FUEL_SAVE_TIMEOUT_MS);
 
         // حدّث الحالة المحلية فوراً (دون إعادة قراءة كل شيء)
         const now = new Date();
-        fuelDocs[def.id] = Object.assign({}, fuelDocs[def.id], {
-            name: fuelTankFullName(def), capacity: def.nominalL, quantity: calc.volumeL,
-            reading: reading, updatedAt: now, updatedBy: who
+        targets.forEach(function (x) {
+            fuelDocs[x.def.id] = Object.assign({}, fuelDocs[x.def.id], {
+                name: fuelTankFullName(x.def), capacity: x.def.nominalL, quantity: x.reading.volumeL,
+                reading: x.reading, updatedAt: now, updatedBy: who
+            });
         });
 
         // 2) سجل القراءات (إضافة فقط، لا حذف ولا استبدال)
-        const histEntry = {
-            tankId: def.id, tankNo: def.no, tankName: def.name,
-            value: reading.value, unit: reading.unit, method: reading.method,
-            levelM: reading.levelM, volumeL: reading.volumeL,
-            prevVolumeL: prevVolume,
-            deltaL: prevVolume === null ? null : Math.round((calc.volumeL - prevVolume) * 10) / 10,
-            createdBy: who
-        };
+        const histRefs = targets.map(function () { return fs.doc(fs.collection(db, FUEL_READINGS_COLLECTION)); });
+        const histEntries = targets.map(function (x) {
+            const r = x.reading;
+            return Object.assign({
+                tankId: x.def.id, tankNo: x.def.no, tankName: x.def.name,
+                value: r.value, unit: r.unit, method: r.method,
+                levelM: r.levelM, volumeL: r.volumeL,
+                prevVolumeL: x.move.prevVolumeL, deltaL: x.move.deltaL,
+                createdBy: who
+            }, def.bypass ? { bypassId: histRefs[0].id } : {});
+        });
         let historyOk = true;
         try {
-            const ref = await withFuelTimeout(fs.addDoc(fs.collection(db, FUEL_READINGS_COLLECTION),
-                Object.assign({}, histEntry, { createdAt: fs.serverTimestamp() })), FUEL_SAVE_TIMEOUT_MS);
-            fuelHistory.unshift(Object.assign({ id: ref.id, createdAt: now }, histEntry));
+            const histBatch = fs.writeBatch(db);
+            histEntries.forEach(function (h, i) { histBatch.set(histRefs[i], Object.assign({}, h, { createdAt: fs.serverTimestamp() })); });
+            await withFuelTimeout(histBatch.commit(), FUEL_SAVE_TIMEOUT_MS);
+            histEntries.forEach(function (h, i) { fuelHistory.unshift(Object.assign({ id: histRefs[i].id, createdAt: now }, h)); });
         } catch (historyError) {
             historyOk = false;
             console.error("تعذر تسجيل القراءة في السجل:", historyError);
@@ -7895,7 +7985,10 @@ async function deleteFuelReading(readingId) {
     if (!readingId) return;
     if (!requireLoginForWrite(function () { deleteFuelReading(readingId); }, "fuel", "delete")) return;
 
-    if (!window.confirm("هل أنت متأكد من حذف هذه القراءة؟ سيؤثر ذلك على حساب الحركة في السجل.")) {
+    // قراءة الباي باس مسجلة للخزانين: تُحذف من الاثنين حتى لا يختل المجموع
+    const target = fuelHistory.find(function (h) { return h.id === readingId; });
+    const pairId = target && target.bypassId;
+    if (!window.confirm((pairId ? "هذه قراءة باي باس مسجلة للخزانين 3 و4، وستُحذف من الاثنين. " : "") + "هل أنت متأكد من حذف هذه القراءة؟ سيؤثر ذلك على حساب الحركة في السجل.")) {
         return;
     }
 
@@ -7904,8 +7997,15 @@ async function deleteFuelReading(readingId) {
 
     try {
         const fs = await import(FUEL_FIRESTORE_URL);
-        await withFuelTimeout(fs.deleteDoc(fs.doc(db, FUEL_READINGS_COLLECTION, readingId)), FUEL_SAVE_TIMEOUT_MS);
-        fuelHistory = fuelHistory.filter(function (h) { return h.id !== readingId; });
+        const ids = [readingId];
+        if (pairId) {
+            const pair = await withFuelTimeout(fs.getDocs(fs.query(fs.collection(db, FUEL_READINGS_COLLECTION), fs.where("bypassId", "==", pairId))), FUEL_SAVE_TIMEOUT_MS);
+            pair.forEach(function (d) { if (ids.indexOf(d.id) === -1) ids.push(d.id); });
+        }
+        const batch = fs.writeBatch(db);
+        ids.forEach(function (id) { batch.delete(fs.doc(db, FUEL_READINGS_COLLECTION, id)); });
+        await withFuelTimeout(batch.commit(), FUEL_SAVE_TIMEOUT_MS);
+        fuelHistory = fuelHistory.filter(function (h) { return ids.indexOf(h.id) === -1; });
         renderFuelDashboard();
         showMessage("تم حذف القراءة بنجاح", "success");
     } catch (error) {
@@ -7961,7 +8061,7 @@ function renderFuelHistory() {
 
         return '<tr>' +
             '<td data-label="التاريخ والوقت">' + escapeHTML(formatFuelDateTime(h.createdAt)) + '</td>' +
-            '<td data-label="الخزان">' + escapeHTML(name) + '</td>' +
+            '<td data-label="الخزان">' + escapeHTML(name) + (h.bypassId ? ' <span class="fuel-muted">(باي باس)</span>' : '') + '</td>' +
             '<td data-label="القراءة المُدخلة">' + readingText + '</td>' +
             '<td data-label="الكمية السابقة">' + (typeof h.prevVolumeL === "number" ? formatFuelLiters(h.prevVolumeL) : '<span class="fuel-muted">—</span>') + '</td>' +
             '<td data-label="الحركة">' + movement + '</td>' +
@@ -7994,7 +8094,7 @@ async function loadFuelTankReadings(tankId) {
         const fs = await import(FUEL_FIRESTORE_URL);
         const q = fs.query(
             fs.collection(db, FUEL_READINGS_COLLECTION),
-            fs.where("tankId", "==", tankId),
+            tankId === FuelCalc.BYPASS_DEF.id ? fs.where("tankId", "in", FuelCalc.BYPASS_IDS) : fs.where("tankId", "==", tankId),
             fs.limit(FUEL_DETAIL_LIMIT)
         );
         const snap = await withFuelTimeout(fs.getDocs(q), 15000);
@@ -8004,7 +8104,7 @@ async function loadFuelTankReadings(tankId) {
     } catch (e) {
         console.error("تعذر تحميل سجل الخزان:", e);
         return {
-            rows: fuelHistory.filter(function (h) { return h.tankId === tankId; }),
+            rows: fuelHistory.filter(function (h) { return fuelActiveId(h.tankId) === tankId; }),
             failed: true
         };
     }
@@ -8022,6 +8122,7 @@ function fuelDetailEscHandler(e) {
 
 async function openFuelTankDetail(tankId) {
     if (!fuelEngineReady()) return;
+    tankId = fuelActiveId(tankId);
     const def = fuelFindDef(tankId);
     if (!def) return;
 
@@ -8072,11 +8173,11 @@ function renderFuelTankDetail(def, rowsRaw, failed) {
     const body = document.getElementById("fuelxBody");
     if (!body) return;
 
-    const state = FuelCalc.deriveTankState(def, fuelDocs[def.id], fuelSettings, new Date());
+    const state = fuelStateOf(def);
     const ok = state.status === "ok";
 
     // الأحدث أولاً
-    const rows = rowsRaw.slice().sort(function (a, b) {
+    const rows = fuelRowsFor(def, rowsRaw).slice().sort(function (a, b) {
         const ta = FuelCalc.toDate(a.createdAt), tb = FuelCalc.toDate(b.createdAt);
         return (tb ? tb.getTime() : 0) - (ta ? ta.getTime() : 0);
     });
@@ -8115,7 +8216,7 @@ function renderFuelTankDetail(def, rowsRaw, failed) {
         '</div>' +
         (state.deadL > 0
             ? '<p class="fuelx-dead"><b>منطقة محرّمة:</b> أول ' + formatFuelNumber(state.deadL) +
-              ' لتر من قاع الخزان تقع تحت أنبوب البويلر ولا تُسحب. لذلك تُحسب الأيام المتبقية من الكمية الصالحة للاستخدام فقط.</p>' : '') +
+              ' لتر من قاع ' + (def.bypass ? 'الخزانين (1,350 لكل خزان)' : 'الخزان') + ' تقع تحت أنبوب البويلر ولا تُسحب. لذلك تُحسب الأيام المتبقية من الكمية الصالحة للاستخدام فقط.</p>' : '') +
         (cons.suppliedL > 0
             ? '<p class="fuelx-muted">ملاحظة: الزيادات (حمولات واصلة، ' + formatFuelNumber(cons.suppliedL) + ' لتر) لا تُحسب صرفاً.</p>' : '');
 
@@ -8145,8 +8246,12 @@ function renderFuelTankDetail(def, rowsRaw, failed) {
                 move = '<span class="fuel-move">بلا تغيير</span>';
             }
             const methodLabel = FuelCalc.METHODS[h.method] ? FuelCalc.METHODS[h.method].short : "";
-            const reading = escapeHTML(h.value) + ' ' + fuelUnitLabel(h.unit) +
-                (methodLabel ? ' <span class="fuelx-muted">(' + escapeHTML(methodLabel) + ')</span>' : '');
+            const one = function (r) { return escapeHTML(r.value) + ' ' + fuelUnitLabel(r.unit); };
+            const parts = h.parts ? FuelCalc.BYPASS_IDS.map(function (id) { return h.parts[id]; }).filter(Boolean) : [];
+            const reading = parts.length
+                ? (parts.length === 2 && one(parts[0]) === one(parts[1]) ? one(parts[0])
+                    : parts.map(function (r) { return escapeHTML(fuelFindDef(r.tankId).name) + ': ' + one(r); }).join('<br>'))
+                : one(h) + (methodLabel ? ' <span class="fuelx-muted">(' + escapeHTML(methodLabel) + ')</span>' : '');
             return '<tr>' +
                 '<td data-label="التاريخ والوقت">' + escapeHTML(formatFuelDateTime(h.createdAt)) + '</td>' +
                 '<td data-label="القراءة">' + reading + '</td>' +

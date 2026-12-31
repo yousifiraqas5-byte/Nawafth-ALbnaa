@@ -242,4 +242,47 @@ t("أقل من المنطقة المحرّمة: الصالح صفر وبقية �
   assert.strictEqual(other.deadL, 0);
 });
 
+console.log("الباي باس بين الخزانين 3 و4");
+const DAYMS = 86400000, bNow = new Date("2026-12-31T06:00:00Z"), ago = (d) => new Date(bNow.getTime() - d * DAYMS);
+const boiler = (id, cm, at) => F.deriveTankState(def(id), cm === null ? {} : { reading: { value: cm, unit: "cm", method: "level_height" }, updatedAt: at || bNow }, F.DEFAULT_SETTINGS, bNow);
+t("السعة 27,000 والمحرّمة 2,700 وتطابق مجموع الخزانين", () => {
+  assert.strictEqual(F.BYPASS_DEF.nominalL, def("boiler1").nominalL + def("boiler2").nominalL);
+  assert.strictEqual(F.BYPASS_DEF.deadL, def("boiler1").deadL + def("boiler2").deadL);
+  near(F.geometricCapacityL(F.BYPASS_DEF), 27000, 0.01);
+});
+t("مستويات مختلفة: الكمية مجموعهما والمستوى مشترك", () => {
+  const s = F.combineBypassState([boiler("boiler1", 100), boiler("boiler2", 40)], F.DEFAULT_SETTINGS);
+  near(s.volumeL, 12600, 0.1); near(s.levelM, 0.7, 1e-6); near(s.usableL, 9900, 0.1); near(s.emptyL, 14400, 0.1); assert.strictEqual(s.unequal, true);
+});
+t("خزان بلا قراءة: لا يُعتبر فارغاً", () => {
+  assert.strictEqual(F.combineBypassState([boiler("boiler1", 100), boiler("boiler2", null)], F.DEFAULT_SETTINGS).status, "no_reading");
+});
+t("القِدم من القراءة الأقدم", () => {
+  const s = F.combineBypassState([boiler("boiler1", 50), boiler("boiler2", 50, ago(10))], F.DEFAULT_SETTINGS);
+  assert.strictEqual(s.stale, true); assert.strictEqual(s.updatedAt.getTime(), bNow.getTime());
+});
+t("الإجمالي لا يتغير بالتفعيل", () => {
+  const a = boiler("boiler1", 100), b = boiler("boiler2", 40), x = F.computeTotals([a, b]), y = F.computeTotals([F.combineBypassState([a, b])]);
+  near(x.availableL, y.availableL, 0.1); assert.strictEqual(x.nominalL, y.nominalL);
+});
+t("تساوي المستويين ليس صرفاً (100 و40 ← 70 و70)", () => {
+  F.bypassDeltas([9000, 3600], 6300).forEach((m) => assert.strictEqual(m.deltaL, 0));
+});
+t("الصرف يتوزع والمجموع مضبوط حتى مع الكسور", () => {
+  const m = F.bypassDeltas([9000, 3600.3], 5850); near(m[0].deltaL + m[1].deltaL, -900.3, 1e-6);
+  m.forEach((x) => near(5850 - x.prevVolumeL, x.deltaL, 1e-6));
+  assert.strictEqual(F.bypassDeltas([null, 3600], 5850)[0].deltaL, null);
+});
+t("السجل المشترك: قراءتان بنفس الجولة نقطة واحدة، والصرف من المجموع", () => {
+  const H = (id, d, v, min) => ({ tankId: id, createdAt: new Date(ago(d).getTime() + (min || 0) * 60000), volumeL: v });
+  const r = F.combineBypassReadings([H("boiler1", 3, 9000), H("boiler2", 3, 3600, 5), H("tank1", 3, 1), H("boiler1", 1, 5850), H("boiler2", 1, 5850)]);
+  assert.strictEqual(r.length, 2); assert.strictEqual(r[0].deltaL, null); assert.strictEqual(r[1].deltaL, -900);
+  const c = F.computeConsumption(r.map((x) => ({ at: x.createdAt, volumeL: x.volumeL })), 9000, bNow, { windowDays: 7 });
+  near(c.dailyL, 450, 2);
+});
+t("بعد الإلغاء: حركة الباي باس لا تنحسب صرفاً وهمياً على خزان واحد", () => {
+  const c = F.computeConsumption([{ at: ago(3), volumeL: 9000 }, { at: ago(1), volumeL: 5850, deltaL: -450 }], 5850, bNow, { windowDays: 7 });
+  near(c.consumedL, 450, 0.1);
+});
+
 console.log(`\n${passed} اختباراً نجح` + (process.exitCode ? " — مع إخفاقات" : ""));

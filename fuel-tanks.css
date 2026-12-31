@@ -239,3 +239,17 @@
   .fuel-dl-table .fuel-dl-row-actions { order: 5; margin-inline-start: auto; }
   .fuel-dl-table tfoot tr { background: #eaf1ed; border-color: #a9c5b7; } .fuel-dl-table tfoot .fuel-dl-q { background: #fff !important; }
 }
+
+/* ---- الباي باس بين الخزانين 3 و4 ---- */
+.fuel-bypass { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 14px; padding: 12px 16px; background: #fff; border: 1px solid var(--f-line); border-radius: 14px; }
+.fuel-bypass b { font-size: 15px; font-weight: 800; }
+.fuel-bypass b span { font-size: 14px; font-weight: 600; margin-inline-start: 6px; }
+.fuel-bypass p { margin-top: 3px; color: var(--f-mut); font-size: 13px; line-height: 1.7; }
+.fuel-switch { position: relative; flex: none; width: 60px; height: 44px; border: 0; background: none; cursor: pointer; }
+.fuel-switch::before { content: ""; position: absolute; inset: 6px 2px; border-radius: 16px; background: #a9b7b0; transition: background-color .15s; }
+.fuel-switch i { position: absolute; top: 9px; inset-inline-start: 5px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: inset-inline-start .15s; }
+.fuel-switch[aria-checked="true"]::before { background: var(--f-green); }
+.fuel-switch[aria-checked="true"] i { inset-inline-start: 29px; }
+.fuel-switch:disabled { opacity: .55; cursor: not-allowed; }
+.fuel-switch:focus-visible { outline: 3px solid var(--f-green); outline-offset: 2px; border-radius: 12px; }
+.fuel-tank-card[id$="boilersBypass"] .fuel-tank-no { width: 46px; font-size: 15px; direction: ltr; }

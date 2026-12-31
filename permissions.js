@@ -16,7 +16,7 @@
 
     // أزرار الصفحة الرئيسية -> القسم
     var OPENERS = {
-        openStorage: "storage", openWithdrawals: "withdrawals", openKitchen: "kitchen", openFuelTanks: "fuel", openWater: "water", openOxygen: "oxygen", openElectricity: "electricity",
+        openStorage: "storage", openContainers: "storage", openWarehouse: "storage", openWithdrawals: "withdrawals", openKitchen: "kitchen", openFuelTanks: "fuel", openWater: "water", openOxygen: "oxygen", openElectricity: "electricity",
         openEms: "ems", openMedWaste: "medwaste", openMedicalDevices: "medical", openMechanics: "mechanics",
         openHospitalBuildings: "buildings", openReports: "reports", openPurchases: "purchases", openTasks: "tasks", openAttendance: "attendance", openLifts: "elevators", openPlan3d: "plan3d"
     };
@@ -248,7 +248,7 @@
             var orig = window[fn];
             if (typeof orig !== "function" || orig.__permWrapped) return;
             var wrapped = function () {
-                if (!window.permCan(OPENERS[fn], "view")) {
+                if (!window.permCan(OPENERS[fn], "view") && !(fn === "openStorage" && window.permCan("purchases", "view"))) {
                     msg("ليست لديك صلاحية عرض قسم «" + sectionName(OPENERS[fn]) + "».", "error");
                     return;
                 }
@@ -276,6 +276,8 @@
             var section = m && OPENERS[m[1]];
             if (!section) return;                              // بطاقات أخرى (مثل الصلاحيات نفسها) لا تُمسّ
             var ok = window.permCan(section, "view");
+            // المشتريات داخل المخازن: من عنده المشتريات فقط تبقى له بطاقة المخازن بالرئيسية، ومواد المخازن مخفية عنه
+            if (section === "storage" && card.classList.contains("main-card") && window.permCan("purchases", "view")) ok = true;
             // الخريطة داخل «ابنية المستشفى»؛ بطاقته بالرئيسية تبقى فقط لمن لا يرى الأبنية
             if (section === "plan3d" && card.classList.contains("main-card") && window.permCan("buildings", "view")) ok = false;
             card.style.display = ok ? "" : "none";
@@ -283,7 +285,7 @@
         });
 
         // بطاقة "النظام" تظهر إن وُجد عرض لأي من أقسامها
-        var sysOk = ["buildings", "mechanics", "electricity", "purchases", "reports", "attendance", "ems"].some(function (k) { return window.permCan(k, "view"); }) || state.isAdmin || isViewer() || hasNotifAccess();
+        var sysOk = ["buildings", "mechanics", "electricity", "reports", "attendance", "ems"].some(function (k) { return window.permCan(k, "view"); }) || state.isAdmin || isViewer() || hasNotifAccess();
         Array.prototype.forEach.call(document.querySelectorAll('.main-card[onclick^="openSystem("]'), function (c) {
             c.style.display = sysOk ? "" : "none";
             if (sysOk) anyVisible = true;

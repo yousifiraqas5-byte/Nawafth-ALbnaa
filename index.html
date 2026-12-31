@@ -18,8 +18,8 @@ try { if (sessionStorage.getItem("viewAs")) (function () {
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js">
 <link rel="preload" href="script.js" as="script">
-<script src="viewmode.js?v=1.1.255"></script>
-<script src="polish.js?v=1.1.255"></script>
+<script src="viewmode.js?v=1.1.256"></script>
+<script src="polish.js?v=1.1.256"></script>
 
 <meta
 name="viewport"
@@ -2430,7 +2430,7 @@ content="default"
 
       <h3>النظام</h3>
 
-      <p>الأبنية والميكانيك والكهرباء والمشتريات والتقارير والدوام والصلاحيات</p>
+      <p>الأبنية والميكانيك والكهرباء والتقارير والدوام والصلاحيات</p>
 
     </div>
 
@@ -2620,6 +2620,26 @@ content="default"
       <h3>سحب مواد</h3>
 
       <p>سحب وإيداع المواد ومنو استلمها</p>
+
+    </div>
+
+    <div class="storage-arrow">←</div>
+
+  </button>
+
+  <button
+    type="button"
+    class="storage-card"
+    onclick="openPurchases()"
+  >
+
+    <div class="storage-icon">🛒</div>
+
+    <div class="storage-text">
+
+      <h3>المشتريات</h3>
+
+      <p>طلبات شراء المواد والمستلزمات</p>
 
     </div>
 
@@ -3729,9 +3749,9 @@ content="default"
 
   <button
     type="button"
-    onclick="openSystem()"
+    onclick="openStorage()"
   >
-    → النظام
+    → المخازن
   </button>
 
 </div>
@@ -5898,12 +5918,12 @@ content="default"
 
   </main>
 
-    <!-- النظام: المشتريات + التقرير اليومي -->
+    <!-- النظام -->
   <main id="systemPage" class="page">
     <div class="navigation"><button type="button" onclick="goHome()">→ الرئيسية</button></div>
     <section class="intro">
       <h2>النظام</h2>
-      <p>الأبنية والميكانيك والكهرباء والمشتريات والتقارير والدوام والصلاحيات</p>
+      <p>الأبنية والميكانيك والكهرباء والتقارير والدوام والصلاحيات</p>
     </section>
     <section class="main-grid">
   <button
@@ -5971,29 +5991,6 @@ content="default"
       <h3>الكهرباء</h3>
 
       <p>أقسام الكهرباء</p>
-
-    </div>
-
-  </button>
-<button
-    type="button"
-    class="main-card"
-    onclick="openPurchases()"
-  >
-
-    <div class="card-top">
-
-      <div class="main-icon green">🛒</div>
-
-      <div class="card-arrow">←</div>
-
-    </div>
-
-    <div class="card-text">
-
-      <h3>المشتريات</h3>
-
-      <p>طلبات شراء المواد والمستلزمات</p>
 
     </div>
 
@@ -6216,6 +6213,7 @@ content="default"
   <section class="fuel-summary" id="fuelSummary"></section>
   <p id="fuelIncompleteBanner" class="fuel-banner" hidden></p>
   <section id="fuelAlerts" aria-label="التنبيهات" hidden></section>
+  <section class="fuel-bypass" id="fuelBypass" aria-label="الباي باس" hidden></section>
   <section class="fuel-tanks-grid" id="fuelTanksGrid" aria-label="الخزانات الرئيسية"></section>
   <section class="fuel-panel">
     <h3>الخزانات الصغيرة <small>ممتلئة دائماً ولا تحتاج قراءة</small></h3>
@@ -6298,26 +6296,26 @@ content="default"
 FIREBASE
 ====================================================== -->
 
-<script src="perm-calc.js?v=1.1.255"></script>
-<script src="notif-calc.js?v=1.1.255"></script>
-<script src="permissions.js?v=1.1.255"></script>
+<script src="perm-calc.js?v=1.1.256"></script>
+<script src="notif-calc.js?v=1.1.256"></script>
+<script src="permissions.js?v=1.1.256"></script>
 <script src="app-version.js"></script>
-<script src="container-export.js?v=1.1.255"></script>
-<script src="oxygen-calc.js?v=1.1.255"></script>
-<script src="fuel-calc.js?v=1.1.255"></script>
-<script src="fuel-report-calc.js?v=1.1.255"></script>
-<script src="mechanics-calc.js?v=1.1.255"></script>
-<script src="water-calc.js?v=1.1.255"></script>
-<script src="tasks-calc.js?v=1.1.255"></script>
+<script src="container-export.js?v=1.1.256"></script>
+<script src="oxygen-calc.js?v=1.1.256"></script>
+<script src="fuel-calc.js?v=1.1.256"></script>
+<script src="fuel-report-calc.js?v=1.1.256"></script>
+<script src="mechanics-calc.js?v=1.1.256"></script>
+<script src="water-calc.js?v=1.1.256"></script>
+<script src="tasks-calc.js?v=1.1.256"></script>
 
 
 
 
 
-<script src="activity-log.js?v=1.1.255"></script>
-<script src="notif-center.js?v=1.1.255"></script>
-<script src="company-settings.js?v=1.1.255"></script>
-<script src="report-kit.js?v=1.1.255"></script>
+<script src="activity-log.js?v=1.1.256"></script>
+<script src="notif-center.js?v=1.1.256"></script>
+<script src="company-settings.js?v=1.1.256"></script>
+<script src="report-kit.js?v=1.1.256"></script>
 
 
 
